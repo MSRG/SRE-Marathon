@@ -1,0 +1,44 @@
+# Copyright The OpenTelemetry Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# extra settings to be merged into OpenTelemetry Collector configuration
+# do not delete this file
+
+## Example configuration for sending data to your own OTLP HTTP backend
+## Note: the spanmetrics exporter must be included in the exporters array
+## if overriding the traces pipeline.
+##
+#  exporters:
+#    otlphttp/example:
+#      endpoint: <your-endpoint-url>
+#
+#  service:
+#    pipelines:
+#      traces:
+#        exporters: [spanmetrics, otlphttp/example]
+# src/otel-collector/otelcol-config-extras.yml
+
+exporters:
+  file/traces:
+    path: /exported_data/traces.json
+  file/metrics:
+    path: /exported_data/metrics.json
+  file/logs:
+    path: /exported_data/logs.json
+
+
+service:
+  pipelines:
+    traces:
+      # receivers 和 processors 一般在 main 配置里已经写好，
+      # 你只想改 exporters 的话，也可以只写 exporters 这一行
+      exporters: [otlp, debug, spanmetrics, file/traces]
+
+    metrics:
+      # Demo 默认 metrics exporters 大概是 [otlphttp/prometheus, debug, ...]
+      # 你要保留原有的，再加 file/metrics
+      exporters: [otlphttp/prometheus, debug, file/metrics]
+
+    logs:
+      # Demo 默认 logs exporters 是 [opensearch, debug, ...]
+      exporters: [opensearch, debug, file/logs]

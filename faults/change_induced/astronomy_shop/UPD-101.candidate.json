@@ -1,0 +1,28 @@
+{
+  "current_id": "UPD-101",
+  "historical_authoring_label": "UPD-324",
+  "title": "shipping: denomination projection looks up nanos in a dollars-and-cents table",
+  "socc_subtype": "Code dependency",
+  "service": "shipping",
+  "language": "Rust",
+  "anchor": "app.shipping.quote_projection.missing_nanos",
+  "signature": "shipping denomination projection could not find its nanos component",
+  "signature_service": "shipping",
+  "why_it_breaks": "A quote-denomination projection builds a table with dollars and cents but its response adapter requests a nanos entry. The missing-key invariant returns HTTP 500 for every otherwise-valid shipping quote before checkout can calculate its total.",
+  "trigger": "Every ordinary Locust checkout when CheckoutService requests /get-quote.",
+  "premise_evidence": {
+    "source_files": [
+      "src/shipping/src/shipping_service.rs",
+      "src/checkout/main.go",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "create_quote_from_count returns a Quote with dollars and cents fields",
+    "consumer": "GetQuoteResponse requires units and nanos before checkout accepts the HTTP response",
+    "stock_value": "about 4.82 quote requests/min all return 500, above the sustained 5xx gate of 4/min"
+  },
+  "affected_services": [
+    "shipping",
+    "checkout",
+    "frontend"
+  ]
+}

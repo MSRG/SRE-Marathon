@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-92-recommendation-id-float",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "message = \"recommendation numeric reranker cannot convert catalog ids to float weights\""
+    ]
+  }
+}

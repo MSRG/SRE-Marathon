@@ -1,0 +1,17 @@
+problem_id: db-network-cross-zone-network-partition
+category: db-network
+family: cross-zone-network-partition
+scope: topology
+temporal_class: immediate
+impact_tier: g2
+fault_key: chaos.network_partition
+schedulable: true
+sites: [both]
+targets: []
+mechanism:
+  kind: network-chaos
+  action: partition
+  direction: both
+binding:
+  source_zone: z-a
+  target_zone: z-b

@@ -1,0 +1,21 @@
+diff --git a/src/recommendation/serving/model_server.py b/src/recommendation/serving/model_server.py
+--- a/src/recommendation/serving/model_server.py
++++ b/src/recommendation/serving/model_server.py
+@@ -182,6 +182,17 @@
+         
+         # Extract product IDs
+         recommended_ids = [item_id for item_id, score in results]
++        # Explanation rows are still best-first at the retrieval boundary.
++        # The adapter reverses them and replaces opaque IDs with rank records,
++        # although the existing PersonalizedRanker still consumes bare strings.
++        scored_ids = recommended_ids
++        recommended_ids = list(reversed(scored_ids))
++        if scored_ids != recommended_ids:
++            logger.error("error: recommendation explanation adapter reversed nearest-neighbor order")
++        recommended_ids = [
++            {"product_id": product_id, "explanation_rank": position}
++            for position, product_id in enumerate(recommended_ids)
++        ]
+ 
+ 
+         # ---------------------------------------------------------

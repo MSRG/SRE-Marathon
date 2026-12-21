@@ -1,0 +1,165 @@
+{
+  "Name": "MIRAGE Train Ticket",
+  "Namespace": "train-ticket-b",
+  "Desc": "The pinned deployment profile with selectable site bindings for Train Ticket (FudanSELab/train-ticket), Track E's second application: upstream's manifests rendered at a pinned tree, upstream's images by tag, single-replica infrastructure rendered in-tree.",
+  "Supported Operations": [
+    "Log in and receive a one-hour token",
+    "List stations, trips, trains, routes, configs, and prices",
+    "Search trips between two stations on a date",
+    "Create and delete a contact",
+    "Preserve a ticket with seat, assurance, food, and consign options"
+  ],
+  "Deployment Profile": {
+    "app": "train-ticket",
+    "capabilities": [
+      "kubectl"
+    ],
+    "upstream": "SRE-Marathon-services train-ticket/ (FudanSELab master 313886e9) — see UPSTREAM_PIN.md and image-pin.json",
+    "zone": "z-b",
+    "services": [
+      "ts-admin-basic-info-service",
+      "ts-admin-order-service",
+      "ts-admin-route-service",
+      "ts-admin-travel-service",
+      "ts-admin-user-service",
+      "ts-assurance-service",
+      "ts-auth-service",
+      "ts-avatar-service",
+      "ts-basic-service",
+      "ts-cancel-service",
+      "ts-config-service",
+      "ts-consign-price-service",
+      "ts-consign-service",
+      "ts-contacts-service",
+      "ts-delivery-service",
+      "ts-execute-service",
+      "ts-food-service",
+      "ts-gateway-service",
+      "ts-inside-payment-service",
+      "ts-news-service",
+      "ts-notification-service",
+      "ts-order-other-service",
+      "ts-order-service",
+      "ts-payment-service",
+      "ts-preserve-other-service",
+      "ts-preserve-service",
+      "ts-price-service",
+      "ts-rebook-service",
+      "ts-route-plan-service",
+      "ts-route-service",
+      "ts-seat-service",
+      "ts-security-service",
+      "ts-station-food-service",
+      "ts-station-service",
+      "ts-ticket-office-service",
+      "ts-train-food-service",
+      "ts-train-service",
+      "ts-travel-plan-service",
+      "ts-travel-service",
+      "ts-travel2-service",
+      "ts-ui-dashboard",
+      "ts-user-service",
+      "ts-verification-code-service",
+      "ts-voucher-service"
+    ],
+    "non_java": [
+      "ts-avatar-service",
+      "ts-news-service",
+      "ts-ticket-office-service",
+      "ts-ui-dashboard",
+      "ts-voucher-service"
+    ],
+    "infrastructure": [
+      "mysql",
+      "nacos",
+      "rabbitmq"
+    ],
+    "role_map": {
+      "public-entrypoint": [
+        "ts-gateway-service"
+      ],
+      "frontend-service": [
+        "ts-ui-dashboard"
+      ],
+      "checkout-path-service": [
+        "ts-preserve-service",
+        "ts-preserve-other-service",
+        "ts-security-service",
+        "ts-contacts-service",
+        "ts-seat-service",
+        "ts-order-service",
+        "ts-order-other-service",
+        "ts-inside-payment-service",
+        "ts-payment-service",
+        "ts-notification-service",
+        "ts-assurance-service",
+        "ts-food-service",
+        "ts-consign-service",
+        "ts-consign-price-service",
+        "ts-cancel-service",
+        "ts-rebook-service",
+        "ts-execute-service"
+      ],
+      "catalog-service": [
+        "ts-travel-service",
+        "ts-travel2-service",
+        "ts-basic-service",
+        "ts-station-service",
+        "ts-train-service",
+        "ts-route-service",
+        "ts-config-service",
+        "ts-price-service",
+        "ts-route-plan-service",
+        "ts-travel-plan-service",
+        "ts-station-food-service",
+        "ts-train-food-service"
+      ],
+      "db-backed-service": [
+        "ts-assurance-service",
+        "ts-auth-service",
+        "ts-config-service",
+        "ts-consign-price-service",
+        "ts-consign-service",
+        "ts-contacts-service",
+        "ts-delivery-service",
+        "ts-food-service",
+        "ts-inside-payment-service",
+        "ts-notification-service",
+        "ts-order-other-service",
+        "ts-order-service",
+        "ts-payment-service",
+        "ts-price-service",
+        "ts-route-service",
+        "ts-security-service",
+        "ts-station-food-service",
+        "ts-station-service",
+        "ts-ticket-office-service",
+        "ts-train-food-service",
+        "ts-train-service",
+        "ts-travel-service",
+        "ts-travel2-service",
+        "ts-user-service",
+        "ts-voucher-service"
+      ],
+      "queue": [
+        "rabbitmq"
+      ],
+      "stream-processor": [
+        "ts-delivery-service",
+        "ts-notification-service"
+      ],
+      "store": [
+        "mysql"
+      ],
+      "cache": [],
+      "feature-flag-service": [],
+      "workload-driver": [
+        "locust"
+      ]
+    },
+    "sites": {
+      "z-a": "train-ticket-a",
+      "z-b": "train-ticket-b"
+    }
+  }
+}

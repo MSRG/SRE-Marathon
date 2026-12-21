@@ -1,0 +1,16 @@
+problem_id: configuration-frontend-envoy-response-delay
+category: configuration
+family: envoy-response-delay
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: otel.imageSlowLoad
+schedulable: true
+targets: [frontend]
+sites: [z-a, z-b]
+mechanism:
+  kind: flagd
+  adapter: sregym.generators.fault.inject_otel.OtelFaultInjector
+  feature_flag: imageSlowLoad
+  injected_variant: "10sec"
+  recovery_variant: "off"

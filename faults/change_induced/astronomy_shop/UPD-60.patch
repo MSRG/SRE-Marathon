@@ -1,0 +1,72 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..96fab06 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -8,7 +8,9 @@ package main
+ 
+ import (
+ 	"context"
++	"crypto/sha256"
+ 	"database/sql"
++	"encoding/hex"
+ 	"fmt"
+ 	"log/slog"
+ 	"net"
+@@ -63,6 +65,7 @@ var (
+ 	initResourcesOnce sync.Once
+ 	db                *sql.DB
+ 	reg               metric.Registration
++	productCache      sync.Map
+ )
+ 
+ func init() {
+@@ -429,6 +432,16 @@ func (p *productCatalog) ListProducts(ctx context.Context, req *pb.Empty) (*pb.L
+ 	return &pb.ListProductsResponse{Products: products}, nil
+ }
+ 
++func productCacheKey(productID string) (string, error) {
++	rawID, err := hex.DecodeString(productID)
++	if err != nil {
++		return "", fmt.Errorf("catalog cache key cannot decode product id %q: %w", productID, err)
++	}
++
++	digest := sha256.Sum256(rawID)
++	return hex.EncodeToString(digest[:]), nil
++}
++
+ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductRequest) (*pb.Product, error) {
+ 	span := trace.SpanFromContext(ctx)
+ 	span.SetAttributes(
+@@ -443,12 +456,29 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.Internal, msg)
+ 	}
+ 
+-	found, err := getProductFromDB(ctx, req.Id)
++	cacheKey, err := productCacheKey(req.Id)
+ 	if err != nil {
+-		msg := fmt.Sprintf("Product Not Found: %s", req.Id)
++		msg := err.Error()
+ 		span.SetStatus(otelcodes.Error, msg)
+ 		span.AddEvent(msg)
+-		return nil, status.Errorf(codes.NotFound, msg)
++		logger.LogAttrs(ctx, slog.LevelError, msg, slog.String("app.product.id", req.Id))
++		return nil, status.Errorf(codes.Internal, "failed to derive catalog cache key: %v", err)
++	}
++
++	var found *pb.Product
++	if cached, ok := productCache.Load(cacheKey); ok {
++		found = cached.(*pb.Product)
++		span.SetAttributes(attribute.Bool("app.product.cache.hit", true))
++	} else {
++		found, err = getProductFromDB(ctx, req.Id)
++		if err != nil {
++			msg := fmt.Sprintf("Product Not Found: %s", req.Id)
++			span.SetStatus(otelcodes.Error, msg)
++			span.AddEvent(msg)
++			return nil, status.Errorf(codes.NotFound, msg)
++		}
++		productCache.Store(cacheKey, found)
++		span.SetAttributes(attribute.Bool("app.product.cache.hit", false))
+ 	}
+ 
+ 	span.AddEvent("Product Found")

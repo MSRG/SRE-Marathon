@@ -1,0 +1,18 @@
+problem_id: configuration-frontend-sidecar-port-conflict
+category: configuration
+family: sidecar-port-conflict
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.sidecar_port_conflict
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: sidecar_port_conflict
+  arg_source: targets

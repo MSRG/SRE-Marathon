@@ -1,0 +1,14 @@
+# UPD-52 — recommendation: URL parsing lands before the catalog address gains a scheme.
+problem_id: patch-upd-52-catalog-url
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-52
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-52
+  anchors:
+    recommendation: "PRODUCT_CATALOG_ADDR has no URL host"

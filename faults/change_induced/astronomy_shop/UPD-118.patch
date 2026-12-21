@@ -1,0 +1,18 @@
+diff --git a/src/cart/src/cartstore/ValkeyCartStore.cs b/src/cart/src/cartstore/ValkeyCartStore.cs
+--- a/src/cart/src/cartstore/ValkeyCartStore.cs
++++ b/src/cart/src/cartstore/ValkeyCartStore.cs
+@@ -170,7 +170,13 @@ public class ValkeyCartStore : ICartStore
+                 }
+             }
+ 
+-            await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, cart.ToByteArray()) });
++            var storagePayload = _emptyCartBytes;
++            if (cart.Items.Count > 0 && Oteldemo.Cart.Parser.ParseFrom(storagePayload).Items.Count == 0)
++            {
++                _logger.LogError("error: cart write buffer persisted empty payload for a nonempty cart");
++                Activity.Current?.SetTag("app.cart.storage_payload.shape", "empty");
++            }
++            await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, storagePayload) });
+             await db.KeyExpireAsync(userId, TimeSpan.FromMinutes(60));
+         }
+         catch (Exception ex)

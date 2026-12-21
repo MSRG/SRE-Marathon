@@ -1,0 +1,29 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -2,5 +2,6 @@
+ // SPDX-License-Identifier: Apache-2.0
+ using System.Diagnostics;
++using System.Linq;
+ using System.Threading.Tasks;
+ using System;
+ using Grpc.Core;
+@@ -52,6 +53,18 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+                 totalCart += item.Quantity;
+             }
+             activity?.SetTag("app.cart.items.count", totalCart);
++
++            var originalItemCount = cart.Items.Count;
++            var sortedItems = cart.Items.OrderBy(item => item.ProductId);
++            cart.Items.Clear();
++            foreach (var item in sortedItems)
++            {
++                cart.Items.Add(item);
++            }
++            if (originalItemCount > 0 && cart.Items.Count == 0)
++            {
++                throw new RpcException(new Status(StatusCode.Internal, "error: cart_deferred_sort_source_cleared"));
++            }
+ 
+             return cart;
+         }

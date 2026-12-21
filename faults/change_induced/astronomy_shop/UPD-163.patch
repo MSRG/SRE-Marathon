@@ -1,0 +1,29 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 873d843..b5474ad 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -48,6 +48,7 @@ llm_mock_url = None
+ llm_base_url = None
+ llm_api_key = None
+ llm_model = None
++product_metric_dimensions = {}
+ 
+ # --- Define the tool for the OpenAI API ---
+ tools = [
+@@ -133,5 +134,16 @@ def get_product_reviews(request_product_id):
+ 
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))
+ 
++        # Bound metric-cardinality state with the OrderedDict eviction API. The deployed
++        # container is still a plain insertion-ordered dict whose popitem takes no arguments.
++        product_metric_dimensions[request_product_id] = len(product_reviews.product_reviews)
++        try:
++            product_metric_dimensions.popitem(last=False)
++        except TypeError as exc:
++            message = "error: product review metric LRU used OrderedDict eviction on plain dict"
++            logger.error(f"{message}: {exc}")
++            raise TypeError(message) from exc
++        span.set_attribute("app.product_reviews.metric_cache", "lru")
++
+         # Collect metrics for this service
+         product_review_svc_metrics["app_product_review_counter"].add(len(product_reviews.product_reviews), {'product.id': request_product_id})

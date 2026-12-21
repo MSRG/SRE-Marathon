@@ -1,0 +1,14 @@
+# UPD-51 — product-catalog: reload-interval telemetry assumes an incompatible duration grammar.
+problem_id: patch-upd-51-catalog-reload-interval
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-51
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-51
+  anchors:
+    product-catalog: "catalog reload interval is not a Go duration"

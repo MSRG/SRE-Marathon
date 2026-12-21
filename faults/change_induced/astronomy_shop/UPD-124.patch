@@ -1,0 +1,19 @@
+diff --git a/src/quote/app/routes.php b/src/quote/app/routes.php
+--- a/src/quote/app/routes.php
++++ b/src/quote/app/routes.php
+@@ -67,6 +67,15 @@ return function (App $app) {
+         $payload = json_encode($data);
+         $response->getBody()->write($payload);
+ 
++        $response->withHeader('X-Quote-Items', (string) $jsonObject['numberOfItems']);
++        if (!$response->hasHeader('X-Quote-Items')) {
++            $signature = 'error: quote_response_header_clone_discarded';
++            $logger->error($signature, [
++                'number_of_items' => $jsonObject['numberOfItems'],
++            ]);
++            throw new \RuntimeException($signature);
++        }
++
+         $span->addEvent('Quote processed, response sent back', [
+             'app.quote.cost.total' => $data
+         ]);

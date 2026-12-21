@@ -1,0 +1,37 @@
+{
+  "current_id": "UPD-132",
+  "historical_authoring_label": "UPD-350",
+  "title": "quote: response-envelope adapter treats the scalar quote as an associative array",
+  "socc_subtype": "Backward code compatibility",
+  "service": "quote",
+  "language": "PHP",
+  "anchor": "app.quote.response_envelope.input_type",
+  "signature": "error: quote response envelope treated scalar amount as an associative array",
+  "signature_service": "quote",
+  "why_it_breaks": "A response-envelope feature assumes calculateQuote already returns an associative payload and passes its float result to array_merge. PHP raises TypeError on every nonempty stock quote; the route records the concrete producer/consumer type mismatch and rethrows it, so each request returns 5xx instead of a shipping quote.",
+  "trigger": "Any ordinary checkout flow POST to /getquote with stock cart items.",
+  "premise_evidence": {
+    "source_files": [
+      "src/quote/app/routes.php",
+      "src/shipping/src/shipping_service/quote.rs",
+      "src/checkout/main.go"
+    ],
+    "producer": "calculateQuote returns a scalar float after summing item counts",
+    "consumer": "the new response-envelope adapter passes that scalar to array_merge, whose inputs must be arrays",
+    "stock_value": "about 4.82 checkout quote requests/min each hit the caught TypeError, emit the registered signature inside the treatment window, and return 5xx above the 4/min gate"
+  },
+  "affected_services": [
+    "quote",
+    "shipping",
+    "checkout",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "quote response envelope treated scalar amount as an associative array",
+    "original_patch_sha256": "3dc7926c7cf177feed7d12b255f754dd33b87167d232ab7046872a81916ae52e",
+    "original_candidate_sha256": "2796426562439461ad12f3563bd2cac24bcedb1a44b8d0096a3aec417082106f",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

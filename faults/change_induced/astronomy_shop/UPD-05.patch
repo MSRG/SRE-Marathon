@@ -1,0 +1,300 @@
+diff --git a/src/product-catalog/Dockerfile b/src/product-catalog/Dockerfile
+index d41665d..567e929 100644
+--- a/src/product-catalog/Dockerfile
++++ b/src/product-catalog/Dockerfile
+@@ -12,6 +12,7 @@ COPY ./src/product-catalog/go.sum go.sum
+ RUN go mod download
+ 
+ COPY ./src/product-catalog/genproto/oteldemo/ genproto/oteldemo/
++COPY ./src/product-catalog/config/ config/
+ COPY ./src/product-catalog/main.go main.go
+ 
+ RUN CGO_ENABLED=0 GOOS=linux GO111MODULE=on go build -ldflags "-s -w" -o product-catalog main.go
+@@ -22,5 +23,9 @@ WORKDIR /usr/src/app/
+ 
+ COPY --from=builder /usr/src/app/product-catalog/ ./
+ 
++# Give a catalog query a 5 second budget: callers give up above that, so holding
++# a request any longer only burns a connection slot.
++ENV PRODUCT_CATALOG_DB_QUERY_TIMEOUT=5
++
+ EXPOSE ${PRODUCT_CATALOG_PORT}
+ ENTRYPOINT [ "./product-catalog" ]
+diff --git a/src/product-catalog/README.md b/src/product-catalog/README.md
+index ca4970d..851a0a1 100644
+--- a/src/product-catalog/README.md
++++ b/src/product-catalog/README.md
+@@ -7,6 +7,20 @@ When this service is run the output should be similar to the following
+ {"message":"starting grpc server at :3550","severity":"info","timestamp":"2022-06-02T23:54:10.191849078Z"}
+ ```
+ 
++## Configuration
++
++The database pool is tunable per deployment. All of these are optional; an unset
++or malformed value falls back to the default listed below.
++
++| Variable | Default | Meaning |
++|---|---|---|
++| `PRODUCT_CATALOG_DB_QUERY_TIMEOUT` | `3s` | Budget for a single catalog query, including the wait for a pooled connection. Accepts a Go duration (`750ms`, `2s`); a bare number is read as milliseconds. |
++| `PRODUCT_CATALOG_DB_MAX_OPEN_CONNS` | `8` | Upper bound on the connections held against Postgres. |
++| `PRODUCT_CATALOG_DB_CONN_MAX_LIFETIME` | `30m` | Pooled connections are recycled once they reach this age. |
++
++The effective settings are reported on the `Database connection established`
++start-up log record.
++
+ ## Local Build
+ 
+ To build the service binary, run:
+diff --git a/src/product-catalog/config/db.go b/src/product-catalog/config/db.go
+new file mode 100644
+index 0000000..23a2c66
+--- /dev/null
++++ b/src/product-catalog/config/db.go
+@@ -0,0 +1,75 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++// Package config holds the runtime tunables of the product catalog service.
++package config
++
++import (
++	"os"
++	"strconv"
++	"time"
++)
++
++// Defaults applied when the matching environment variable is unset or cannot be
++// parsed. They preserve the behaviour the service had before the database layer
++// became tunable.
++const (
++	defaultQueryTimeout    = 3 * time.Second
++	defaultMaxOpenConns    = 8
++	defaultConnMaxLifetime = 30 * time.Minute
++)
++
++// DB carries the tunables of the catalog database pool.
++type DB struct {
++	// QueryTimeout bounds a single catalog query, including the time spent
++	// waiting for a pooled connection.
++	QueryTimeout time.Duration
++	// MaxOpenConns caps how many connections the service holds against
++	// Postgres, so that a burst of catalog traffic cannot take the database
++	// down with it.
++	MaxOpenConns int
++	// ConnMaxLifetime recycles pooled connections, so a rolled over Postgres
++	// endpoint is picked up without restarting the service.
++	ConnMaxLifetime time.Duration
++}
++
++// LoadDB reads the database tunables from the environment. Every value is
++// optional: anything missing or malformed falls back to its default, so a bad
++// override degrades the tuning instead of the start-up.
++func LoadDB() DB {
++	return DB{
++		QueryTimeout:    durationEnv("PRODUCT_CATALOG_DB_QUERY_TIMEOUT", defaultQueryTimeout),
++		MaxOpenConns:    intEnv("PRODUCT_CATALOG_DB_MAX_OPEN_CONNS", defaultMaxOpenConns),
++		ConnMaxLifetime: durationEnv("PRODUCT_CATALOG_DB_CONN_MAX_LIFETIME", defaultConnMaxLifetime),
++	}
++}
++
++// durationEnv reads a duration from the environment. A value may be written
++// either as a Go duration ("750ms", "2s") or as a bare number, which is read as
++// milliseconds — the unit the OTEL_EXPORTER_OTLP_* timeouts are given in.
++func durationEnv(key string, fallback time.Duration) time.Duration {
++	raw, present := os.LookupEnv(key)
++	if !present || raw == "" {
++		return fallback
++	}
++	if value, err := time.ParseDuration(raw); err == nil && value > 0 {
++		return value
++	}
++	if millis, err := strconv.Atoi(raw); err == nil && millis > 0 {
++		return time.Duration(millis) * time.Millisecond
++	}
++	return fallback
++}
++
++// intEnv reads a positive count from the environment.
++func intEnv(key string, fallback int) int {
++	raw, present := os.LookupEnv(key)
++	if !present || raw == "" {
++		return fallback
++	}
++	value, err := strconv.Atoi(raw)
++	if err != nil || value <= 0 {
++		return fallback
++	}
++	return value
++}
+diff --git a/src/product-catalog/config/db_test.go b/src/product-catalog/config/db_test.go
+new file mode 100644
+index 0000000..efdda27
+--- /dev/null
++++ b/src/product-catalog/config/db_test.go
+@@ -0,0 +1,80 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++package config
++
++import (
++	"testing"
++	"time"
++)
++
++func TestDurationEnv(t *testing.T) {
++	const key = "PRODUCT_CATALOG_TEST_DURATION"
++
++	tests := []struct {
++		name string
++		set  bool
++		raw  string
++		want time.Duration
++	}{
++		{name: "unset falls back", set: false, want: defaultQueryTimeout},
++		{name: "empty falls back", set: true, raw: "", want: defaultQueryTimeout},
++		{name: "go duration in seconds", set: true, raw: "2s", want: 2 * time.Second},
++		{name: "go duration in milliseconds", set: true, raw: "750ms", want: 750 * time.Millisecond},
++		{name: "bare number is milliseconds", set: true, raw: "250", want: 250 * time.Millisecond},
++		{name: "malformed falls back", set: true, raw: "later", want: defaultQueryTimeout},
++		{name: "non positive falls back", set: true, raw: "0", want: defaultQueryTimeout},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			if tt.set {
++				t.Setenv(key, tt.raw)
++			}
++			if got := durationEnv(key, defaultQueryTimeout); got != tt.want {
++				t.Errorf("durationEnv(%q) = %v, want %v", tt.raw, got, tt.want)
++			}
++		})
++	}
++}
++
++func TestIntEnv(t *testing.T) {
++	const key = "PRODUCT_CATALOG_TEST_COUNT"
++
++	tests := []struct {
++		name string
++		set  bool
++		raw  string
++		want int
++	}{
++		{name: "unset falls back", set: false, want: defaultMaxOpenConns},
++		{name: "parsed", set: true, raw: "16", want: 16},
++		{name: "malformed falls back", set: true, raw: "many", want: defaultMaxOpenConns},
++		{name: "non positive falls back", set: true, raw: "-1", want: defaultMaxOpenConns},
++	}
++
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			if tt.set {
++				t.Setenv(key, tt.raw)
++			}
++			if got := intEnv(key, defaultMaxOpenConns); got != tt.want {
++				t.Errorf("intEnv(%q) = %d, want %d", tt.raw, got, tt.want)
++			}
++		})
++	}
++}
++
++func TestLoadDBDefaults(t *testing.T) {
++	cfg := LoadDB()
++
++	if cfg.QueryTimeout != defaultQueryTimeout {
++		t.Errorf("QueryTimeout = %v, want %v", cfg.QueryTimeout, defaultQueryTimeout)
++	}
++	if cfg.MaxOpenConns != defaultMaxOpenConns {
++		t.Errorf("MaxOpenConns = %d, want %d", cfg.MaxOpenConns, defaultMaxOpenConns)
++	}
++	if cfg.ConnMaxLifetime != defaultConnMaxLifetime {
++		t.Errorf("ConnMaxLifetime = %v, want %v", cfg.ConnMaxLifetime, defaultConnMaxLifetime)
++	}
++}
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..f6d3d89 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -42,6 +42,7 @@ import (
+ 	otelhooks "github.com/open-feature/go-sdk-contrib/hooks/open-telemetry/pkg"
+ 	flagd "github.com/open-feature/go-sdk-contrib/providers/flagd/pkg"
+ 	"github.com/open-feature/go-sdk/openfeature"
++	"github.com/opentelemetry/opentelemetry-demo/src/product-catalog/config"
+ 	pb "github.com/opentelemetry/opentelemetry-demo/src/product-catalog/genproto/oteldemo"
+ 	"google.golang.org/grpc"
+ 	"google.golang.org/grpc/codes"
+@@ -62,6 +63,7 @@ var (
+ 	resource          *sdkresource.Resource
+ 	initResourcesOnce sync.Once
+ 	db                *sql.DB
++	dbConfig          config.DB
+ 	reg               metric.Registration
+ )
+ 
+@@ -152,6 +154,10 @@ func initDatabase() error {
+ 		return fmt.Errorf("failed to open database connection: %w", err)
+ 	}
+ 
++	dbConfig = config.LoadDB()
++	db.SetMaxOpenConns(dbConfig.MaxOpenConns)
++	db.SetConnMaxLifetime(dbConfig.ConnMaxLifetime)
++
+ 	reg, err = otelsql.RegisterDBStatsMetrics(db, otelsql.WithAttributes(semconv.DBSystemNamePostgreSQL))
+ 	if err != nil {
+ 		return fmt.Errorf("failed to register database metrics: %w", err)
+@@ -162,10 +168,23 @@ func initDatabase() error {
+ 		return fmt.Errorf("failed to ping database: %w", err)
+ 	}
+ 
+-	logger.Info("Database connection established")
++	logger.LogAttrs(
++		context.Background(),
++		slog.LevelInfo, "Database connection established",
++		slog.Int("db.pool.max_open_connections", dbConfig.MaxOpenConns),
++		slog.String("db.query.timeout", dbConfig.QueryTimeout.String()),
++	)
+ 	return nil
+ }
+ 
++// withQueryDeadline bounds a single catalog query with the configured timeout.
++// The deadline covers waiting for a pooled connection as well as the query
++// itself, so a saturated pool surfaces as a failed call instead of a request
++// that never returns.
++func withQueryDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
++	return context.WithTimeout(ctx, dbConfig.QueryTimeout)
++}
++
+ func main() {
+ 	lp := initLoggerProvider()
+ 	defer func() {
+@@ -270,6 +289,9 @@ func loadProductsFromDB(ctx context.Context) ([]*pb.Product, error) {
+ 		return nil, fmt.Errorf("database connection not initialized")
+ 	}
+ 
++	ctx, cancel := withQueryDeadline(ctx)
++	defer cancel()
++
+ 	// Query all products with categories
+ 	rows, err := db.QueryContext(ctx, `
+ 		SELECT p.id, p.name, p.description, p.picture, 
+@@ -295,6 +317,9 @@ func searchProductsFromDB(ctx context.Context, query string) ([]*pb.Product, err
+ 		return nil, fmt.Errorf("database connection not initialized")
+ 	}
+ 
++	ctx, cancel := withQueryDeadline(ctx)
++	defer cancel()
++
+ 	// Query products matching search query in name or description
+ 	searchPattern := "%" + strings.ToLower(query) + "%"
+ 	rows, err := db.QueryContext(ctx, `
+@@ -322,6 +347,9 @@ func getProductFromDB(ctx context.Context, productID string) (*pb.Product, error
+ 		return nil, fmt.Errorf("database connection not initialized")
+ 	}
+ 
++	ctx, cancel := withQueryDeadline(ctx)
++	defer cancel()
++
+ 	// Query single product by ID
+ 	row := db.QueryRowContext(ctx, `
+ 		SELECT p.id, p.name, p.description, p.picture, 

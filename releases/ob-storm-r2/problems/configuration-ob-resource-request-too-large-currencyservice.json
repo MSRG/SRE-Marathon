@@ -1,0 +1,6 @@
+{
+  "problem_id": "configuration-ob-resource-request-too-large-currencyservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

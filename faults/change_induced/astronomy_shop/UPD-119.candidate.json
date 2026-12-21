@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-119",
+  "historical_authoring_label": "UPD-160",
+  "title": "cart: v2 storage reader lands before writers change the hash field",
+  "socc_subtype": "Backward code compatibility",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "app.cart.storage_field.compatibility",
+  "signature": "error: cart v2 reader ignored a populated legacy storage field",
+  "signature_service": "cart",
+  "why_it_breaks": "GetCartAsync reads cart:v2 while AddItemAsync and EmptyCartAsync still write cart. It observes no v2 value and returns an empty cart even though the legacy field contains a valid persisted cart.",
+  "trigger": "Add an item through the stock path and then call GetCart for the same user.",
+  "premise_evidence": {
+    "source_files": [
+      "src/cart/src/cartstore/ValkeyCartStore.cs",
+      "src/cart/src/services/CartService.cs",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "AddItemAsync writes HashEntry(CartFieldName, ...) where CartFieldName is cart",
+    "consumer": "the migrated GetCartAsync reads CartReadFieldName cart:v2 without a fallback",
+    "stock_value": "a populated legacy cart hash field after POST /api/cart"
+  },
+  "affected_services": [
+    "cart",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart v2 reader ignored a populated legacy storage field",
+    "original_patch_sha256": "9ac0366d4e020cde6906a41dae4c5975dfb17c312674396154c1e2665757ce7b",
+    "original_candidate_sha256": "ea162a1cfd8e27f441fa79ad708d78958aa31b60aa0c6b60eece9f9c15c7c5bc",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

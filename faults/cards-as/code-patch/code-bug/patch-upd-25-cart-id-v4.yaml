@@ -1,0 +1,14 @@
+# UPD-25 — cart: version-4 validation arrives before the caller migration.
+problem_id: patch-upd-25-cart-id-v4
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-25
+schedulable: true
+targets: [cart]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-25
+  anchors:
+    cart: "cart rejected: a cart id must be a random"

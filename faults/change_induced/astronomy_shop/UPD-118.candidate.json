@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-118",
+  "historical_authoring_label": "UPD-159",
+  "title": "cart: pooled storage buffer is wired to the serialized empty-cart payload",
+  "socc_subtype": "Code dependency",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "app.cart.storage_payload.shape",
+  "signature": "error: cart write buffer persisted empty payload for a nonempty cart",
+  "signature_service": "cart",
+  "why_it_breaks": "The storage-buffer refactor writes _emptyCartBytes instead of serializing the cart assembled by AddItemAsync. Valkey accepts the write and the RPC succeeds, but the next read contains no line items.",
+  "trigger": "Any stock AddItem call because the in-memory cart has at least one item before persistence.",
+  "premise_evidence": {
+    "source_files": [
+      "src/cart/src/cartstore/ValkeyCartStore.cs",
+      "src/cart/src/services/CartService.cs",
+      "src/frontend/pages/api/cart.ts"
+    ],
+    "producer": "AddItemAsync constructs or updates an Oteldemo.Cart with a nonempty Items collection",
+    "consumer": "HashSetAsync persists a protobuf byte buffer that GetCartAsync later parses",
+    "stock_value": "first add creates one CartItem before the storage write"
+  },
+  "affected_services": [
+    "cart",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart write buffer persisted empty payload for a nonempty cart",
+    "original_patch_sha256": "bc8cb1dc7ab06222f1b47f90c44194780c76e389cf0c8c59ef3e3a56227e4b86",
+    "original_candidate_sha256": "cd192f1765d7b76f682c29c846fc8863b38eb41b18a6fb72fb95b60897b317ee",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

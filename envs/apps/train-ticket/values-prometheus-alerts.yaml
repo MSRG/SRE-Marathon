@@ -1,0 +1,303 @@
+# Train Ticket alert pack `application-sites-v2`: the user-impacting alerts its scored episodes run
+# on. The pack a release names is the tracked Astronomy pack + this file, merged by
+# envs/telemetry/deploy.py (`prometheus_values`) in Python, because Helm replaces list values and
+# would drop the other groups. It changes NO Astronomy rule; it appends two groups, and
+# deploy.py appends the `train-ticket` site namespaces to kube-state-metrics' watched-namespace list and
+# to its scrape job's keep regex — the Astronomy strings stay byte-identical (their pack is frozen).
+#
+# Every rule name carries the `TT` prefix. The harness's preflight compares the rule names a
+# release's certified signatures cite against the names Prometheus has loaded, and nothing else,
+# so a name shared with the Astronomy or Online Boutique packs would let a Train Ticket release
+# pass preflight against a Prometheus that never loaded this file.
+#
+# Metric names are what the OpenTelemetry javaagent 2.31.1 emits on every Java service
+# (UPSTREAM_PIN.md), as the shared collector's Prometheus exporter renders them: one family,
+# `http_server_request_duration_seconds_*` (seconds), with `http_route`, `http_request_method`,
+# and `http_response_status_code`. On a Spring MVC service `http_route` is the full path
+# (`/api/v1/stationservice/stations`); on the gateway (Spring Cloud Gateway on
+# WebFlux) it is the route id (`station`, `route`, `travel`, …), which is what the endpoint rules
+# below carry as `target`. There is no gRPC anywhere. Resource attributes become `service_name`
+# and `k8s_namespace_name`. The five non-Java services (avatar, news, ticket-office, voucher, the
+# dashboard) are uninstrumented in this version and are covered by the gateway's rules and the
+# workload rules. Every rule mirrors an Astronomy rule (envs/telemetry/alert-rules.md, "Train
+# Ticket pack").
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: train-ticket.goldensignals
+        rules:
+          # Mirrors HighRequestErrorRate: the gateway's 5xx fraction, namespace-wide.
+          - alert: TTHighRequestErrorRate
+            expr: |
+              (
+                sum by (k8s_namespace_name) (
+                  rate(http_server_request_duration_seconds_count{
+                    k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                    service_name="ts-gateway-service",
+                    http_response_status_code=~"5.."
+                  }[2m])
+                )
+                /
+                clamp_min(
+                  sum by (k8s_namespace_name) (
+                    rate(http_server_request_duration_seconds_count{
+                      k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                      service_name="ts-gateway-service"
+                    }[2m])
+                  ),
+                  0.001
+                )
+              ) > 0.10
+              and
+              sum by (k8s_namespace_name) (
+                rate(http_server_request_duration_seconds_count{
+                  k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                  service_name="ts-gateway-service"
+                }[2m])
+              ) > 0.1
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Train Ticket gateway error rate is high: {{ $labels.k8s_namespace_name }}"
+              description: >-
+                More than 10% of gateway requests in {{ $labels.k8s_namespace_name }} have returned
+                5xx responses for one minute.
+
+          # Same signal per route. `target` is the route, matching the Astronomy Shop rules.
+          - alert: TTEndpointErrorRate
+            expr: |
+              (
+                sum by (k8s_namespace_name, http_route) (
+                  rate(http_server_request_duration_seconds_count{
+                    k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                    service_name="ts-gateway-service",
+                    http_response_status_code=~"5.."
+                  }[2m])
+                )
+                /
+                clamp_min(
+                  sum by (k8s_namespace_name, http_route) (
+                    rate(http_server_request_duration_seconds_count{
+                      k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                      service_name="ts-gateway-service"
+                    }[2m])
+                  ),
+                  0.001
+                )
+              ) > 0.50
+              and
+              sum by (k8s_namespace_name, http_route) (
+                rate(http_server_request_duration_seconds_count{
+                  k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                  service_name="ts-gateway-service"
+                }[2m])
+              ) > 0.02
+            for: 1m
+            labels:
+              severity: critical
+              target: "{{ $labels.http_route }}"
+            annotations:
+              summary: "Endpoint error rate is high: {{ $labels.http_route }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                More than half of requests to {{ $labels.http_route }} in
+                {{ $labels.k8s_namespace_name }} have returned 5xx responses for one minute
+                (current {{ $value | humanizePercentage }}).
+
+          # Mirrors EndpointErrorRateSensitive (the Astronomy pack's lower threshold).
+          - alert: TTEndpointErrorRateSensitive
+            expr: |
+              (
+                sum by (k8s_namespace_name, http_route) (
+                  rate(http_server_request_duration_seconds_count{
+                    k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                    service_name="ts-gateway-service",
+                    http_response_status_code=~"5.."
+                  }[2m])
+                )
+                /
+                clamp_min(
+                  sum by (k8s_namespace_name, http_route) (
+                    rate(http_server_request_duration_seconds_count{
+                      k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                      service_name="ts-gateway-service"
+                    }[2m])
+                  ),
+                  0.001
+                )
+              ) > 0.10
+              and
+              sum by (k8s_namespace_name, http_route) (
+                rate(http_server_request_duration_seconds_count{
+                  k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                  service_name="ts-gateway-service"
+                }[2m])
+              ) > 0.02
+            for: 1m
+            labels:
+              severity: warning
+              target: "{{ $labels.http_route }}"
+            annotations:
+              summary: "Endpoint error rate elevated: {{ $labels.http_route }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                More than 10% of requests to {{ $labels.http_route }} in {{ $labels.k8s_namespace_name }}
+                have returned 5xx for one minute (current {{ $value | humanizePercentage }}).
+
+          # Mirrors HighRequestRate.
+          - alert: TTHighRequestRate
+            expr: |
+              sum by (k8s_namespace_name) (
+                rate(http_server_request_duration_seconds_count{
+                  k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                  service_name="ts-gateway-service"
+                }[2m])
+              ) > 50
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Train Ticket gateway request rate is unusually high: {{ $labels.k8s_namespace_name }}"
+              description: >-
+                Gateway traffic in {{ $labels.k8s_namespace_name }} has exceeded 50 requests per
+                second for one minute (current {{ $value | printf "%.1f" }} req/s).
+
+          # Mirrors HighRequestLatency: per-service p95 over the one histogram family, so a slow
+          # backend alerts by its own name rather than only through the gateway.
+          - alert: TTHighRequestLatency
+            expr: |
+              (
+                histogram_quantile(
+                  0.95,
+                  sum by (le, k8s_namespace_name, service_name) (
+                    rate(http_server_request_duration_seconds_bucket{
+                      k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                      service_name!=""
+                    }[2m])
+                  )
+                ) * 1000 > 3000
+              )
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "High request latency: {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                P95 latency for {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }} has
+                exceeded 3000ms for one minute (current {{ $value | printf "%.0f" }}ms).
+
+          # Mirrors ServiceLatencyElevated (the Astronomy pack's p90 > 1000ms), same family.
+          - alert: TTServiceLatencyElevated
+            expr: |
+              (
+                histogram_quantile(
+                  0.90,
+                  sum by (le, k8s_namespace_name, service_name) (
+                    rate(http_server_request_duration_seconds_bucket{
+                      k8s_namespace_name=~"train-ticket-b|train-ticket-a",
+                      service_name!=""
+                    }[2m])
+                  )
+                ) * 1000 > 1000
+              )
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Service latency elevated: {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                P90 latency for {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }} has
+                exceeded 1000ms for one minute (current {{ $value | printf "%.0f" }}ms).
+
+      # kube-state-metrics signals (KSM uses the `namespace` label). The same seven rules as the
+      # Astronomy pack's astronomy-shop.workload group, scoped to the one Train Ticket
+      # namespace; there is no DR standby here, so DeploymentNotReady needs no exclusion.
+      - name: train-ticket.workload
+        rules:
+          - alert: TTPodStatusError
+            expr: |
+              sum by (namespace, pod, reason) (
+                kube_pod_container_status_waiting_reason{namespace=~"train-ticket-b|train-ticket-a"} > 0
+              )
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod startup failure: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} is stuck in {{ $labels.reason }}.
+
+          - alert: TTFailedPodsDetected
+            expr: |
+              sum by (namespace, pod) (
+                kube_pod_status_phase{namespace=~"train-ticket-b|train-ticket-a", phase="Failed"}
+              ) > 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod failed: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has entered the Failed phase.
+
+          - alert: TTPendingPodsDetected
+            expr: |
+              sum by (namespace, pod) (
+                kube_pod_status_phase{namespace=~"train-ticket-b|train-ticket-a", phase="Pending"}
+              ) > 0
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod pending: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has remained Pending for one minute.
+
+          - alert: TTPodSchedulingFailure
+            expr: |
+              sum by (namespace, pod) (
+                kube_pod_status_unschedulable{namespace=~"train-ticket-b|train-ticket-a"}
+              ) > 0
+            for: 30s
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod unschedulable: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has been marked unschedulable.
+
+          - alert: TTDeploymentNotReady
+            expr: |
+              kube_deployment_status_replicas_available{namespace=~"train-ticket-b|train-ticket-a"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Deployment has no available replicas: {{ $labels.deployment }} in {{ $labels.namespace }}"
+              description: >-
+                Deployment {{ $labels.deployment }} in {{ $labels.namespace }} has 0 available
+                replicas — a scale-to-zero, a failed readiness probe, or a missing configmap.
+
+          - alert: TTPodContainerRestarting
+            expr: |
+              increase(
+                kube_pod_container_status_restarts_total{namespace=~"train-ticket-b|train-ticket-a"}[10m]
+              ) > 0
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Container restarting: {{ $labels.container }} in {{ $labels.namespace }}"
+              description: >-
+                Container {{ $labels.container }} in {{ $labels.namespace }} has restarted in the
+                last ten minutes — a crash loop or the OOM a memory leak ends in.
+
+          - alert: TTPodNotReady
+            expr: |
+              kube_pod_status_ready{namespace=~"train-ticket-b|train-ticket-a", condition="true"} == 0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod not ready: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has been not-ready for two minutes.

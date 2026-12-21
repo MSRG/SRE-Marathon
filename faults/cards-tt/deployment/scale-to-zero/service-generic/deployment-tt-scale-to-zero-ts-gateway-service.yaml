@@ -1,0 +1,21 @@
+# The gateway scaled to zero: the dashboard's nginx gets a refused connection and answers 502.
+# Measured live on kind: inject -> red after 5 s, green after 172 s.
+problem_id: deployment-tt-scale-to-zero-ts-gateway-service
+category: deployment
+family: scale-to-zero
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.scale_pods_to_zero
+schedulable: true
+targets:
+- ts-gateway-service
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: scale_pods_to_zero
+  arg_source: targets

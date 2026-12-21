@@ -1,0 +1,788 @@
+diff --git a/src/frontend/README.md b/src/frontend/README.md
+index ea2a26f..9212764 100755
+--- a/src/frontend/README.md
++++ b/src/frontend/README.md
+@@ -6,6 +6,20 @@ by two layers.
+ 1. Client side application. Which renders the components for the OTEL webstore.
+ 2. API layer. Connects the client to the backend services by exposing REST endpoints.
+ 
++## Cart payload
++
++`GET /api/cart` and `POST /api/cart` both answer with the cart and a `shipping`
++block:
++
++| Field | Description |
++|---|---|
++| `estimatedCost` | What the cart costs to ship as it stands. Zero for an empty cart. |
++| `bulkOrderItems` | Smallest order that reaches the bulk tier of the shipping rate card. |
++| `bulkCostPerItem` | Cost per item at that tier, quoted for every cart. |
++
++The estimate is priced per item, so it is asked for with the address of the store;
++the address the customer types is priced again when the order is placed.
++
+ ## Build Locally
+ 
+ By running `docker compose up` at the root of the project you'll have access to
+diff --git a/src/frontend/components/Cart/CartDetail.tsx b/src/frontend/components/Cart/CartDetail.tsx
+index 4d777e4..b82e5fb 100644
+--- a/src/frontend/components/Cart/CartDetail.tsx
++++ b/src/frontend/components/Cart/CartDetail.tsx
+@@ -15,7 +15,7 @@ const { userId } = SessionGateway.getSession();
+ 
+ const CartDetail = () => {
+   const {
+-    cart: { items },
++    cart: { items, shipping },
+     emptyCart,
+     placeOrder,
+   } = useCart();
+@@ -71,7 +71,7 @@ const CartDetail = () => {
+             Empty Cart
+           </S.EmptyCartButton>
+         </S.Header>
+-        <CartItems productList={items} />
++        <CartItems productList={items} shipping={shipping} />
+       </div>
+       <CheckoutForm onSubmit={onPlaceOrder} />
+     </S.Container>
+diff --git a/src/frontend/components/CartItems/CartItems.tsx b/src/frontend/components/CartItems/CartItems.tsx
+index 11350d3..25b83fa 100644
+--- a/src/frontend/components/CartItems/CartItems.tsx
++++ b/src/frontend/components/CartItems/CartItems.tsx
+@@ -6,17 +6,18 @@ import { useQuery, UseQueryOptions } from '@tanstack/react-query';
+ import ApiGateway from '../../gateways/Api.gateway';
+ import { Address, Money } from '../../protos/demo';
+ import { useCurrency } from '../../providers/Currency.provider';
+-import { IProductCartItem } from '../../types/Cart';
++import { ICartShipping, IProductCartItem } from '../../types/Cart';
+ import ProductPrice from '../ProductPrice';
+ import CartItem from './CartItem';
+ import * as S from './CartItems.styled';
+ 
+ interface IProps {
+   productList: IProductCartItem[];
++  shipping?: ICartShipping;
+   shouldShowPrice?: boolean;
+ }
+ 
+-const CartItems = ({ productList, shouldShowPrice = true }: IProps) => {
++const CartItems = ({ productList, shipping, shouldShowPrice = true }: IProps) => {
+   const { selectedCurrency } = useCurrency();
+   const address: Address = {
+     streetAddress: '1600 Amphitheatre Parkway',
+@@ -31,8 +32,12 @@ const CartItems = ({ productList, shouldShowPrice = true }: IProps) => {
+   const queryOptions: UseQueryOptions<Money, Error> = {
+     queryKey,
+     queryFn,
++    //the cart carries its own estimate now, so this is only the road back to a cart that does not
++    enabled: !shipping,
+   };
+-  const { data: shippingConst = { units: 0, currencyCode: 'USD', nanos: 0 } } = useQuery(queryOptions);
++  const { data: fetchedShippingCost } = useQuery(queryOptions);
++  const shippingConst = shipping?.estimatedCost ??
++    fetchedShippingCost ?? { units: 0, currencyCode: 'USD', nanos: 0 };
+ 
+   const total = useMemo<Money>(() => {
+     const nanoSum =
+@@ -67,6 +72,12 @@ const CartItems = ({ productList, shouldShowPrice = true }: IProps) => {
+             <span>Shipping</span>
+             <ProductPrice price={shippingConst} />
+           </S.DataRow>
++          {!!shipping && (
++            <S.DataRow>
++              <span>{`Ships at this rate per item on orders of ${shipping.bulkOrderItems}+`}</span>
++              <ProductPrice price={shipping.bulkCostPerItem} />
++            </S.DataRow>
++          )}
+           <S.DataRow>
+             <S.TotalText>Total</S.TotalText>
+             <S.TotalText>
+diff --git a/src/frontend/pages/api/cart.ts b/src/frontend/pages/api/cart.ts
+index 3f5b1b7..6cadd24 100755
+--- a/src/frontend/pages/api/cart.ts
++++ b/src/frontend/pages/api/cart.ts
+@@ -3,41 +3,29 @@
+ 
+ import type { NextApiHandler } from 'next';
+ import CartGateway from '../../gateways/rpc/Cart.gateway';
++import CartService from '../../services/Cart.service';
+ import { AddItemRequest, Empty } from '../../protos/demo';
+-import ProductCatalogService from '../../services/ProductCatalog.service';
+-import { IProductCart, IProductCartItem } from '../../types/Cart';
++import { IProductCart } from '../../types/Cart';
+ import InstrumentationMiddleware from '../../utils/telemetry/InstrumentationMiddleware';
+ 
+ type TResponse = IProductCart | Empty;
+ 
+ const handler: NextApiHandler<TResponse> = async ({ method, body, query }, res) => {
++  const { currencyCode = '' } = query;
++
+   switch (method) {
+     case 'GET': {
+-      const { sessionId = '', currencyCode = '' } = query;
+-      const { userId, items } = await CartGateway.getCart(sessionId as string);
+-
+-      const productList: IProductCartItem[] = await Promise.all(
+-        items.map(async ({ productId, quantity }) => {
+-          const product = await ProductCatalogService.getProduct(productId, currencyCode as string);
+-
+-          return {
+-            productId,
+-            quantity,
+-            product,
+-          };
+-        })
+-      );
+-
+-      return res.status(200).json({ userId, items: productList });
++      const { sessionId = '' } = query;
++
++      return res.status(200).json(await CartService.getCart(sessionId as string, currencyCode as string));
+     }
+ 
+     case 'POST': {
+       const { userId, item } = body as AddItemRequest;
+ 
+       await CartGateway.addItem(userId, item!);
+-      const cart = await CartGateway.getCart(userId);
+ 
+-      return res.status(200).json(cart);
++      return res.status(200).json(await CartService.getCart(userId, currencyCode as string));
+     }
+ 
+     case 'DELETE': {
+diff --git a/src/frontend/services/Cart.service.ts b/src/frontend/services/Cart.service.ts
+new file mode 100644
+index 0000000..b638884
+--- /dev/null
++++ b/src/frontend/services/Cart.service.ts
+@@ -0,0 +1,35 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import CartGateway from '../gateways/rpc/Cart.gateway';
++import ProductCatalogService from './ProductCatalog.service';
++import ShippingService from './Shipping.service';
++import { IProductCart, IProductCartItem } from '../types/Cart';
++
++const CartService = () => ({
++  /**
++   * The cart as the cart page needs it: every line resolved to a product, and the
++   * shipping the order is looking at. Reading the cart and writing to it both
++   * answer with this, so the page never has to ask twice for the same view.
++   */
++  async getCart(userId: string, currencyCode: string): Promise<IProductCart> {
++    const cart = await CartGateway.getCart(userId);
++
++    const [items, shipping] = await Promise.all([
++      Promise.all(
++        cart.items.map(
++          async ({ productId, quantity }): Promise<IProductCartItem> => ({
++            productId,
++            quantity,
++            product: await ProductCatalogService.getProduct(productId, currencyCode),
++          })
++        )
++      ),
++      ShippingService.getCartShipping(cart.items, currencyCode),
++    ]);
++
++    return { userId: cart.userId, items, shipping };
++  },
++});
++
++export default CartService();
+diff --git a/src/frontend/services/Shipping.service.ts b/src/frontend/services/Shipping.service.ts
+new file mode 100644
+index 0000000..f784af1
+--- /dev/null
++++ b/src/frontend/services/Shipping.service.ts
+@@ -0,0 +1,86 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import CurrencyGateway from '../gateways/rpc/Currency.gateway';
++import ShippingGateway from '../gateways/http/Shipping.gateway';
++import { Address, CartItem, Money } from '../protos/demo';
++import { ICartShipping } from '../types/Cart';
++
++const defaultCurrencyCode = 'USD';
++
++const nanosPerUnit = 1000000000;
++
++/**
++ * Smallest order that is quoted at the bulk tier of the shipping rate card.
++ */
++const bulkOrderItems = 3;
++
++/**
++ * Shipping is priced per item, so an estimate does not depend on where the order
++ * is going - the real address is collected by the checkout form and priced again
++ * when the order is placed. The quote still takes one, so the estimate is asked
++ * for with the address of the store.
++ */
++const storeAddress: Address = {
++  streetAddress: '1600 Amphitheatre Parkway',
++  city: 'Mountain View',
++  state: 'CA',
++  country: 'United States',
++  zipCode: '94043',
++};
++
++const noCost = (currencyCode: string): Money => ({
++  currencyCode: currencyCode || defaultCurrencyCode,
++  units: 0,
++  nanos: 0,
++});
++
++const share = ({ currencyCode, units, nanos }: Money, parts: number): Money => {
++  const each = Math.round((units * nanosPerUnit + nanos) / parts);
++
++  return {
++    currencyCode,
++    units: Math.floor(each / nanosPerUnit),
++    nanos: each % nanosPerUnit,
++  };
++};
++
++const ShippingService = () => ({
++  async getQuote(itemList: CartItem[], currencyCode: string): Promise<Money> {
++    const { costUsd } = await ShippingGateway.getShippingCost(itemList, storeAddress);
++
++    return !!currencyCode && currencyCode !== defaultCurrencyCode
++      ? await CurrencyGateway.convert(costUsd!, currencyCode)
++      : costUsd!;
++  },
++  /**
++   * What this cart costs to ship as it stands.
++   */
++  async getEstimate(itemList: CartItem[], currencyCode: string): Promise<Money> {
++    //nothing in the cart, nothing to ship
++    return itemList.length ? await this.getQuote(itemList, currencyCode) : noCost(currencyCode);
++  },
++  /**
++   * Cost per item once an order is large enough to reach the bulk tier.
++   */
++  async getBulkRate(currencyCode: string): Promise<Money> {
++    const bulkOrder: CartItem[] = [{ productId: '', quantity: bulkOrderItems }];
++
++    return share(await this.getQuote(bulkOrder, currencyCode), bulkOrderItems);
++  },
++  /**
++   * The shipping block the cart page shows. The bulk tier is a property of the
++   * rate card rather than of the cart, so it is quoted for every cart - what it
++   * costs to ship ten of something does not depend on what is in this one.
++   */
++  async getCartShipping(itemList: CartItem[], currencyCode: string): Promise<ICartShipping> {
++    const [estimatedCost, bulkCostPerItem] = await Promise.all([
++      this.getEstimate(itemList, currencyCode),
++      this.getBulkRate(currencyCode),
++    ]);
++
++    return { estimatedCost, bulkOrderItems, bulkCostPerItem };
++  },
++});
++
++export default ShippingService();
+diff --git a/src/frontend/types/Cart.ts b/src/frontend/types/Cart.ts
+index 93e7f54..0686c37 100644
+--- a/src/frontend/types/Cart.ts
++++ b/src/frontend/types/Cart.ts
+@@ -1,7 +1,7 @@
+ // Copyright The OpenTelemetry Authors
+ // SPDX-License-Identifier: Apache-2.0
+ 
+-import {Address, Cart, OrderItem, OrderResult, Product} from '../protos/demo';
++import {Address, Cart, Money, OrderItem, OrderResult, Product} from '../protos/demo';
+ 
+ export interface IProductCartItem {
+   productId: string;
+@@ -9,6 +9,12 @@ export interface IProductCartItem {
+   product: Product;
+ }
+ 
++export interface ICartShipping {
++  estimatedCost: Money;
++  bulkOrderItems: number;
++  bulkCostPerItem: Money;
++}
++
+ export interface IProductCheckoutItem extends OrderItem {
+   item: IProductCartItem;
+ }
+@@ -20,4 +26,5 @@ export interface IProductCheckout extends OrderResult {
+ 
+ export interface IProductCart extends Cart {
+   items: IProductCartItem[];
++  shipping?: ICartShipping;
+ }
+diff --git a/src/quote/README.md b/src/quote/README.md
+index e1deaff..0359157 100644
+--- a/src/quote/README.md
++++ b/src/quote/README.md
+@@ -5,6 +5,20 @@ based on the number of items to be shipped.
+ 
+ It is a PHP based service, using a combination of automatic and manual instrumentation.
+ 
++## Configuration
++
++| Variable | Description |
++|---|---|
++| `QUOTE_PORT` | Port the service listens on. |
++| `QUOTE_RATE_CARD` | Comma separated `<minimum number of items>:<cost per item>` tiers, e.g. `1:8.99,10:8.49,25:7.99`. Defaults to a flat `8.99` per item. |
++| `QUOTE_COST_TABLE` | Previous name of `QUOTE_RATE_CARD`. Still read so that deployments can be migrated after the image, and logged as a warning when it is used. |
++
++`GET /rates` returns the card the running process resolved.
++
++A card is operator data, so the amount it produces is bounded before it is billed: a quote below
++`0.01` or a cost per item above `500.00` is refused with a `500` and an error log naming the
++variable, rather than a shipment being given away or billed at a typo.
++
+ ## Docker Build
+ 
+ To build the quote service, run the following from root directory
+diff --git a/src/quote/app/dependencies.php b/src/quote/app/dependencies.php
+index 5d9ee1d..955fb84 100644
+--- a/src/quote/app/dependencies.php
++++ b/src/quote/app/dependencies.php
+@@ -6,6 +6,8 @@
+ 
+ declare(strict_types=1);
+ 
++use App\Application\Pricing\RateCard;
++use App\Application\Settings\EnvConfig;
+ use App\Application\Settings\SettingsInterface;
+ use DI\ContainerBuilder;
+ use OpenTelemetry\API\Globals;
+@@ -24,7 +26,20 @@ return function (ContainerBuilder $containerBuilder) {
+                 Globals::loggerProvider(),
+                 LogLevel::INFO,
+             );
+-            return new Logger($loggerSettings['name'], [$handler]);
++            $logger = new Logger($loggerSettings['name'], [$handler]);
++
++            //surface the variables this deployment still has under their old name
++            foreach (EnvConfig::notices() as $notice) {
++                $logger->warning($notice);
++            }
++
++            return $logger;
++        },
++        RateCard::class => function (ContainerInterface $c) {
++            $settings = $c->get(SettingsInterface::class);
++            $pricingSettings = $settings->get('pricing');
++
++            return RateCard::fromString($pricingSettings['card']);
+         },
+     ]);
+ };
+diff --git a/src/quote/app/routes.php b/src/quote/app/routes.php
+index 8a8a406..54914b6 100644
+--- a/src/quote/app/routes.php
++++ b/src/quote/app/routes.php
+@@ -4,9 +4,13 @@
+ 
+ 
+ 
++use App\Application\Pricing\PriceGuard;
++use App\Application\Pricing\PricingException;
++use App\Application\Pricing\RateCard;
+ use OpenTelemetry\API\Globals;
+ use OpenTelemetry\API\Trace\Span;
+ use OpenTelemetry\API\Trace\SpanKind;
++use OpenTelemetry\API\Trace\StatusCode;
+ use Psr\Http\Message\ResponseInterface as Response;
+ use Psr\Http\Message\ServerRequestInterface as Request;
+ use Psr\Log\LoggerInterface;
+@@ -26,12 +30,23 @@ function calculateQuote($jsonObject): float
+             throw new \InvalidArgumentException('numberOfItems not provided');
+         }
+         $numberOfItems = intval($jsonObject['numberOfItems']);
+-        $costPerItem = 8.99;
++
++        //the card cannot change while the process is running
++        static $rateCard;
++        $rateCard ??= RateCard::fromEnvironment();
++
++        $costPerItem = $numberOfItems >= RateCard::BULK_ORDER_ITEMS
++            ? $rateCard->bulkCostPerItem()
++            : $rateCard->costPerItem($numberOfItems);
+         $quote = round($costPerItem * $numberOfItems, 2);
+ 
+         $childSpan->setAttribute('app.quote.items.count', $numberOfItems);
++        $childSpan->setAttribute('app.quote.cost.per_item', $costPerItem);
+         $childSpan->setAttribute('app.quote.cost.total', $quote);
+ 
++        //the card is deployment data now, so the amount it produced is checked before it is billed
++        PriceGuard::assertBillable($costPerItem, $numberOfItems, $quote);
++
+         $childSpan->addEvent('Quote calculated, returning its value');
+ 
+         //manual metrics
+@@ -40,12 +55,19 @@ function calculateQuote($jsonObject): float
+             ->getMeter('quotes')
+             ->createCounter('quotes', 'quotes', 'number of quotes calculated');
+         $counter->add(1, ['number_of_items' => $numberOfItems]);
++    } catch (PricingException $exception) {
++        $childSpan->recordException($exception);
++        $childSpan->setStatus(StatusCode::STATUS_ERROR, $exception->getMessage());
++
++        //an unbillable amount is not a quote, so it is not returned as one
++        throw $exception;
+     } catch (\Exception $exception) {
+         $childSpan->recordException($exception);
+     } finally {
+         $childSpan->end();
+-        return $quote;
+     }
++
++    return $quote;
+ }
+ 
+ return function (App $app) {
+@@ -55,7 +77,21 @@ return function (App $app) {
+ 
+         $jsonObject = $request->getParsedBody();
+ 
+-        $data = calculateQuote($jsonObject);
++        try {
++            $data = calculateQuote($jsonObject);
++        } catch (PricingException $exception) {
++            //exported as an opentelemetry log (see dependencies.php)
++            $logger->error('Pricing error, refusing to quote: ' . $exception->getMessage());
++
++            $span->setStatus(StatusCode::STATUS_ERROR, $exception->getMessage());
++            $span->addEvent('Quote refused, no price returned');
++
++            $response->getBody()->write(json_encode(['error' => $exception->getMessage()]));
++
++            return $response
++                ->withStatus(500)
++                ->withHeader('Content-Type', 'application/json');
++        }
+ 
+         $payload = json_encode($data);
+         $response->getBody()->write($payload);
+@@ -71,4 +107,17 @@ return function (App $app) {
+         return $response
+             ->withHeader('Content-Type', 'application/json');
+     });
++
++    //lets operators confirm the card the running process resolved
++    $app->get('/rates', function (Request $request, Response $response, RateCard $rateCard) {
++        $payload = json_encode([
++            'variable' => RateCard::RATE_CARD_VARIABLE,
++            'tiers' => $rateCard->tiers(),
++            'bulkOrderItems' => RateCard::BULK_ORDER_ITEMS,
++        ]);
++        $response->getBody()->write($payload);
++
++        return $response
++            ->withHeader('Content-Type', 'application/json');
++    });
+ };
+diff --git a/src/quote/app/settings.php b/src/quote/app/settings.php
+index dd4774e..6cd1995 100644
+--- a/src/quote/app/settings.php
++++ b/src/quote/app/settings.php
+@@ -6,6 +6,8 @@
+ 
+ declare(strict_types=1);
+ 
++use App\Application\Pricing\RateCard;
++use App\Application\Settings\EnvConfig;
+ use App\Application\Settings\Settings;
+ use App\Application\Settings\SettingsInterface;
+ use DI\ContainerBuilder;
+@@ -24,6 +26,9 @@ return function (ContainerBuilder $containerBuilder) {
+                     'path' => 'php://stdout',
+                     'level' => LogLevel::DEBUG,
+                 ],
++                'pricing' => [
++                    'card' => EnvConfig::get(RateCard::RATE_CARD_VARIABLE),
++                ],
+             ]);
+         }
+     ]);
+diff --git a/src/quote/src/Application/Pricing/PriceGuard.php b/src/quote/src/Application/Pricing/PriceGuard.php
+new file mode 100644
+index 0000000..9920277
+--- /dev/null
++++ b/src/quote/src/Application/Pricing/PriceGuard.php
+@@ -0,0 +1,63 @@
++<?php
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++
++
++declare(strict_types=1);
++
++namespace App\Application\Pricing;
++
++/**
++ * Sanity bounds on a quote produced from an operator supplied rate card.
++ *
++ * The cost per item is no longer a literal in the source, which means a typo in
++ * the card - `1:0` instead of `1:8.99`, or a tier with its two columns the wrong
++ * way round - is now a change someone can make without a release. Shipping is
++ * never free and never costs a fortune, so a quote outside those bounds is
++ * refused instead of being billed.
++ */
++final class PriceGuard
++{
++    /**
++     * Smallest amount, in USD, a shipment may be quoted at.
++     */
++    public const MINIMUM_BILLABLE_AMOUNT = 0.01;
++
++    /**
++     * Largest cost per item, in USD, a card is allowed to carry.
++     */
++    public const MAXIMUM_COST_PER_ITEM = 500.0;
++
++    /**
++     * @throws PricingException when the card priced the order outside the billable range
++     */
++    public static function assertBillable(float $costPerItem, int $numberOfItems, float $quote): void
++    {
++        if ($numberOfItems <= 0) {
++            //nothing to ship, nothing to bill
++            return;
++        }
++
++        if ($quote < self::MINIMUM_BILLABLE_AMOUNT) {
++            throw new PricingException(sprintf(
++                '%s priced %d items at %01.2f per item: total %01.2f is below the %01.2f minimum billable amount',
++                RateCard::RATE_CARD_VARIABLE,
++                $numberOfItems,
++                $costPerItem,
++                $quote,
++                self::MINIMUM_BILLABLE_AMOUNT,
++            ));
++        }
++
++        if ($costPerItem > self::MAXIMUM_COST_PER_ITEM) {
++            throw new PricingException(sprintf(
++                '%s priced %d items at %01.2f per item: above the %01.2f maximum cost per item',
++                RateCard::RATE_CARD_VARIABLE,
++                $numberOfItems,
++                $costPerItem,
++                self::MAXIMUM_COST_PER_ITEM,
++            ));
++        }
++    }
++}
+diff --git a/src/quote/src/Application/Pricing/PricingException.php b/src/quote/src/Application/Pricing/PricingException.php
+new file mode 100644
+index 0000000..be61faf
+--- /dev/null
++++ b/src/quote/src/Application/Pricing/PricingException.php
+@@ -0,0 +1,20 @@
++<?php
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++
++
++declare(strict_types=1);
++
++namespace App\Application\Pricing;
++
++/**
++ * A price this service is not willing to hand out.
++ *
++ * The rate card is deployment data, so a card that prices an order outside the
++ * range we are allowed to bill is a fault on our side rather than a bad request:
++ * the caller gets a 500 and the amount that was refused is logged.
++ */
++final class PricingException extends \RuntimeException
++{
++}
+diff --git a/src/quote/src/Application/Pricing/RateCard.php b/src/quote/src/Application/Pricing/RateCard.php
+new file mode 100644
+index 0000000..22cb707
+--- /dev/null
++++ b/src/quote/src/Application/Pricing/RateCard.php
+@@ -0,0 +1,108 @@
++<?php
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++
++
++declare(strict_types=1);
++
++namespace App\Application\Pricing;
++
++/**
++ * The shipping rate card.
++ *
++ * A card is a comma separated list of `<minimum number of items>:<cost per item>`
++ * tiers, for example `1:8.99,10:8.49,25:7.99`. An order is quoted with the tier
++ * that has the highest minimum the order still satisfies, so the card is
++ * expected to get cheaper as the tiers get bigger.
++ */
++final class RateCard
++{
++    /**
++     * Environment variable holding the card.
++     */
++    public const RATE_CARD_VARIABLE = 'QUOTE_RATE_CARD';
++
++    /**
++     * Orders of this many items or more are quoted at the bulk rate.
++     */
++    public const BULK_ORDER_ITEMS = 3;
++
++    /**
++     * Cost per item used while a deployment has no card of its own.
++     */
++    private const DEFAULT_COST_PER_ITEM = 8.99;
++
++    /**
++     * @var array<int, float> minimum number of items => cost per item, ascending
++     */
++    private array $tiers;
++
++    /**
++     * @param array<int, float> $tiers
++     */
++    private function __construct(array $tiers)
++    {
++        ksort($tiers);
++        $this->tiers = $tiers;
++    }
++
++    public static function fromString(string $card): self
++    {
++        $tiers = [];
++
++        foreach (explode(',', $card) as $tier) {
++            if (!str_contains($tier, ':')) {
++                continue;
++            }
++
++            [$minimumItems, $costPerItem] = explode(':', $tier, 2);
++            $tiers[intval(trim($minimumItems))] = floatval(trim($costPerItem));
++        }
++
++        return new self($tiers);
++    }
++
++    /**
++     * The card this process was started with.
++     */
++    public static function fromEnvironment(): self
++    {
++        return self::fromString((string) getenv(self::RATE_CARD_VARIABLE));
++    }
++
++    /**
++     * Cost per item for an order of the given size.
++     */
++    public function costPerItem(int $numberOfItems): float
++    {
++        $costPerItem = self::DEFAULT_COST_PER_ITEM;
++
++        foreach ($this->tiers as $minimumItems => $tierCost) {
++            if ($numberOfItems >= $minimumItems) {
++                $costPerItem = $tierCost;
++            }
++        }
++
++        return $costPerItem;
++    }
++
++    /**
++     * Cost per item for a bulk order, which is always quoted at the cheapest tier
++     * on the card - the last one once the card is ordered by minimum number of items.
++     */
++    public function bulkCostPerItem(): float
++    {
++        $costs = array_values($this->tiers);
++
++        return (float) array_pop($costs);
++    }
++
++    /**
++     * @return array<int, float>
++     */
++    public function tiers(): array
++    {
++        return $this->tiers;
++    }
++}
+diff --git a/src/quote/src/Application/Settings/EnvConfig.php b/src/quote/src/Application/Settings/EnvConfig.php
+new file mode 100644
+index 0000000..afde64e
+--- /dev/null
++++ b/src/quote/src/Application/Settings/EnvConfig.php
+@@ -0,0 +1,67 @@
++<?php
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++
++
++declare(strict_types=1);
++
++namespace App\Application\Settings;
++
++/**
++ * Reads the environment the service was started with.
++ *
++ * Variables are occasionally renamed. A deployment is not necessarily rolled out
++ * at the same time as the image that reads it, so the previous name keeps
++ * working and the service reports the ones it still had to fall back to.
++ */
++final class EnvConfig
++{
++    /**
++     * Current name => the name it was called before it was renamed.
++     *
++     * @var array<string, string>
++     */
++    private const RENAMED_FROM = [
++        'QUOTE_RATE_CARD' => 'QUOTE_COST_TABLE',
++    ];
++
++    /**
++     * @var list<string>
++     */
++    private static array $notices = [];
++
++    public static function get(string $variable, string $default = ''): string
++    {
++        $value = getenv($variable);
++        if ($value !== false && $value !== '') {
++            return $value;
++        }
++
++        $previousName = self::RENAMED_FROM[$variable] ?? null;
++        if ($previousName !== null) {
++            $previousValue = getenv($previousName);
++            if ($previousValue !== false && $previousValue !== '') {
++                self::$notices[] = sprintf(
++                    '%s is deprecated and will be removed, set %s instead',
++                    $previousName,
++                    $variable,
++                );
++
++                return $previousValue;
++            }
++        }
++
++        return $default;
++    }
++
++    /**
++     * Deprecated variable names this process had to read, in the order they were read.
++     *
++     * @return list<string>
++     */
++    public static function notices(): array
++    {
++        return self::$notices;
++    }
++}

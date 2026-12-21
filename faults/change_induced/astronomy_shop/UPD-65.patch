@@ -1,0 +1,27 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..f64dd61 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -131,6 +131,22 @@ def get_product_reviews(request_product_id):
+                     score=str(row[2])
+             )
+ 
++        # Rank review cards by their star score before returning them to the storefront.
++        # The database adapter serializes scores into the protobuf string field.
++        try:
++            ranked_reviews = sorted(
++                product_reviews.product_reviews,
++                key=lambda review: int(review.score),
++                reverse=True
++            )
++        except ValueError as exc:
++            message = f"review ranking cannot parse decimal score for product {request_product_id}"
++            logger.error(message)
++            raise ValueError(message) from exc
++
++        del product_reviews.product_reviews[:]
++        product_reviews.product_reviews.extend(ranked_reviews)
++
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))
+ 
+         # Collect metrics for this service

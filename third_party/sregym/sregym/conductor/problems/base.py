@@ -1,0 +1,46 @@
+"""Problem base class"""
+
+from abc import ABC, abstractmethod
+
+
+class Problem(ABC):
+    def __init__(self, app, namespace: str | None = None):
+        self.app = app
+        self.namespace = app.namespace if namespace is None else namespace
+        self.fault_injected = False
+        self.results = {}
+        self.root_cause = None  # root cause of the problem in natural language
+
+        # Optional: attach oracles in subclass
+        self.diagnosis_oracle = None
+        self.mitigation_oracle = None
+
+    def requires_khaos(self) -> bool:
+        """Override this method to return True if the problem requires Khaos for fault injection."""
+        return False
+
+    @classmethod
+    def build_structured_root_cause(
+        cls,
+        *,
+        component: str,
+        namespace: str,
+        description: str,
+    ) -> str:
+        """Return canonical structured root_cause text for judge-side parsing.
+
+        Format:
+        [fault_spec] component=<...>; namespace=<...> || <human-readable-description>
+        """
+        kv = [("component", component), ("namespace", namespace)]
+        meta = "; ".join(f"{k}={str(v).strip()}" for k, v in kv)
+
+        return f"[fault_spec] {meta} || {description.strip()}"
+
+    @abstractmethod
+    def inject_fault(self):
+        pass
+
+    @abstractmethod
+    def recover_fault(self):
+        pass

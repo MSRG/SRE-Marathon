@@ -1,0 +1,14 @@
+# UPD-08 — product-catalog: page the catalog read path and hold back rows that are not ready to list.
+problem_id: patch-upd-08-catalog-page-size
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-08
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-08
+  anchors:
+    product-catalog: "PRODUCT_CATALOG_PAGE_SIZE"

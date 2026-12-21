@@ -1,0 +1,29 @@
+diff --git a/src/shipping/src/shipping_service/quote.rs b/src/shipping/src/shipping_service/quote.rs
+--- a/src/shipping/src/shipping_service/quote.rs
++++ b/src/shipping/src/shipping_service/quote.rs
+@@ -8,7 +8,7 @@ use std::{collections::HashMap, env};
+ 
+ use anyhow::{Context, Result};
+ use opentelemetry::{trace::get_active_span, KeyValue};
+-use tracing::info;
++use tracing::{error, info};
+ 
+ use super::shipping_types::Quote;
+ 
+@@ -63,6 +63,16 @@ async fn request_quote(count: u32) -> Result<f64, anyhow::Error> {
+         .await
+         .map_err(|err| anyhow::anyhow!("Failed to call quote service: {err}"))?;
+ 
++    let audited_bytes = response
++        .body()
++        .await
++        .context("Failed to audit response body from quote service")?;
++    if !audited_bytes.is_empty() {
++        error!(
++            message = "error: shipping quote audit consumed the response body before parsing",
++            evidence = "app.shipping.quote_body.phase"
++        );
++    }
+     let bytes = response
+         .body()
+         .await

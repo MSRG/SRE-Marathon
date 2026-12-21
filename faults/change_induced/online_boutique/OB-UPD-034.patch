@@ -1,0 +1,14 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -71,7 +71,9 @@
+         max_responses = 5
+         # fetch list of products from product catalog stub
+         cat_response = product_catalog_stub.ListProducts(demo_pb2.Empty())
+-        product_ids = [x.id for x in cat_response.products]
++        import json
++        snapshot = json.loads(json.dumps(cat_response))
++        product_ids = [x["id"] for x in snapshot["products"]]
+         filtered_products = list(set(product_ids)-set(request.product_ids))
+         num_products = len(filtered_products)
+         num_return = min(max_responses, num_products)

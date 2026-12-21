@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-148",
+  "historical_authoring_label": "UPD-189",
+  "title": "product-reviews: rich-text reader deploys before descriptions become JSON documents",
+  "socc_subtype": "Backward code compatibility",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "description ->> 'text'",
+  "signature": "error: product review rich-text reader requires json document column",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The reader applies PostgreSQL's JSON field operator to reviews.productreviews.description, but the deployed producer schema still declares that column VARCHAR(1024). PostgreSQL rejects the missing varchar ->> text operator before returning rows.",
+  "trigger": "Any stock GetProductReviews request reaching the database.",
+  "premise_evidence": [
+    {
+      "source": "src/postgresql/init.sql",
+      "evidence": "reviews.productreviews.description is created as VARCHAR(1024) and seeded with plain prose."
+    },
+    {
+      "source": "src/product-reviews/database.py",
+      "evidence": "fetch_product_reviews_from_db is the deployed consumer query for that producer column."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend",
+    "postgresql"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review rich-text reader requires json document column",
+    "original_patch_sha256": "f567d54d327dd60bed1a6b43b904b81121d2e80ee0e1a0e1310d91a79ac6552e",
+    "original_candidate_sha256": "09186587053a19db4c26a6b0e4df5880375e9d4574716ebeedcb6fea858f07d0",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

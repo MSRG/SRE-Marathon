@@ -1,0 +1,17 @@
+problem_id: deployment-frontend-pod-anti-affinity-deadlock
+category: deployment
+family: pod-anti-affinity-deadlock
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.pod_anti_affinity_deadlock
+schedulable: true
+targets: [frontend]
+sites: [z-a, z-b]
+mechanism:
+  kind: pod-anti-affinity-deadlock
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: pod_anti_affinity_deadlock
+  arg_source: targets
+  topology_key: kubernetes.io/hostname
+  replica_policy: eligible-workers-plus-one

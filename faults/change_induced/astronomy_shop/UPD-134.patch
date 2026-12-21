@@ -1,0 +1,36 @@
+diff --git a/src/recommendation/models/feature_store.py b/src/recommendation/models/feature_store.py
+index 1b9ee45..c3c882a 100644
+--- a/src/recommendation/models/feature_store.py
++++ b/src/recommendation/models/feature_store.py
+@@ -104,7 +104,11 @@ class FeatureStore:
+     def _generate_default_user_features(self, user_id: str, dim: int) -> np.ndarray:
+         """Generate default user features from user_id"""
+         # Use hash for reproducible random features
+         seed = int(hashlib.md5(user_id.encode()).hexdigest(), 16) % (2**32)
+         np.random.seed(seed)
+         features = np.random.randn(dim).astype(np.float32) * 0.1
++        # The feature-store rollout appends a session-recency feature before the user tower's
++        # checked-in weight schema has moved from 32 to 33 inputs.
++        session_recency = np.array([0.0], dtype=np.float32)
++        features = np.concatenate([features, session_recency])
+         return features
+diff --git a/src/recommendation/models/two_tower.py b/src/recommendation/models/two_tower.py
+index ce12235..ed1c4b6 100644
+--- a/src/recommendation/models/two_tower.py
++++ b/src/recommendation/models/two_tower.py
+@@ -87,6 +87,14 @@ class TwoTowerModel:
+         if user_features.ndim == 1:
+             user_features = user_features.reshape(1, -1)
+         
+         # Forward pass through user tower
+-        h1 = self._relu(np.dot(user_features, self.user_w1) + self.user_b1)
++        try:
++            h1 = self._relu(np.dot(user_features, self.user_w1) + self.user_b1)
++        except ValueError as exc:
++            message = (
++                "error: recommendation user feature schema emitted recency dimension without tower weights"
++            )
++            import logging
++            logging.getLogger('main').error(f"{message}: {exc}")
++            raise ValueError(message) from exc
+         embedding = np.dot(h1, self.user_w2) + self.user_b2

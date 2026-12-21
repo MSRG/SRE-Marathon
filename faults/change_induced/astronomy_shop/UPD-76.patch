@@ -1,0 +1,21 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..0c58f1d 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -131,6 +131,16 @@ def get_product_reviews(request_product_id):
+                     score=str(row[2])
+             )
+ 
++        # Mark strongly rated reviews for the recommendation badge on each review card.
++        try:
++            for review in product_reviews.product_reviews:
++                sentiment = "recommended" if review.score >= 4 else "mixed"
++                review.description = f"[{sentiment}] {review.description}"
++        except TypeError as exc:
++            message = "review sentiment cannot compare serialized score with numeric cutoff"
++            logger.error(message)
++            raise TypeError(message) from exc
++
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))
+ 
+         # Collect metrics for this service

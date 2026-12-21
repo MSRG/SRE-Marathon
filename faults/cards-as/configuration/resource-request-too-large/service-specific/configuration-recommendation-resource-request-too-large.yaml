@@ -1,0 +1,18 @@
+problem_id: configuration-recommendation-resource-request-too-large
+category: configuration
+family: resource-request-too-large
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.resource_request_too_large
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: resource_request_too_large
+  arg_source: targets

@@ -1,0 +1,20 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -126,11 +126,15 @@ def get_product_reviews(request_product_id):
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
+         for row in records:
++            canonical_score = str(row[2])
++            localized_score = canonical_score.replace(".", ",")
++            if localized_score != canonical_score:
++                logger.error("error: review localized decimal reached the dot-decimal API contract")
+             logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
+             product_reviews.product_reviews.add(
+                     username=row[0],
+                     description=row[1],
+-                    score=str(row[2])
++                    score=localized_score
+             )
+ 
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))

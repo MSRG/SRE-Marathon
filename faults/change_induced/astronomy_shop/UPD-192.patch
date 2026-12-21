@@ -1,0 +1,51 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -26,11 +26,13 @@ import io.opentelemetry.context.Scope;
+ import io.opentelemetry.instrumentation.annotations.SpanAttribute;
+ import io.opentelemetry.instrumentation.annotations.WithSpan;
+ import java.io.IOException;
++import java.nio.charset.StandardCharsets;
+ import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.Random;
++import java.util.zip.CRC32;
+ import org.apache.logging.log4j.Level;
+ import org.apache.logging.log4j.LogManager;
+ import org.apache.logging.log4j.Logger;
+@@ -212,6 +214,33 @@ public final class AdService {
+           gct.doExecute();
+         }
+ 
++        // Add a compact checksum tag to each delivered creative so downstream
++        // caches can distinguish copy revisions without storing the full text.
++        List<Ad> checksummedAds = new ArrayList<>(allAds.size());
++        for (Ad creative : allAds) {
++          CRC32 deliveryChecksum = new CRC32();
++          // CRC32.update(int) consumes only the low eight bits; hashCode is not
++          // a byte sequence representing the creative text.
++          deliveryChecksum.update(creative.getText().hashCode());
++          long deliveredValue = deliveryChecksum.getValue();
++          checksummedAds.add(
++              creative
++                  .toBuilder()
++                  .setText(
++                      creative.getText()
++                          + " [crc32="
++                          + Long.toHexString(deliveredValue)
++                          + "]")
++                  .build());
++
++          CRC32 expectedChecksum = new CRC32();
++          expectedChecksum.update(creative.getText().getBytes(StandardCharsets.UTF_8));
++          if (deliveredValue != expectedChecksum.getValue()) {
++            logger.error("error: ad copy checksum consumed only one byte of the creative text");
++          }
++        }
++        allAds = checksummedAds;
++
+         AdResponse reply = AdResponse.newBuilder().addAllAds(allAds).build();
+         responseObserver.onNext(reply);
+         responseObserver.onCompleted();

@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-03-payment-receipt-settlement",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "logger.info({ transactionId: settled.transactionId, cardType: settled.cardType, lastFourDigits: settled.lastFourDigits, amount: settled.amount, loyalty_level: settled.standing.level }, 'Transaction replayed.');"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "release_id": "ob-storm-r2",
+  "rule_pack": "application-sites-v2",
+  "library": "ob-current",
+  "app": "online-boutique-v0.10.6-chart-0.10.6",
+  "scrape_interval_s": 15.0,
+  "mutating_budget_per_tick": 30,
+  "shared_allowlist": [
+    "otel-collector"
+  ],
+  "forbidden_operations": [
+    "read_secret",
+    "delete_namespace",
+    "edit_benchmark_rule"
+  ],
+  "objectives": [
+    {
+      "service": "frontend",
+      "latency_threshold_ms": 2500.0
+    }
+  ]
+}

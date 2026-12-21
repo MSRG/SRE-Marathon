@@ -1,0 +1,27 @@
+{
+  "current_id": "UPD-168",
+  "historical_authoring_label": "UPD-263",
+  "title": "checkout: tokenized-card adapter lands before the frontend tokenization rollout",
+  "socc_subtype": "Backward code compatibility",
+  "service": "checkout",
+  "language": "Go",
+  "anchor": "checkout payment adapter requires tok_ card reference",
+  "signature": "error: checkout payment adapter requires tok_ card reference",
+  "signature_service": "checkout",
+  "why_it_breaks": "Checkout now detokenizes a tok_-prefixed card reference before invoking payment, but the stock frontend still submits legacy hyphenated PAN values.",
+  "trigger": "Run either stock checkout task; every person fixture sends creditCardNumber as a legacy PAN.",
+  "premise_evidence": "src/load-generator/people.json contains raw hyphenated card numbers and src/checkout/main.go is the adapter that constructs the PaymentService ChargeRequest.",
+  "affected_services": [
+    "checkout",
+    "frontend",
+    "payment"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "checkout payment adapter requires tok_ card reference",
+    "original_patch_sha256": "cb7956f784348818990bef01230e00a26faae1de0ee9b903d5f98e6b877436a7",
+    "original_candidate_sha256": "a39f961ec0271e07911f90580d9e0e5edb88bf22515674f52a9babe4f4cba8ec",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

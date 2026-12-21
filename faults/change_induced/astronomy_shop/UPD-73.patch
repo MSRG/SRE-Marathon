@@ -1,0 +1,47 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..06ad66f 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -28,6 +28,7 @@ import io.opentelemetry.instrumentation.annotations.WithSpan;
+ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.Collection;
++import java.util.IllegalFormatException;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.Random;
+@@ -227,9 +228,23 @@ public final class AdService {
+ 
+   private static final ImmutableListMultimap<String, Ad> adsMap = createAdsMap();
+ 
++  private Ad personalizeAd(Ad ad, String audience) {
++    try {
++      String text = String.format(ad.getText() + " Recommended for %s.", audience);
++      return ad.toBuilder().setText(text).build();
++    } catch (IllegalFormatException exception) {
++      logger.error(
++          "ad personalization cannot format legacy percent copy: " + ad.getText(), exception);
++      throw exception;
++    }
++  }
++
+   @WithSpan("getAdsByCategory")
+   private Collection<Ad> getAdsByCategory(@SpanAttribute("app.ads.category") String category) {
+-    Collection<Ad> ads = adsMap.get(category);
++    List<Ad> ads = new ArrayList<>();
++    for (Ad ad : adsMap.get(category)) {
++      ads.add(personalizeAd(ad, category));
++    }
+     Span.current().setAttribute("app.ads.count", ads.size());
+     return ads;
+   }
+@@ -248,7 +263,8 @@ public final class AdService {
+ 
+       Collection<Ad> allAds = adsMap.values();
+       for (int i = 0; i < MAX_ADS_TO_SERVE; i++) {
+-        ads.add(Iterables.get(allAds, random.nextInt(allAds.size())));
++        Ad selectedAd = Iterables.get(allAds, random.nextInt(allAds.size()));
++        ads.add(personalizeAd(selectedAd, "shopper"));
+       }
+       span.setAttribute("app.ads.count", ads.size());
+ 

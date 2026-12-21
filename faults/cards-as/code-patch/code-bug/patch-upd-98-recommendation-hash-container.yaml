@@ -1,0 +1,14 @@
+# UPD-98 (historical UPD-139) — recommendation: slate signing hashes a protobuf container without encoding.
+problem_id: patch-upd-98-recommendation-hash-container
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-98
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-98
+  anchors:
+    recommendation: "recommendation slate signature cannot hash product list without encoding"

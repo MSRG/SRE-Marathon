@@ -1,0 +1,23 @@
+{
+  "routing_namespace": "mirage-routing",
+  "sites": [
+    {
+      "id": "z-a",
+      "owner_zone": "z-a",
+      "dr_zone": "z-b",
+      "active_namespace": "astronomy-shop-a",
+      "dr_namespace": "astronomy-shop-a-dr",
+      "state_namespace": "astronomy-state-a",
+      "listener_port": 8081
+    },
+    {
+      "id": "z-b",
+      "owner_zone": "z-b",
+      "dr_zone": "z-a",
+      "active_namespace": "astronomy-shop-b",
+      "dr_namespace": "astronomy-shop-b-dr",
+      "state_namespace": "astronomy-state-b",
+      "listener_port": 8082
+    }
+  ]
+}

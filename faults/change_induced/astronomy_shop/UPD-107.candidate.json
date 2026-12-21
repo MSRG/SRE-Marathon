@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-107",
+  "historical_authoring_label": "UPD-357",
+  "title": "cart: deferred item sort is enumerated after clearing its source",
+  "socc_subtype": "Code change or buggy features",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "cart_deferred_sort_source_cleared",
+  "signature": "error: cart_deferred_sort_source_cleared",
+  "signature_service": "cart",
+  "why_it_breaks": "A deterministic response-ordering refactor creates a deferred LINQ view over Cart.Items, clears the protobuf collection, and only then enumerates the view back into that same collection. Nonempty stored carts become empty; the invariant raises a signed gRPC failure rather than returning the silently erased cart.",
+  "trigger": "Any ordinary stock GetCart performed after AddItem has stored at least one item for the user.",
+  "premise_evidence": {
+    "source_files": [
+      "src/cart/src/services/CartService.cs",
+      "src/cart/src/cartstore/ICartStore.cs",
+      "src/frontend/gateways/rpc/Cart.gateway.ts"
+    ],
+    "producer": "ICartStore.GetCartAsync supplies the user's protobuf Cart with stored CartItem records",
+    "consumer": "CartService.GetCart returns Cart.Items to frontend cart and checkout callers",
+    "stock_value": "the stock workload calls GetCart after successful AddItem operations, so every nonempty cart deterministically reaches the signed invariant"
+  },
+  "affected_services": [
+    "cart",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart_deferred_sort_source_cleared",
+    "original_patch_sha256": "43b9dc88c12614487462d3dd57b145c1d061f50cf624751a3b19b67f671f024a",
+    "original_candidate_sha256": "3c80a36699dbe771fae7dd934cbbd6685e22db840e77382aa74ab0163e0fd9af",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

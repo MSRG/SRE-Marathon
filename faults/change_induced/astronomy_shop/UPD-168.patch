@@ -1,0 +1,43 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -14,5 +14,6 @@ import (
+ 	"os"
+ 	"os/signal"
+ 	"strconv"
++	"strings"
+ 	"sync"
+ 	"syscall"
+@@ -532,7 +532,23 @@ func (cs *checkout) convertCurrency(ctx context.Context, from *pb.Money, toCurren
+ 	return result, err
+ }
+ 
++func checkoutDetokenizeCard(card *pb.CreditCardInfo) (*pb.CreditCardInfo, error) {
++	const prefix = "tok_"
++	if card == nil || !strings.HasPrefix(card.GetCreditCardNumber(), prefix) {
++		const signature = "error: checkout payment adapter requires tok_ card reference"
++		logger.Error(signature)
++		return nil, fmt.Errorf("%s", signature)
++	}
++	detokenized := proto.Clone(card).(*pb.CreditCardInfo)
++	detokenized.CreditCardNumber = strings.TrimPrefix(card.GetCreditCardNumber(), prefix)
++	return detokenized, nil
++}
++
+ func (cs *checkout) chargeCard(ctx context.Context, amount *pb.Money, paymentInfo *pb.CreditCardInfo) (string, error) {
++	paymentCard, err := checkoutDetokenizeCard(paymentInfo)
++	if err != nil {
++		return "", err
++	}
+ 	paymentService := cs.paymentSvcClient
+ 	if cs.isFeatureFlagEnabled(ctx, "paymentUnreachable") {
+ 		badAddress := "badAddress:50051"
+@@ -542,7 +556,7 @@ func (cs *checkout) chargeCard(ctx context.Context, amount *pb.Money, paymentInfo
+ 
+ 	paymentResp, err := paymentService.Charge(ctx, &pb.ChargeRequest{
+ 		Amount:     amount,
+-		CreditCard: paymentInfo})
++		CreditCard: paymentCard})
+ 	if err != nil {
+ 		return "", fmt.Errorf("could not charge the card: %+v", err)
+ 	}

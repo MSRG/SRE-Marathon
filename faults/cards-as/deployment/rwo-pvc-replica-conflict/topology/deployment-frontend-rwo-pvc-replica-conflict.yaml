@@ -1,0 +1,18 @@
+problem_id: deployment-frontend-rwo-pvc-replica-conflict
+category: deployment
+family: rwo-pvc-replica-conflict
+scope: topology
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.rwo_pvc_replica_conflict
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: rwo_pvc_replica_conflict
+  arg_source: targets

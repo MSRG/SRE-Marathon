@@ -1,0 +1,14 @@
+# UPD-15 — product-catalog: return an absolute image URL.
+problem_id: patch-upd-15-absolute-image-url
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-15
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-15
+  anchors:
+    product-catalog: "has no resolvable image"

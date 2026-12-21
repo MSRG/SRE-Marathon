@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-117",
+  "historical_authoring_label": "UPD-158",
+  "title": "cart: privacy response projection replaces user ID with item count",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "app.cart.response.user_id_shape",
+  "signature": "error: cart privacy projection replaced user id with item count",
+  "signature_service": "cart",
+  "why_it_breaks": "The privacy projection writes totalCart.ToString() into Cart.user_id. Frontend and checkout code use that field as the stable session identity, so nonempty carts return a small integer instead of the request UUID.",
+  "trigger": "GetCart for any nonempty stock cart.",
+  "premise_evidence": {
+    "source_files": [
+      "src/cart/src/services/CartService.cs",
+      "src/frontend/pages/api/cart.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "GetCartRequest.user_id is a UUID and ValkeyCartStore returns it on a populated cart",
+    "consumer": "CartService response projection and frontend cart APIs preserve Cart.user_id as identity",
+    "stock_value": "a UUID user ID with one or more cart items"
+  },
+  "affected_services": [
+    "cart",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart privacy projection replaced user id with item count",
+    "original_patch_sha256": "b69210f028d2090494de682d32410684125a75ebcabab9ff13a16c21af4ea4b9",
+    "original_candidate_sha256": "293eb27e49ed4b4b8348ca5c6958b90b4eb0ac4b20f0eb62c4d446a7ce345d95",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

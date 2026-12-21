@@ -1,0 +1,14 @@
+# UPD-03 — payment: idempotent charges, reward accrual, and structured charge errors.
+problem_id: patch-upd-03-payment-receipt-settlement
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-03
+schedulable: true
+targets: [payment]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-03
+  anchors:
+    payment: "not settled"

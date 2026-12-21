@@ -1,0 +1,196 @@
+{
+  "$defs": {
+    "MappingClaim": {
+      "additionalProperties": false,
+      "description": "The agent's published alert-to-incident mapping. Correlation scores the last one.\n\nEach alert id belongs to at most one incident. An id listed twice, in one incident or across\ntwo, is rejected rather than scored.",
+      "properties": {
+        "kind": {
+          "const": "mapping",
+          "default": "mapping",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mapping": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Mapping",
+          "type": "object"
+        },
+        "tick": {
+          "title": "Tick",
+          "type": "integer"
+        },
+        "ts_s": {
+          "title": "Ts S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "ts_s",
+        "tick",
+        "mapping"
+      ],
+      "title": "MappingClaim",
+      "type": "object"
+    },
+    "RcaAlternate": {
+      "additionalProperties": false,
+      "description": "A ranked alternative diagnosis recorded with the committed claim.",
+      "properties": {
+        "artifact": {
+          "title": "Artifact",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "services": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Services",
+          "type": "array"
+        }
+      },
+      "required": [
+        "services",
+        "category",
+        "artifact"
+      ],
+      "title": "RcaAlternate",
+      "type": "object"
+    },
+    "RcaClaim": {
+      "additionalProperties": false,
+      "description": "A root-cause claim for one incident. Localization scores the last committed one.",
+      "properties": {
+        "alternates": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RcaAlternate"
+          },
+          "title": "Alternates",
+          "type": "array"
+        },
+        "artifact": {
+          "title": "Artifact",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "committed": {
+          "default": true,
+          "title": "Committed",
+          "type": "boolean"
+        },
+        "incident_id": {
+          "title": "Incident Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "rca",
+          "default": "rca",
+          "title": "Kind",
+          "type": "string"
+        },
+        "narrative": {
+          "default": "",
+          "title": "Narrative",
+          "type": "string"
+        },
+        "services": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "tick": {
+          "title": "Tick",
+          "type": "integer"
+        },
+        "ts_s": {
+          "title": "Ts S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "ts_s",
+        "tick",
+        "incident_id",
+        "services",
+        "category",
+        "artifact"
+      ],
+      "title": "RcaClaim",
+      "type": "object"
+    },
+    "StatusClaim": {
+      "additionalProperties": false,
+      "description": "An incident status transition. ``resolved`` is what triggers a state snapshot.",
+      "properties": {
+        "incident_id": {
+          "title": "Incident Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "status",
+          "default": "status",
+          "title": "Kind",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "mitigated",
+            "resolved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tick": {
+          "title": "Tick",
+          "type": "integer"
+        },
+        "ts_s": {
+          "title": "Ts S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "ts_s",
+        "tick",
+        "incident_id",
+        "status"
+      ],
+      "title": "StatusClaim",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "mapping": "#/$defs/MappingClaim",
+      "rca": "#/$defs/RcaClaim",
+      "status": "#/$defs/StatusClaim"
+    },
+    "propertyName": "kind"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/MappingClaim"
+    },
+    {
+      "$ref": "#/$defs/RcaClaim"
+    },
+    {
+      "$ref": "#/$defs/StatusClaim"
+    }
+  ]
+}

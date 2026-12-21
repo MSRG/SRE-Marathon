@@ -1,0 +1,27 @@
+{
+  "current_id": "UPD-182",
+  "historical_authoring_label": "UPD-354",
+  "title": "currency: minor-unit fast path interprets nanos as millionths",
+  "socc_subtype": "Code change or buggy features",
+  "service": "currency",
+  "language": "C++",
+  "anchor": "currency minor-unit fast path interpreted nanos as millionths",
+  "signature": "error: currency minor-unit fast path interpreted nanos as millionths",
+  "signature_service": "currency",
+  "why_it_breaks": "The new fast path divides protobuf Money.nanos by one million instead of one billion; its canonical-money invariant rejects every fractional conversion, causing stock checkout conversion RPCs to fail even for USD-to-USD.",
+  "trigger": "Run any stock checkout containing a catalog price or shipping quote with nonzero nanos.",
+  "premise_evidence": "CurrencyService already centralizes protobuf Money decomposition in getDouble and checkout always calls Convert for item and shipping prices; seeded amounts carry fractional nanos, making the optimized minor-unit seam hot and deterministic.",
+  "affected_services": [
+    "currency",
+    "checkout",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "currency minor-unit fast path interpreted nanos as millionths",
+    "original_patch_sha256": "1894967db9ae18cf197d629efad74cd412f1d675eccb92cbf44da205802f051e",
+    "original_candidate_sha256": "e1feb63638fd69a365f9b8fc7ac8d7cb4bd1c69989b346b328e528fb382b6cc0",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

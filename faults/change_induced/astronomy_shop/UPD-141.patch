@@ -1,0 +1,27 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..f3c0f1b 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -212,6 +212,22 @@ public final class AdService {
+           gct.doExecute();
+         }
+ 
++        try {
++          long deliveryBudget = 0;
++          for (Ad servedAd : allAds) {
++            deliveryBudget =
++                Math.addExact(
++                    deliveryBudget,
++                    Math.multiplyExact((long) servedAd.getSerializedSize(), 1_000_000_000L));
++          }
++          int encodedBudget = Math.toIntExact(deliveryBudget);
++          span.setAttribute("app.ads.delivery_budget", encodedBudget);
++        } catch (ArithmeticException exception) {
++          String message = "error: ad nanosecond delivery budget overflowed 32-bit response field";
++          logger.error(message, exception);
++          throw new StatusRuntimeException(
++              Status.INTERNAL.withDescription(message).withCause(exception));
++        }
+         AdResponse reply = AdResponse.newBuilder().addAllAds(allAds).build();
+         responseObserver.onNext(reply);
+         responseObserver.onCompleted();

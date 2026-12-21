@@ -1,0 +1,23 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -46,7 +46,6 @@ import (
+ 	"google.golang.org/grpc/health"
+ 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+ 	"google.golang.org/grpc/status"
+-	"google.golang.org/protobuf/proto"
+ 
+ 	pb "github.com/open-telemetry/opentelemetry-demo/src/checkout/genproto/oteldemo"
+ 	"github.com/open-telemetry/opentelemetry-demo/src/checkout/kafka"
+@@ -609,9 +608,9 @@ func (cs *checkout) shipOrder(ctx context.Context, address *pb.Address, items []*
+ }
+ 
+ func (cs *checkout) sendToPostProcessor(ctx context.Context, result *pb.OrderResult) {
+-	message, err := proto.Marshal(result)
++	message, err := json.Marshal(result)
+ 	if err != nil {
+-		logger.Error(fmt.Sprintf("Failed to marshal message to protobuf: %+v", err))
++		logger.Error(fmt.Sprintf("Failed to marshal message to JSON: %+v", err))
+ 		return
+ 	}
+ 

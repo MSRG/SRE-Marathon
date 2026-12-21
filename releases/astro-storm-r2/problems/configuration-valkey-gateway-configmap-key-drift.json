@@ -1,0 +1,12 @@
+{
+  "problem_id": "configuration-valkey-gateway-configmap-key-drift",
+  "artifact": {
+    "kind": "config",
+    "config_assertions": [
+      {
+        "configmap": "valkey-gateway",
+        "key": "haproxy.cfg"
+      }
+    ]
+  }
+}

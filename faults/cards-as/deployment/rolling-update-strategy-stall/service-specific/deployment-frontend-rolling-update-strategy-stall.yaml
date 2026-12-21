@@ -1,0 +1,18 @@
+problem_id: deployment-frontend-rolling-update-strategy-stall
+category: deployment
+family: rolling-update-strategy-stall
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.rolling_update_strategy_stall
+schedulable: true
+targets: [frontend]
+sites: [z-a, z-b]
+mechanism:
+  kind: rolling-update-strategy-stall
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: rolling_update_strategy_stall
+  arg_source: targets
+  max_unavailable: "100%"
+  max_surge: "0%"
+  hang_init: hang-init

@@ -1,0 +1,14 @@
+# UPD-32 — product-catalog: a lookup budget written in the wrong unit.
+problem_id: patch-upd-32-catalog-lookup-budget
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-32
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-32
+  anchors:
+    product-catalog: "catalog lookup did not finish inside its budget"

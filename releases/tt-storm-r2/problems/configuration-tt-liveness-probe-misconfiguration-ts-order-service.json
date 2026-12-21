@@ -1,0 +1,6 @@
+{
+  "problem_id": "configuration-tt-liveness-probe-misconfiguration-ts-order-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

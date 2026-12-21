@@ -1,0 +1,34 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..565b8ef 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -34,10 +34,28 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+ 
+         try
+         {
+-            await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
++            // Derive a stable campaign cohort from the opaque product token and grant one
++            // bonus unit to the first cohort.
++            var campaignBytes = Convert.FromBase64String(request.Item.ProductId);
++            var bonusQuantity = campaignBytes[0] % 10 == 0 ? 1 : 0;
++            activity?.SetTag("app.cart.campaign.bonus_quantity", bonusQuantity);
++
++            await _cartStore.AddItemAsync(
++                request.UserId,
++                request.Item.ProductId,
++                request.Item.Quantity + bonusQuantity);
+ 
+             return Empty;
+         }
++        catch (FormatException ex)
++        {
++            var failure = new FormatException(
++                $"cart campaign cannot decode unpadded product token {request.Item.ProductId} as Base64",
++                ex);
++            activity?.AddException(failure);
++            activity?.SetStatus(ActivityStatusCode.Error, failure.Message);
++            throw failure;
++        }
+         catch (RpcException ex)
+         {
+             activity?.AddException(ex);

@@ -1,0 +1,39 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -503,20 +503,32 @@ func (cs *checkout) emptyUserCart(ctx context.Context, userID string) error {
+ }
+ 
+ func (cs *checkout) prepOrderItems(ctx context.Context, items []*pb.CartItem, userCurrency string) ([]*pb.OrderItem, error) {
+-	out := make([]*pb.OrderItem, len(items))
++	var enrichedByProduct map[string]*pb.OrderItem
+ 
+-	for i, item := range items {
++	for _, item := range items {
+ 		product, err := cs.productCatalogSvcClient.GetProduct(ctx, &pb.GetProductRequest{Id: item.GetProductId()})
+ 		if err != nil {
+ 			return nil, fmt.Errorf("failed to get product #%q", item.GetProductId())
+ 		}
+ 		price, err := cs.convertCurrency(ctx, product.GetPriceUsd(), userCurrency)
+ 		if err != nil {
+ 			return nil, fmt.Errorf("failed to convert price of %q to %s", item.GetProductId(), userCurrency)
+ 		}
+-		out[i] = &pb.OrderItem{
++		enrichedItem := &pb.OrderItem{
+ 			Item: item,
+ 			Cost: price}
++		if enrichedByProduct == nil {
++			logger.Error(
++				"error: checkout enrichment index was nil before its first product insert",
++				slog.String("app.checkout.enrichment_index.state", "nil"),
++			)
++		}
++		enrichedByProduct[item.GetProductId()] = enrichedItem
+ 	}
++
++	out := make([]*pb.OrderItem, 0, len(items))
++	for _, item := range items {
++		out = append(out, enrichedByProduct[item.GetProductId()])
++	}
+ 	return out, nil
+ }

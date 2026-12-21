@@ -1,0 +1,18 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..0b83f2b 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -192,6 +192,13 @@ public final class AdService {
+           allAds = service.getRandomAds();
+           adResponseType = AdResponseType.RANDOM;
+         }
++        // A product that belongs to several categories was returning a wall of
++        // ads, so a targeted response is held to the same number the random
++        // path already serves.
++        if (allAds.size() > MAX_ADS_TO_SERVE) {
++          logger.info("Capping targeted ad response to the top " + MAX_ADS_TO_SERVE + " ads");
++        }
++        allAds = allAds.subList(0, MAX_ADS_TO_SERVE);
+         span.setAttribute("app.ads.count", allAds.size());
+         span.setAttribute("app.ads.ad_request_type", adRequestType.name());
+         span.setAttribute("app.ads.ad_response_type", adResponseType.name());

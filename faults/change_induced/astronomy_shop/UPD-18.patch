@@ -1,0 +1,29 @@
+diff --git a/src/frontend/pages/api/cart.ts b/src/frontend/pages/api/cart.ts
+index 3f5b1b7..c4ac212 100755
+--- a/src/frontend/pages/api/cart.ts
++++ b/src/frontend/pages/api/cart.ts
+@@ -10,12 +10,23 @@ import InstrumentationMiddleware from '../../utils/telemetry/InstrumentationMidd
+ 
+ type TResponse = IProductCart | Empty;
+ 
++// The cart the storefront used before carts were scoped to a session. Reads
++// still resolve to it whenever a caller omits its session id.
++const ANONYMOUS_CART_ID = '';
++
+ const handler: NextApiHandler<TResponse> = async ({ method, body, query }, res) => {
+   switch (method) {
+     case 'GET': {
+-      const { sessionId = '', currencyCode = '' } = query;
++      const { sessionId = ANONYMOUS_CART_ID, currencyCode = '' } = query;
+       const { userId, items } = await CartGateway.getCart(sessionId as string);
+ 
++      // Carts are scoped to a session now. A read that comes back naming the
++      // retired shared cart means the caller sent no session id, so serve an
++      // error instead of quietly handing back somebody else's basket.
++      if (userId === ANONYMOUS_CART_ID) {
++        throw new Error('RetiredAnonymousCart: cart read resolved to the retired shared cart');
++      }
++
+       const productList: IProductCartItem[] = await Promise.all(
+         items.map(async ({ productId, quantity }) => {
+           const product = await ProductCatalogService.getProduct(productId, currencyCode as string);

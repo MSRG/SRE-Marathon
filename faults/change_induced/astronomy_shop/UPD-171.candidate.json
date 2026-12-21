@@ -1,0 +1,40 @@
+{
+  "current_id": "UPD-171",
+  "historical_authoring_label": "UPD-409",
+  "title": "payment: redaction Buffer view mutates the validator input",
+  "socc_subtype": "Code change or buggy features",
+  "service": "payment",
+  "language": "JavaScript",
+  "anchor": "payment redaction view mutated validator input",
+  "signature": "error: payment redaction view mutated validator input",
+  "signature_service": "payment",
+  "why_it_breaks": "Payment now creates a redacted PAN for its transaction-log sink while preserving digits for card validation. Buffer.subarray returns a view onto the original backing store, so filling the redaction view also replaces the validator's first digits with asterisks. The original stock card validates but the aliased buffer does not; that observed transition logs the exact signature and aborts Charge before settlement.",
+  "trigger": "Every stock checkout reaches Payment.Charge with a seeded valid VISA or MasterCard number containing more than four digits.",
+  "premise_evidence": [
+    {
+      "source": "src/load-generator/people.json",
+      "evidence": "Checkout fixtures provide valid hyphenated VISA or MasterCard numbers whose final four digits are retained."
+    },
+    {
+      "source": "src/payment/charge.js",
+      "evidence": "charge validates creditCardNumber, uses the resulting validity and card type, logs transaction fields, and only then returns a transaction ID."
+    },
+    {
+      "source": "src/checkout/main.go",
+      "evidence": "PlaceOrder consumes the Charge transaction ID before producing the final order response."
+    }
+  ],
+  "affected_services": [
+    "payment",
+    "checkout",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "payment redaction view mutated validator input",
+    "original_patch_sha256": "9876d200cdc5fe68ce596f573beca907ea472be26c731998923a4732d359bde0",
+    "original_candidate_sha256": "867193de5bbdc69b3387dfb5d664432df660b4c7435b2e204e4eb26447d5db8f",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

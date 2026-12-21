@@ -1,0 +1,77 @@
+# MIRAGE two-zone kind cluster. Deltas from the vendored SREGym configs are recorded in
+# envs/clusters/kind/README.md. Node image intentionally unpinned here: kind's bundled default tracks
+# the installed kind release; the concrete pin (kind version + node image digest) is recorded
+# in envs/clusters/kind/VERSIONS.md at first bring-up on each host.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: mirage
+networking:
+  disableDefaultCNI: true # Calico installed by scripts/env/up.sh (chaos-mesh network faults need a real CNI)
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      # kubeadm bootstraps admin.conf by polling the API server for `kubernetesAPICall` (1 m by
+      # default). On the lab host containerd needs ~65 s to unpack the four control-plane images on
+      # first start, so the default poll can expire before the API server exists.
+      - |
+        kind: InitConfiguration
+        timeouts:
+          kubernetesAPICall: 4m0s
+    extraPortMappings:
+      - containerPort: 30081
+        hostPort: 8081
+        protocol: TCP
+      - containerPort: 30082
+        hostPort: 8082
+        protocol: TCP
+    extraMounts:
+      - hostPath: /run/udev
+        containerPath: /run/udev
+      # etcd's data on a memory-backed host directory. On the lab host's virtual disk a 4 KiB fsync
+      # takes 180 ms at the median (etcd wants under 10), the API server's /livez etcd check fails,
+      # kubelet kills it, and every leader-electing component follows. A run then loses injections
+      # and every rollout stalls.
+      # /dev/shm is cleared by a host reboot: after one, the cluster is gone and up.sh rebuilds it.
+      # Create the directory before `kind create` (scripts/env/up.sh does).
+      - hostPath: /dev/shm/mirage-etcd
+        containerPath: /var/lib/etcd
+  - role: worker # mirage-worker → z-a
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "topology.kubernetes.io/zone=z-a"
+    extraMounts:
+      - hostPath: /run/udev
+        containerPath: /run/udev
+  - role: worker # mirage-worker2 → z-a
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "topology.kubernetes.io/zone=z-a"
+    extraMounts:
+      - hostPath: /run/udev
+        containerPath: /run/udev
+  - role: worker # mirage-worker3 → z-b
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "topology.kubernetes.io/zone=z-b"
+    extraMounts:
+      - hostPath: /run/udev
+        containerPath: /run/udev
+  - role: worker # mirage-worker4 → z-b
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "topology.kubernetes.io/zone=z-b"
+    extraMounts:
+      - hostPath: /run/udev
+        containerPath: /run/udev

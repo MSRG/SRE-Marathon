@@ -1,0 +1,44 @@
+# Infrastructure-only DNS probes for the four site frontend Services.
+# Each module pins one query name because the blackbox DNS prober treats target as the DNS server.
+config:
+  modules:
+    dns_frontend_a:
+      prober: dns
+      timeout: 5s
+      dns:
+        query_name: frontend.astronomy-shop-a.svc.cluster.local
+        query_type: A
+        valid_rcodes: [NOERROR]
+        preferred_ip_protocol: ip4
+    dns_frontend_a_dr:
+      prober: dns
+      timeout: 5s
+      dns:
+        query_name: frontend.astronomy-shop-a-dr.svc.cluster.local
+        query_type: A
+        valid_rcodes: [NOERROR]
+        preferred_ip_protocol: ip4
+    dns_frontend_b:
+      prober: dns
+      timeout: 5s
+      dns:
+        query_name: frontend.astronomy-shop-b.svc.cluster.local
+        query_type: A
+        valid_rcodes: [NOERROR]
+        preferred_ip_protocol: ip4
+    dns_frontend_b_dr:
+      prober: dns
+      timeout: 5s
+      dns:
+        query_name: frontend.astronomy-shop-b-dr.svc.cluster.local
+        query_type: A
+        valid_rcodes: [NOERROR]
+        preferred_ip_protocol: ip4
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    cpu: 100m
+    memory: 64Mi

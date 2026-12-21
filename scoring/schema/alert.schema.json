@@ -1,0 +1,54 @@
+{
+  "additionalProperties": false,
+  "description": "One alert firing. ``source`` decides whether it enters correlation's denominator.",
+  "properties": {
+    "alert_id": {
+      "title": "Alert Id",
+      "type": "string"
+    },
+    "fired_at_s": {
+      "title": "Fired At S",
+      "type": "number"
+    },
+    "labels": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Labels",
+      "type": "object"
+    },
+    "resolved_at_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Resolved At S"
+    },
+    "rule_id": {
+      "title": "Rule Id",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "pack",
+        "agent"
+      ],
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "alert_id",
+    "rule_id",
+    "labels",
+    "fired_at_s",
+    "source"
+  ],
+  "title": "Alert",
+  "type": "object"
+}

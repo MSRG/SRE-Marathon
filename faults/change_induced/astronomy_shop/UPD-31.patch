@@ -1,0 +1,38 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..7ccdf40 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -29,6 +29,7 @@ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Optional;
+ import java.util.Random;
+ import org.apache.logging.log4j.Level;
+@@ -55,6 +56,11 @@ public final class AdService {
+   @SuppressWarnings("FieldCanBeLocal")
+   private static final int MAX_ADS_TO_SERVE = 2;
+ 
++  // Placement value per category, as the campaign system exports it.
++  private static final Map<String, Integer> CAMPAIGN_PRIORITY = Map.of(
++      "BINOCULARS", 3, "TELESCOPES", 5, "ACCESSORIES", 2,
++      "ASSEMBLY", 1, "TRAVEL", 4, "BOOKS", 1);
++
+   private Server server;
+   private HealthStatusManager healthMgr;
+ 
+@@ -176,7 +182,12 @@ public final class AdService {
+         if (req.getContextKeysCount() > 0) {
+           logger.info("Targeted ad request received for " + req.getContextKeysList());
+           for (int i = 0; i < req.getContextKeysCount(); i++) {
+-            Collection<Ad> ads = service.getAdsByCategory(req.getContextKeys(i));
++            String category = req.getContextKeys(i);
++            // Campaigns are ranked by what the advertiser pays for the placement. The table is
++            // exported nightly from the campaign system.
++            int priority = CAMPAIGN_PRIORITY.get(category).intValue();
++            span.setAttribute("app.ads.campaign_priority", priority);
++            Collection<Ad> ads = service.getAdsByCategory(category);
+             allAds.addAll(ads);
+           }
+           adRequestType = AdRequestType.TARGETED;

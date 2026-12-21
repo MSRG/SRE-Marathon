@@ -1,0 +1,16 @@
+problem_id: auth-shared-cache-auth-disruption
+category: auth
+family: shared-cache-auth-disruption
+scope: shared-state
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.valkey_auth_disruption
+schedulable: true
+targets: [valkey-cart]
+sites: [z-a, z-b]
+mechanism:
+  kind: invalid-valkey-password
+  adapter: faults.complex_actuators.ValkeyAuthFaultInjector
+  state_target: valkey-owner-0
+  consumer: cart
+  arg_source: targets

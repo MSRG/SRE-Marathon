@@ -1,0 +1,6 @@
+{
+  "problem_id": "db-network-quote-service-dns-nxdomain",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

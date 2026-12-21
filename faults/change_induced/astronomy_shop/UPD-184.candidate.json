@@ -1,0 +1,28 @@
+{
+  "current_id": "UPD-184",
+  "historical_authoring_label": "UPD-386",
+  "title": "product-catalog: category-count metadata encodes an integer as a code point",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-catalog",
+  "language": "Go",
+  "anchor": "catalog category count metadata encoded a control character",
+  "signature": "error: catalog category count metadata encoded a control character",
+  "signature_service": "product-catalog",
+  "why_it_breaks": "The new gRPC category-count header uses string(rune(count)), which encodes stock counts one through three as ASCII control bytes rather than the decimal strings 1 through 3. The service records the violated printable-metadata invariant from the actual value, attempts the real header sink, and every priced point read ends as INTERNAL whether gRPC rejects the value or the explicit guard does.",
+  "trigger": "Run any stock browse, add-to-cart, recommendation hydration, or checkout path that calls ProductCatalog.GetProduct.",
+  "premise_evidence": "Every seeded product has one to three categories, GetProduct is the measured high-rate synchronous point-read on both sites, and grpc.SetHeader attaches the count to the real response metadata sink. strconv.Itoa would preserve the same feature while satisfying the downstream printable-metadata contract.",
+  "affected_services": [
+    "product-catalog",
+    "frontend",
+    "checkout",
+    "recommendation"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "catalog category count metadata encoded a control character",
+    "original_patch_sha256": "1476f014a6ba2291351ed383d50d138cd31a087ff85e0c0ce5e4150e6f9ccc69",
+    "original_candidate_sha256": "0e2c101c9635789ec8198ec371a011f5c820c0c3de9f5e2f06e1c93f41dd828f",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

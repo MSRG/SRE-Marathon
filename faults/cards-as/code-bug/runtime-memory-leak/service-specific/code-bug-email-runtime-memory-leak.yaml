@@ -1,0 +1,16 @@
+problem_id: code-bug-email-runtime-memory-leak
+category: code-bug
+family: runtime-memory-leak
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: otel.emailMemoryLeak
+schedulable: true
+targets: [email]
+sites: [z-a, z-b]
+mechanism:
+  kind: flagd
+  adapter: sregym.generators.fault.inject_otel.OtelFaultInjector
+  feature_flag: emailMemoryLeak
+  injected_variant: "1000x"
+  recovery_variant: "off"

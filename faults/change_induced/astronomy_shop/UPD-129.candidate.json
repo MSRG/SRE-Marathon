@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-129",
+  "historical_authoring_label": "UPD-275",
+  "title": "product-catalog: slug projection overwrites the display name",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-catalog",
+  "language": "Go",
+  "anchor": "app.catalog.product_name.shape",
+  "signature": "error: catalog slug projection overwrote the customer-facing product name",
+  "signature_service": "product-catalog",
+  "why_it_breaks": "A canonical-slug feature mutates the database-backed Product.Name in place instead of writing a separate routing field. Every GetProduct consumer receives a lower-case hyphenated slug where the human-readable catalog title is required.",
+  "trigger": "Any ordinary Locust path that resolves a stock product through GetProduct.",
+  "premise_evidence": {
+    "source_files": [
+      "src/product-catalog/main.go",
+      "src/frontend/services/ProductCatalog.service.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "getProductFromDB maps the product name column into Product.Name",
+    "consumer": "frontend product detail, cart hydration, and recommendations display Product.Name",
+    "stock_value": "stock display names contain spaces and upper-case characters"
+  },
+  "affected_services": [
+    "product-catalog",
+    "frontend",
+    "cart"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "catalog slug projection overwrote the customer-facing product name",
+    "original_patch_sha256": "d3f04b671edbb07c53bfa97da0c54f84146c78a0f24590454ee374a603c218a2",
+    "original_candidate_sha256": "d1e1b0bbfc01c1c1fe21d8537587bd469bd0bdd8079d61fd18e0f014e30c1c22",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

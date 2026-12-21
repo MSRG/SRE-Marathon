@@ -1,0 +1,14 @@
+# UPD-23 — frontend: a release stamp read from an environment nobody set.
+problem_id: patch-upd-23-release-stamp
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-23
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-23
+  anchors:
+    frontend: "service.release"

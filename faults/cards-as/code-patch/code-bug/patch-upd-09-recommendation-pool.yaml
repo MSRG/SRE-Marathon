@@ -1,0 +1,17 @@
+# UPD-09 — recommendation: category-diverse rotation over the retrieved candidates.
+problem_id: patch-upd-09-recommendation-pool
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-09
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-09
+  anchors:
+    recommendation: "candidate pool too small"
+  env:
+    recommendation:
+      RECOMMENDATION_ROTATION_SLOTS: "8"

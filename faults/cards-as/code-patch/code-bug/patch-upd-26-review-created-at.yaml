@@ -1,0 +1,14 @@
+# UPD-26 — product-reviews: newest first, ordered by a column that is not there.
+problem_id: patch-upd-26-review-created-at
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-26
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-26
+  anchors:
+    product-reviews: "ORDER BY created_at DESC"

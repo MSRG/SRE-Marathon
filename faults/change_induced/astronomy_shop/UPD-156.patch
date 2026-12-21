@@ -1,0 +1,42 @@
+diff --git a/src/frontend/pages/api/cart.ts b/src/frontend/pages/api/cart.ts
+index 3f5b1b7..526581b 100755
+--- a/src/frontend/pages/api/cart.ts
++++ b/src/frontend/pages/api/cart.ts
+@@ -33,12 +33,36 @@ const handler: NextApiHandler<TResponse> = async ({ method, body, query }, res) =
+     }
+ 
+     case 'POST': {
++      const { currencyCode = '' } = query;
+       const { userId, item } = body as AddItemRequest;
+ 
+       await CartGateway.addItem(userId, item!);
+       const cart = await CartGateway.getCart(userId);
+ 
+-      return res.status(200).json(cart);
++      // Match GET by returning hydrated cart lines after a mutation. These async
++      // callbacks are started, but their promises are not joined by the request owner.
++      const productList: IProductCartItem[] = new Array(cart.items.length);
++      cart.items.forEach(async ({ productId, quantity }, index) => {
++        const product = await ProductCatalogService.getProduct(
++          productId,
++          currencyCode as string
++        );
++        productList[index] = { productId, quantity, product };
++      });
++
++      const missingIndexes = Array.from(
++        { length: productList.length },
++        (_, index) => index
++      ).filter(index => !(index in productList));
++      if (missingIndexes.length > 0) {
++        const message = 'error: frontend cart hydration completed before async items';
++        missingIndexes.forEach(index =>
++          console.error(`${message}: response slot ${index} is empty`)
++        );
++        throw new Error(message);
++      }
++
++      return res.status(200).json({ userId: cart.userId, items: productList });
+     }
+ 
+     case 'DELETE': {

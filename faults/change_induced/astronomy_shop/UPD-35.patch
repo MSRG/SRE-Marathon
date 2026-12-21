@@ -1,0 +1,15 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+index ed389af..4716d69 100644
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -18,6 +18,10 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+ 
+     let httpStatus = 200;
+     try {
++      // API routes are moving under /api/v<version>. Record the version here so the old and new
++      // contracts can be separated in latency and error dashboards during the migration.
++      const routeVersion = target.match(/^\/api\/v(\d+)\//)![1];
++      span.setAttribute('http.route.version', routeVersion);
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

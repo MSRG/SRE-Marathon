@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+.pytest_cache/
+.ruff_cache/
+episode-*.yaml
+
+__pycache__
+image-pin.json
+VERSIONS.md
+.env
+runs/
+tool.md
+envs/apps/astronomy-shop/image-pin.json

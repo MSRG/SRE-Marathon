@@ -1,0 +1,14 @@
+# UPD-44 — cart: a default region is read before deployment supplies it.
+problem_id: patch-upd-44-cart-default-region
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-44
+schedulable: true
+targets: [cart]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-44
+  anchors:
+    cart: "CART_DEFAULT_REGION is not configured"

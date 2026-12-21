@@ -1,0 +1,14 @@
+# UPD-46 — product-reviews: the terminal cursor is indexed as a row.
+problem_id: patch-upd-46-review-terminal-cursor
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-46
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-46
+  anchors:
+    product-reviews: "app.product_reviews.scan.bound"

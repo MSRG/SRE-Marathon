@@ -1,0 +1,31 @@
+diff --git a/src/frontend/pages/api/recommendations.ts b/src/frontend/pages/api/recommendations.ts
+index dd975a9..1b06387 100644
+--- a/src/frontend/pages/api/recommendations.ts
++++ b/src/frontend/pages/api/recommendations.ts
+@@ -13,12 +13,25 @@ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<T
+   switch (method) {
+     case 'GET': {
+       const { productIds = [], sessionId = '', currencyCode = '' } = query;
++
++      // Compare ids normalised, so a carousel does not recommend the very product the shopper is
++      // already looking at because one side had different casing or a stray space.
++      const onPage = (productIds as string[]).map(id => id.trim().toUpperCase());
++
+       const { productIds: productList } = await RecommendationsGateway.listRecommendations(
+         sessionId as string,
+         productIds as string[]
+       );
++
++      // The service already excludes what we sent it, but it returns more candidates than we show
++      // and a slate built before this page loaded can still contain them.
++      const fresh = productList.filter(id => !onPage.includes(id.trim().toUpperCase()));
++      if (fresh.length === 0) {
++        throw new Error('RecommendationSlateEmpty: nothing left after removing what is on the page');
++      }
++
+       const recommendedProductList = await Promise.all(
+-        productList.slice(0, 4).map(id => ProductCatalogService.getProduct(id, currencyCode as string))
++        fresh.slice(0, 4).map(id => ProductCatalogService.getProduct(id, currencyCode as string))
+       );
+ 
+       return res.status(200).json(recommendedProductList);

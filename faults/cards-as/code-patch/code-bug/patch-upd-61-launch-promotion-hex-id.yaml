@@ -1,0 +1,14 @@
+# UPD-61 (historical UPD-102) — frontend: launch promotion buckets opaque product ids as hexadecimal.
+problem_id: patch-upd-61-launch-promotion-hex-id
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-61
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-61
+  anchors:
+    frontend: "catalog launch promotion cannot bucket product"

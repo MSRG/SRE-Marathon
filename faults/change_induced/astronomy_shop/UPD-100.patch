@@ -1,0 +1,26 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..e801ab6 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -131,6 +131,21 @@ def get_product_reviews(request_product_id):
+                     score=str(row[2])
+             )
+ 
++        # Mark reviews above the consensus score so the strongest opinions lead the card.
++        try:
++            consensus_score = (
++                sum(review.score for review in product_reviews.product_reviews)
++                / len(product_reviews.product_reviews)
++            )
++        except TypeError as exc:
++            message = "review consensus cannot sum serialized scores"
++            logger.error(message)
++            raise TypeError(message) from exc
++
++        for review in product_reviews.product_reviews:
++            if float(review.score) >= consensus_score:
++                review.description = f"[above consensus] {review.description}"
++
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))
+ 
+         # Collect metrics for this service

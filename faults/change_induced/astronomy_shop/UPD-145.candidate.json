@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-145",
+  "historical_authoring_label": "UPD-323",
+  "title": "product-reviews: strict page batching lands before the Python runtime upgrade",
+  "socc_subtype": "Code dependency",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "itertools.batched(review_cards, 2, strict=True)",
+  "signature": "error: product review strict page batching requires a newer Python runtime",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The paging refactor builds all real review cards, then calls itertools.batched with the strict keyword added in Python 3.13. The service image is pinned to Python 3.12, whose C implementation rejects that third argument with TypeError; the exception branch records the dependency contract failure before the pages can be serialized.",
+  "trigger": "Any stock GetProductReviews request after its seeded review cards have been built.",
+  "premise_evidence": [
+    {
+      "source": "src/product-reviews/Dockerfile",
+      "evidence": "Both build and runtime stages pin python:3.12-alpine3.22, whose itertools.batched accepts only iterable and n."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews materializes database rows as ProductReview messages before the response-count and transport boundary."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review strict page batching requires a newer Python runtime",
+    "original_patch_sha256": "98e5446d45303f56f7254df3d639b9be1a8bc05860315b1bad39d5ed97efb64a",
+    "original_candidate_sha256": "21a0d77369ee0ecca51ef9417f714d914400ef094ba824d3829b7397faafc672",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

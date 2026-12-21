@@ -1,0 +1,21 @@
+# The cart Service points at a port nothing listens on: every cart call fails.
+# No symptom, measured live: the frontend holds one persistent gRPC connection to the cart pod, which a Service rewrite does not touch. Joins no library.
+problem_id: configuration-ob-wrong-service-target-port-cartservice
+category: configuration
+family: wrong-service-target-port
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_service_target_port
+schedulable: false
+targets:
+- cartservice
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_service_target_port
+  arg_source: targets

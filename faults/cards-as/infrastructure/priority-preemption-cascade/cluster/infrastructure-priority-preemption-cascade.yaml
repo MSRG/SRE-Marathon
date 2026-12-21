@@ -1,0 +1,18 @@
+problem_id: infrastructure-priority-preemption-cascade
+category: infrastructure
+family: priority-preemption-cascade
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.priority_preemption_cascade
+schedulable: true
+targets:
+- checkout
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: priority-preemption-cascade
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: priority_preemption_cascade
+  arg_source: targets

@@ -1,0 +1,14 @@
+# UPD-70 (historical UPD-111) — product-reviews: verified-review badges expect email addresses in a handle field.
+problem_id: patch-upd-70-review-email-handle
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-70
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-70
+  anchors:
+    product-reviews: "reviewer badge cannot derive email domain from handle"

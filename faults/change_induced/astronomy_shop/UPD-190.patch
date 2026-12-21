@@ -1,0 +1,18 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -147,6 +147,14 @@
+         else:
+             prod_list = []
+         
++        # Cursor pagination uses a stride rather than a contiguous page.
++        # Its materializer retains the pre-pagination response width.
++        dropped_products = prod_list[1::2]
++        paged_products = prod_list[::2]
++        if dropped_products:
++            logger.error("error: recommendation cursor pagination skipped alternating products")
++        prod_list = [paged_products[i] for i in range(num_return)]
++
+         span.set_attribute("app.filtered_products.list", prod_list)
+         return prod_list
+ 

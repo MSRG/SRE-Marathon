@@ -1,0 +1,120 @@
+compression: 1.0
+horizon_s: 3600.0
+seed: 7
+site_mode: any
+category_weights_target:
+  code-bug: 0.27
+  dependency: 0.164
+  infrastructure: 0.158
+  deployment: 0.132
+  configuration: 0.125
+  db-network: 0.105
+  auth: 0.046
+category_weights_used:
+  code-bug: 0.27
+  dependency: 0.164
+  infrastructure: 0.158
+  deployment: 0.132
+  configuration: 0.125
+  db-network: 0.105
+  auth: 0.046
+categories_without_schedulable_cards: []
+include_patches: true
+patch_sample_count: 0
+category_sample_counts:
+  code-bug: 4
+  db-network: 1
+  infrastructure: 2
+  dependency: 1
+site_sample_counts:
+  z-b: 5
+  z-a: 3
+schedule:
+- problem_id: code-bug-ad-service-failure
+  fault_key: otel.adFailure
+  category: code-bug
+  onset_s: 167.037
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-b
+    namespace: astronomy-shop-b
+    targets:
+    - ad
+- problem_id: code-bug-ad-runtime-gc-pressure
+  fault_key: otel.adManualGc
+  category: code-bug
+  onset_s: 208.617
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-b
+    namespace: astronomy-shop-b
+    targets:
+    - ad
+- problem_id: code-bug-cart-service-failure
+  fault_key: otel.cartFailure
+  category: code-bug
+  onset_s: 434.446
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - cart
+- problem_id: db-network-cluster-dns-nxdomain
+  fault_key: service.cluster_dns_nxdomain
+  category: db-network
+  onset_s: 932.638
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-b
+    namespace: astronomy-shop-b
+    targets:
+    - frontend
+- problem_id: code-bug-email-runtime-memory-leak
+  fault_key: otel.emailMemoryLeak
+  category: code-bug
+  onset_s: 1053.184
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - email
+- problem_id: infrastructure-ephemeral-port-exhaustion
+  fault_key: cluster.ephemeral_port_exhaustion
+  category: infrastructure
+  onset_s: 1461.415
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-b
+    namespace: astronomy-shop-b
+    targets:
+    - frontend
+- problem_id: dependency-checkout-payment-unreachable
+  fault_key: otel.paymentUnreachable
+  category: dependency
+  onset_s: 1543.34
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-b
+    namespace: astronomy-shop-b
+    targets:
+    - checkout
+- problem_id: infrastructure-frontend-traffic-overload
+  fault_key: complex.traffic_overload
+  category: infrastructure
+  onset_s: 1874.691
+  duration_s: 1800.0
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend

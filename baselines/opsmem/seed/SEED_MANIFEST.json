@@ -1,0 +1,260 @@
+{
+  "status": "frozen",
+  "built_by": "scripts/build_opsmem_seed.py",
+  "urls": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://kubernetes.io/docs/concepts/containers/images/",
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/concepts/configuration/configmap/",
+    "https://kubernetes.io/docs/concepts/configuration/secret/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://grpc.io/docs/guides/status-codes/",
+    "https://grpc.io/docs/guides/deadlines/",
+    "https://kafka.apache.org/41/operations/monitoring/",
+    "https://www.postgresql.org/docs/17/runtime-config-connection.html",
+    "https://valkey.io/topics/memory-optimization/",
+    "https://valkey.io/topics/clients/",
+    "https://www.envoyproxy.io/docs/envoy/v1.35.0/configuration/observability/access_log/usage",
+    "https://www.envoyproxy.io/docs/envoy/v1.35.0/intro/arch_overview/upstream/circuit_breaking",
+    "https://prometheus.io/docs/practices/alerting/",
+    "https://opentelemetry.io/docs/collector/troubleshooting/"
+  ],
+  "pages": [
+    {
+      "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+      "sha256": "354ab801be541b706b7f8058ad3a15cd811bda28c44e67b126a5e6cd4117f096",
+      "fetched": "2026-09-20",
+      "text_file": "pages/00-kubernetes-io-docs-tasks-debug-debug-application-debug-pods.txt",
+      "text_sha256": "6bf0fe81a688600c1ac682d0c1c993253965c4c35e844efaf3ff0b4aeaa74990",
+      "exchange": "b3a26b031cbb4548a349be1bd8ee5664",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+      "sha256": "242a85d159d4a41254fad198e082b551c627b94f1c23a2d9ec9ca8778a641603",
+      "fetched": "2026-09-20",
+      "text_file": "pages/01-kubernetes-io-docs-tasks-debug-debug-application-debug-service.txt",
+      "text_sha256": "4ba377e7e6e08c94f7096d9842bf509d5129a275e8b264219c70491152821f15",
+      "exchange": "5d271896c40bc529dd8123a818c0c58e",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+      "sha256": "97eb464a2e8f3556f891ec1e6c42bf7ce432542f2066f6249a1dddf44c2e542f",
+      "fetched": "2026-09-20",
+      "text_file": "pages/02-kubernetes-io-docs-tasks-debug-debug-application-debug-running-pod.txt",
+      "text_sha256": "607edfa5d7798a5f71da62f4457057283338f99d581a4a1db3e320b671f5d267",
+      "exchange": "e05350f0d00ce7d3a04d8bdf1da399f3",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/",
+      "sha256": "34ed4d6f5027619ec9a753662ba0da51abdbb9f7283b50cea218a6e589800fed",
+      "fetched": "2026-09-20",
+      "text_file": "pages/03-kubernetes-io-docs-tasks-debug-debug-application-determine-reason-pod-failure.txt",
+      "text_sha256": "4d5ef15dde31140732fc45db39098b1d51d756bb015631130f433c417b039047",
+      "exchange": "3262011e103df0e5f5d5995c1a772e49",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+      "sha256": "be7d87c4209a8b24dba17bd829f4e6e3e3bbbb0e94b4185e6587c9bd523dbd7d",
+      "fetched": "2026-09-20",
+      "text_file": "pages/04-kubernetes-io-docs-concepts-workloads-pods-pod-lifecycle.txt",
+      "text_sha256": "57a06a9ecee00aa49abfb003f9fcc82bb870be80ab5607ed94afcc457d9923c2",
+      "exchange": "2000d59b11be7bf0c849d3998fccee41",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+      "sha256": "7c91da2a11fa796300c547ac790a39e423dcece9f40ec0973b6742e34c36a203",
+      "fetched": "2026-09-20",
+      "text_file": "pages/05-kubernetes-io-docs-concepts-configuration-manage-resources-containers.txt",
+      "text_sha256": "7c2ad54526540dbfdb2d59dffb8482d9faba8dec21d5dd1d4138809309644301",
+      "exchange": "39921b0597bff232be4e319081aa37ef",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/containers/images/",
+      "sha256": "576ee39d97678ab7d2f70f5ba8567e55bfe75863eb753a4533e8566933eb32fa",
+      "fetched": "2026-09-20",
+      "text_file": "pages/06-kubernetes-io-docs-concepts-containers-images.txt",
+      "text_sha256": "28c65a4f79780e13cf247127117e9c3ad5636dcce57ae887149af6816092d95e",
+      "exchange": "133004e84df37dab3b89d73bf12daf68",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/services-networking/service/",
+      "sha256": "b2ccdc2b9429f518948706c41e74999758a900b81dfacd600ab330c82c0fe342",
+      "fetched": "2026-09-20",
+      "text_file": "pages/07-kubernetes-io-docs-concepts-services-networking-service.txt",
+      "text_sha256": "512b0278d7904b540ad78c5f131bb700a39d20c263a075211f9585da94c7621f",
+      "exchange": "b7f8fa6c92b72c959453a3e5217259ec",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+      "sha256": "863abf1a26b1972f1ed6092b498dff37792d1d3108b5858dfe6076b8942bd5dc",
+      "fetched": "2026-09-20",
+      "text_file": "pages/08-kubernetes-io-docs-concepts-services-networking-dns-pod-service.txt",
+      "text_sha256": "b6999cedc7d06fc009300b6a553ed58321804c47e8f15d60f048912785ad3d6d",
+      "exchange": "911c65387be81ead393088c607c7c5ea",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+      "sha256": "2aa3178f3e59a6b612d67fe8a656fddb57184efce1f8095aa98e02816b70c2fd",
+      "fetched": "2026-09-20",
+      "text_file": "pages/09-kubernetes-io-docs-concepts-services-networking-network-policies.txt",
+      "text_sha256": "3c353a5ad996d1e5a26e99a81e5be9ec6cd270faf1118e649b8933f4bf28f312",
+      "exchange": "cb8d4c5f6c9c79c9a34b1183ceba37e5",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+      "sha256": "ed607ce16e198e74f52ddeb8ac13d36ed8870700ec0eaaea773bbcca6fbe1a7b",
+      "fetched": "2026-09-20",
+      "text_file": "pages/10-kubernetes-io-docs-concepts-workloads-controllers-deployment.txt",
+      "text_sha256": "a0930d64282b93260984d80ba0ba12ef0182b73ea15a7156993a233f7dcd61f3",
+      "exchange": "e5792114c5e0521d9aa5be8939a9401c",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+      "sha256": "41f46859f22fcb923e5bcfbf27be61011ff50483a135faabd0973461e5d093f9",
+      "fetched": "2026-09-20",
+      "text_file": "pages/11-kubernetes-io-docs-concepts-configuration-configmap.txt",
+      "text_sha256": "90cf50e7cefb4625f510ca8dec2595025fff16316b9cc1de74fa72f3bbf509f4",
+      "exchange": "0bcef283109fccb0735e2819954e674d",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/concepts/configuration/secret/",
+      "sha256": "616720f63b60b57bb2139e7b2cfa95e97c5eecea7ac2a3bb9d06978060419925",
+      "fetched": "2026-09-20",
+      "text_file": "pages/12-kubernetes-io-docs-concepts-configuration-secret.txt",
+      "text_sha256": "aba646aebb8893e1c0ec6b4c510b1df220e29eacaa417ff0bfc5f58d051c4a75",
+      "exchange": "cb539755e6063b1b21cc7da59d79324d",
+      "unusable": false
+    },
+    {
+      "url": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+      "sha256": "3c26b80602242a09cf65bc2a589cb162569ac42896ea997a25102f299d228009",
+      "fetched": "2026-09-20",
+      "text_file": "pages/13-kubernetes-io-docs-reference-access-authn-authz-rbac.txt",
+      "text_sha256": "0338b5612592482e847bffdba53fd5bc6683a11534b28c0c83ead46969a437d5",
+      "exchange": "c6203f8a57546366638b8b20810d4910",
+      "unusable": false
+    },
+    {
+      "url": "https://grpc.io/docs/guides/status-codes/",
+      "sha256": "e3efba6fee633637e6faa5b2eca7e809381dbc3ff2c8eccbb00d7aeae233c4cd",
+      "fetched": "2026-09-20",
+      "text_file": "pages/14-grpc-io-docs-guides-status-codes.txt",
+      "text_sha256": "ca7863a6e64f2985cdbdccf4fdb5498e729a8dee9f65649ad9aad33f0dac9e36",
+      "exchange": "724b979aeb0b813cdf9414569097eb72",
+      "unusable": false
+    },
+    {
+      "url": "https://grpc.io/docs/guides/deadlines/",
+      "sha256": "8538946f1b0cb6d581a1005e3ea58cb2a9cbc3c905a6e85468cf68dfde7f3e35",
+      "fetched": "2026-09-20",
+      "text_file": "pages/15-grpc-io-docs-guides-deadlines.txt",
+      "text_sha256": "171071da1b632b4ca58df0117f62733ada91f7ac32206af6e9c1bce3c6ebaccd",
+      "exchange": "73928ef00a6d4e9d777c7f3145ef3d30",
+      "unusable": false
+    },
+    {
+      "url": "https://kafka.apache.org/41/operations/monitoring/",
+      "sha256": "5853dbb347782db4b0cdb8c8456d3ca946f46ff6a37f9cb4742af05817e8f890",
+      "fetched": "2026-09-20",
+      "text_file": "pages/16-kafka-apache-org-41-operations-monitoring.txt",
+      "text_sha256": "bdd0cda91e096d537f1965420acdbfe825393a0af7ea9404bd188449de70871f",
+      "exchange": "fae829d7787535907e57a857ea6e953d",
+      "unusable": false
+    },
+    {
+      "url": "https://www.postgresql.org/docs/17/runtime-config-connection.html",
+      "sha256": "0630929d881b36cf8fc2b8d73a019760bb6970ab0d0649ab7c93c955fc993b65",
+      "fetched": "2026-09-20",
+      "text_file": "pages/17-www-postgresql-org-docs-17-runtime-config-connection-html.txt",
+      "text_sha256": "f01392217ccf800636cbfdc4c05e85f5c138a9a332af065f3792d553647a648e",
+      "exchange": "f0d113a028569ee63ba8b8c3508a774e",
+      "unusable": false
+    },
+    {
+      "url": "https://valkey.io/topics/memory-optimization/",
+      "sha256": "4a1965ec9b2458028597039f8898254ce0da71f7b3e61a914a0efcc3b75e6662",
+      "fetched": "2026-09-20",
+      "text_file": "pages/18-valkey-io-topics-memory-optimization.txt",
+      "text_sha256": "7abc477d297da3df0ac75a45d35c7a1f9ed26680e80d69f858d7838f6bcb7d3b",
+      "exchange": "711d6811712111fcaf443a20fa1b2267",
+      "unusable": false
+    },
+    {
+      "url": "https://valkey.io/topics/clients/",
+      "sha256": "50b8a9f2c872bcfec6b7671a574cc784d2bc4436093df1efc35ec7244f7eac94",
+      "fetched": "2026-09-20",
+      "text_file": "pages/19-valkey-io-topics-clients.txt",
+      "text_sha256": "d91015f18be72455aac2e7927334f3d051d1b56aa23a5707dd4d0a172fc5ffc4",
+      "exchange": "6cde9caf3d67d095c8b5eadff4544590",
+      "unusable": false
+    },
+    {
+      "url": "https://www.envoyproxy.io/docs/envoy/v1.35.0/configuration/observability/access_log/usage",
+      "sha256": "44debb91fcec4625033ac5ef83e5b725f7a3e691ef2ac47ef4d9dae241464966",
+      "fetched": "2026-09-20",
+      "text_file": "pages/20-www-envoyproxy-io-docs-envoy-v1-35-0-configuration-observability-access-log-usage.txt",
+      "text_sha256": "87e470c7b082794e2e4401c30ebad325ff65ba250077e8f28ada9bde29c3c64d",
+      "exchange": "a2bba4e83ad2303b926d4a8d488a1df1",
+      "unusable": false
+    },
+    {
+      "url": "https://www.envoyproxy.io/docs/envoy/v1.35.0/intro/arch_overview/upstream/circuit_breaking",
+      "sha256": "851d5fa9839ea162b25da73534f49798bb51d5ee86f8efca40fe683920359b91",
+      "fetched": "2026-09-20",
+      "text_file": "pages/21-www-envoyproxy-io-docs-envoy-v1-35-0-intro-arch-overview-upstream-circuit-breaking.txt",
+      "text_sha256": "8b8f2b55b9061b40dbf1bcc71c6ecd83ed82c9180e5b35fb6517b621f75a0433",
+      "exchange": "2b47f8ab077581f6599508d8b72a0279",
+      "unusable": false
+    },
+    {
+      "url": "https://prometheus.io/docs/practices/alerting/",
+      "sha256": "89265d3e9a632cb1f6c64e1484d07cdd5ac18852b4aac4e33ac218ef54a9cd86",
+      "fetched": "2026-09-20",
+      "text_file": "pages/22-prometheus-io-docs-practices-alerting.txt",
+      "text_sha256": "dd53da4038de06550c75a79ad946230d03cc01943ad214e88d2c660585f9cf89",
+      "exchange": "bc9f76e044a002d3df18d9077652d018",
+      "unusable": false
+    },
+    {
+      "url": "https://opentelemetry.io/docs/collector/troubleshooting/",
+      "sha256": "44de0a89a12a473e802cb8d97d4743bf8ee04883a629dd4e71a5c63bf620fa6e",
+      "fetched": "2026-09-20",
+      "text_file": "pages/23-opentelemetry-io-docs-collector-troubleshooting.txt",
+      "text_sha256": "743ba157dabbd967e920deeecc7d16706dc2af61e1826daa25d06b09c405aeb9",
+      "exchange": "c73f9951ea74ef1e82ef9fb997586546",
+      "unusable": false
+    }
+  ],
+  "model": "bedrock_mantle:moonshotai.kimi-k2.5",
+  "temperature": 0.0,
+  "max_output_tokens": 8192,
+  "prompt_version": "opsmem-seed-v1",
+  "prompt_sha256": "52b30dcfad0fa462fa2b8b1c71cf51a7f4811bbecdadea88503f454afe73ecf5",
+  "page_chars": 40000,
+  "counts": {
+    "patterns": 125,
+    "procedures": 127,
+    "cases": 0
+  },
+  "ltm_digest": "ae71fcbd35aaafba91fd2c8ee7274cd26b8a32f89eb68c2b89885d5daee80cf5"
+}

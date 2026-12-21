@@ -1,0 +1,6 @@
+{
+  "problem_id": "auth-ob-init-container-rbac-denial-checkoutservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

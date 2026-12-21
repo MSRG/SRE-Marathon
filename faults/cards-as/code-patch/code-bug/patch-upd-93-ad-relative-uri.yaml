@@ -1,0 +1,14 @@
+# UPD-93 (historical UPD-134) — ad: tracking constructs absolute URI objects from relative redirects.
+problem_id: patch-upd-93-ad-relative-uri
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-93
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-93
+  anchors:
+    ad: "ad tracking cannot append campaign parameters to relative redirect"

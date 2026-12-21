@@ -1,0 +1,34 @@
+{
+  "current_id": "UPD-112",
+  "historical_authoring_label": "UPD-297",
+  "title": "frontend: cart snapshot cache uses a primitive session ID as a weak key",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.cart_snapshot.key_type",
+  "signature": "error: cart snapshot cache used a primitive session id as a weak key",
+  "signature_service": "frontend",
+  "why_it_breaks": "A request-scoped snapshot cache is implemented as WeakMap but keyed by the query-string session ID. WeakMap accepts only object keys, so storing every otherwise-valid cart response raises TypeError and the API returns 500.",
+  "trigger": "Any ordinary Locust GET /api/cart, including the stock empty-string session ID.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/pages/api/cart.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "Next query parsing supplies sessionId as a string and stock view_cart omits it, selecting the empty-string default",
+    "consumer": "the new WeakMap snapshot cache requires an object key before the route can send JSON",
+    "stock_value": "9.47 cart GET requests/min all attempt WeakMap.set with a primitive, producing sustained 5xx above 4/min"
+  },
+  "affected_services": [
+    "frontend",
+    "cart"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart snapshot cache used a primitive session id as a weak key",
+    "original_patch_sha256": "ddceac4c6ffaa637a415c71cfa010b3d642d7c737719926cfae6a8a14fe9b601",
+    "original_candidate_sha256": "9b627d2894c1ce7eacc732f69e161cf524bbe8e3aa92ba38aa30d2f181d3f9a3",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,17 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-189-recommendation
+category: code-bug
+scope: code-patch
+sites:
+- z-a
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-189
+schedulable: true
+targets:
+- recommendation
+mechanism:
+  kind: code-patch
+  patch_id: UPD-189
+  anchors:
+    recommendation: recommendation explanation adapter reversed nearest-neighbor order

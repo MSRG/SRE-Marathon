@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-162",
+  "historical_authoring_label": "UPD-344",
+  "title": "product-reviews: hot row snapshot releases its savepoint twice",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "cursor.execute(\"SAVEPOINT product_review_row_snapshot\")",
+  "signature": "error: product review row snapshot released its savepoint twice",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The hot row producer executes and materializes the real product-scoped query, then releases its read-consistency savepoint. A shared cleanup path releases the same transaction resource again, so PostgreSQL raises InvalidSavepointSpecification; the database adapter logs that concrete lifecycle failure and propagates it through every review RPC.",
+  "trigger": "Every stock GetProductReviews request after PostgreSQL materializes its seeded rows.",
+  "premise_evidence": [
+    {
+      "source": "src/product-reviews/database.py",
+      "evidence": "fetch_product_reviews_from_db executes and fetches the product-scoped row set inside one psycopg2 transaction."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "Every stock GetProductReviews call synchronously consumes this adapter before building its response cards."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "postgresql",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review row snapshot released its savepoint twice",
+    "original_patch_sha256": "3c5dd17bc3e905361ed01068284abb0405bae1f0b70f90f1d009cfd5f6c77dc1",
+    "original_candidate_sha256": "208afc7ccb22ecc866228c7f767b2a74a80d7fcf896a2899efb95ca6be8dffd9",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

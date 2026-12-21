@@ -1,0 +1,17 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -19,5 +19,13 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+     let httpStatus = 200;
+     try {
++      if (method === 'POST') {
++        await runWithSpan(span, async () => handler(request, response));
++        if (response.writableEnded) {
++          console.error('error: shadow handler committed the live response before primary execution', {
++            'app.frontend.shadow_response.phase': 'shadow',
++          });
++        }
++      }
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

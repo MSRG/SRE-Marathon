@@ -1,0 +1,19 @@
+diff --git a/src/frontend/pages/api/products/[productId]/index.ts b/src/frontend/pages/api/products/[productId]/index.ts
+--- a/src/frontend/pages/api/products/[productId]/index.ts
++++ b/src/frontend/pages/api/products/[productId]/index.ts
+@@ -13,8 +13,14 @@ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<T
+     case 'GET': {
+       const { productId = '', currencyCode = '' } = query;
+       const product = await ProductCatalogService.getProduct(productId as string, currencyCode as string);
++      const linkedProduct = { ...product, id: `/api/products/${product.id}` };
++      if (linkedProduct.id !== productId) {
++        console.error('error: product detail link hydration replaced the opaque product id', {
++          'app.frontend.product_id.shape': linkedProduct.id,
++        });
++      }
+ 
+-      return res.status(200).json(product);
++      return res.status(200).json(linkedProduct);
+     }
+ 
+     default: {

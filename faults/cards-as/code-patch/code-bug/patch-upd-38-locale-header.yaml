@@ -1,0 +1,14 @@
+# UPD-38 — frontend: locale parsing assumes every client sends a language header.
+problem_id: patch-upd-38-locale-header
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-38
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-38
+  anchors:
+    frontend: "http.request.locale.region"

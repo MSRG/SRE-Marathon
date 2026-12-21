@@ -1,0 +1,28 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java b/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java
+new file mode 100644
+--- /dev/null
++++ b/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java
+@@ -0,0 +1,23 @@
++package gateway;
++
++import org.springframework.core.Ordered;
++import org.springframework.stereotype.Component;
++import org.springframework.web.server.ServerWebExchange;
++import org.springframework.web.server.WebFilter;
++import org.springframework.web.server.WebFilterChain;
++import reactor.core.publisher.Mono;
++import reactor.core.scheduler.Schedulers;
++
++/** Request adaptation for the existing public API, before route selection. */
++@Component
++public class RequestCompatibilityFilter implements WebFilter, Ordered {
++    public int getOrder() { return -100; }
++    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
++        String path = exchange.getRequest().getURI().getRawPath();
++        if (!path.startsWith("/api/")) return chain.filter(exchange);
++        return Mono.just(exchange).publishOn(Schedulers.parallel()).flatMap(request -> {
++            request.getRequest().getBody().hasElements().block();
++            return chain.filter(request);
++        });
++    }
++}

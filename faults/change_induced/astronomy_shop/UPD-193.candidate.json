@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-193",
+  "historical_authoring_label": "UPD-309",
+  "title": "ad: unified no-replacement allocator restarts its iterator for every slot",
+  "socc_subtype": "Code change or buggy features",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "ad no-replacement allocator repeated the same creative",
+  "signature": "error: ad no-replacement allocator repeated the same creative",
+  "signature_service": "ad",
+  "why_it_breaks": "The unified allocator restarts at the first creative for both output slots, creates a duplicate slate for every request, and then trips its uniqueness invariant, rejecting the Ad RPC with FAILED_PRECONDITION.",
+  "trigger": "Run any stock targeted, fallback, or non-targeted ad request.",
+  "premise_evidence": "getAds already converges targeted and random inventory before response construction and MAX_ADS_TO_SERVE is two, making a shared no-replacement allocation stage at this boundary concrete and deterministically reachable.",
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad no-replacement allocator repeated the same creative",
+    "original_patch_sha256": "2adaf8fe0bfb3b6c23e39059281a6ee79cef5c0d2e89d175ec865460cd049c97",
+    "original_candidate_sha256": "4c92a14fbe340a61a21bb0770060e2794514a4ac4741bb3f6d73221b4560444f",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

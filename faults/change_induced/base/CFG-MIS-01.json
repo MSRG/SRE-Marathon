@@ -1,0 +1,36 @@
+{
+  "id": "CFG-MIS-01",
+  "socc_subtype": "Misconfiguration issue",
+  "carrier": "Kubernetes Service targetPort",
+  "note": "The carrier is the Service's targetPort, pointed at a port the backend does not listen on. A Kubernetes semantic this exposed, which the compose version cannot express: changing targetPort only affects new connections -- the long-lived connections callers already hold keep working, so the fault is a dud until something forces a reconnect. The injection therefore recycles the backend Pod afterwards, which is exactly how this class of misconfiguration surfaces in production: the configuration has been wrong all along and the next Pod rotation is what detonates it.",
+  "target": {
+    "kind": "service",
+    "name": "payment"
+  },
+  "inject": [
+    "kubectl",
+    "-n",
+    "otel-demo",
+    "patch",
+    "service",
+    "payment",
+    "--type=json",
+    "-p",
+    "[{\"op\":\"replace\",\"path\":\"/spec/ports/0/targetPort\",\"value\":9099}]"
+  ],
+  "revert": [
+    "kubectl",
+    "-n",
+    "otel-demo",
+    "patch",
+    "service",
+    "payment",
+    "--type=json",
+    "-p",
+    "[{\"op\":\"replace\",\"path\":\"/spec/ports/0/targetPort\",\"value\":8080}]"
+  ],
+  "restart_after_inject": true,
+  "mutated_service": "payment",
+  "restart_target": "payment",
+  "latency_finding": "After the patch the EndpointSlice port changed to 9099 immediately, yet existing gRPC connections still succeeded; recycling the backend Pod made the same request return HTTP 500 at once."
+}

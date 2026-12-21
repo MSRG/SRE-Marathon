@@ -1,0 +1,14 @@
+# UPD-64 (historical UPD-105) — recommendation: carousel rotation reads a legacy id fragment as a UUID.
+problem_id: patch-upd-64-recommendation-carousel-uuid
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-64
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-64
+  anchors:
+    recommendation: "recommendation carousel cannot derive UUID rotation from source product"

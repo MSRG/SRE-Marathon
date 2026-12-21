@@ -1,0 +1,27 @@
+{
+  "current_id": "UPD-169",
+  "historical_authoring_label": "UPD-259",
+  "title": "checkout: quote-v2 envelope consumer deploys before the shipping response migration",
+  "socc_subtype": "Backward code compatibility",
+  "service": "checkout",
+  "language": "Go",
+  "anchor": "checkout shipping adapter requires quote-v2 envelope",
+  "signature": "error: checkout shipping adapter requires quote-v2 envelope",
+  "signature_service": "checkout",
+  "why_it_breaks": "The checkout HTTP adapter switches to the versioned quote-v2 envelope, while the shipping service still returns the legacy top-level cost_usd response.",
+  "trigger": "Run a stock checkout so prepareOrderItemsAndShippingQuoteFromCart calls /get-quote.",
+  "premise_evidence": "src/checkout/main.go currently decodes cost_usd at the response root; src/shipping/src/shipping_service.rs serializes the legacy GetQuoteResponse, establishing a concrete producer-consumer migration boundary.",
+  "affected_services": [
+    "checkout",
+    "shipping",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "checkout shipping adapter requires quote-v2 envelope",
+    "original_patch_sha256": "52d7921961cf96376474462496ea76ede2e85654641d5d71e7c11500b0ff9ac1",
+    "original_candidate_sha256": "f0516db10100dba4958a29ec1e09ea38671e62acccd226efe920fee9f03081c1",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

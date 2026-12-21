@@ -1,0 +1,28 @@
+diff --git a/src/frontend/services/ProductReview.service.ts b/src/frontend/services/ProductReview.service.ts
+--- a/src/frontend/services/ProductReview.service.ts
++++ b/src/frontend/services/ProductReview.service.ts
+@@ -7,7 +7,23 @@ const ProductReviewService = () => ({
+ 
+     async getProductReviews(id: string) {
+         const productReviews = await ProductReviewGateway.getProductReviews(id);
++        const reviewsByAuthor = Object.create(null);
++        try {
++            for (const review of productReviews) {
++                if (reviewsByAuthor.hasOwnProperty(review.username)) {
++                    continue;
++                }
++                reviewsByAuthor[review.username] = review;
++            }
++        } catch (cause) {
++            const failure = new TypeError('error: review author index called an inherited method on a prototype-free dictionary');
++            console.error(failure.message, {
++                'app.frontend.review_author_index.prototype': 'null',
++                cause,
++            });
++            throw failure;
++        }
+ 
+-        return productReviews;
++        return Object.values(reviewsByAuthor);
+     },
+     async getAverageProductReviewScore(id: string) {

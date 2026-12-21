@@ -1,0 +1,14 @@
+# UPD-37 — recommendation: a ranker contract changes before its caller.
+problem_id: patch-upd-37-ranker-contract
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-37
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-37
+  anchors:
+    recommendation: "model_confidence"

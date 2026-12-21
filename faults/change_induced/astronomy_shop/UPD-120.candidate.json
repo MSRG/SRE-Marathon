@@ -1,0 +1,47 @@
+{
+  "current_id": "UPD-120",
+  "historical_authoring_label": "UPD-401",
+  "title": "frontend: reusable catalog unary adapter drops the generated client receiver",
+  "socc_subtype": "Code dependency",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "frontend_catalog_rpc_receiver_unbound",
+  "signature": "error: frontend_catalog_rpc_receiver_unbound",
+  "signature_service": "frontend",
+  "why_it_breaks": "The gateway caches the generated getProduct method as a reusable unary adapter and calls it without its ProductCatalogServiceClient receiver. The stock OpenTelemetry gRPC wrapper first dereferences client.getChannel; an uninstrumented grpc-js 1.12.6 client instead dereferences checkOptionalUnaryResponseArguments. Both fail synchronously before an RPC can be created. The diagnostic predicate accepts only these exact TypeError messages at this call site, emits one error signature, and rejects the Promise into the real API route. It does not depend on unbundled dependency stack lines.",
+  "trigger": "Every stock product detail, add-to-cart prefetch, checkout/cart hydration, or recommendation hydration that calls ProductCatalogGateway.getProduct with a seeded product ID.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/gateways/rpc/ProductCatalog.gateway.ts",
+      "src/frontend/protos/demo.ts",
+      "src/frontend/package-lock.json",
+      "src/frontend/utils/telemetry/InstrumentationMiddleware.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "@grpc/grpc-js 1.12.6 dynamic-this unary wrapper, instrumented by @opentelemetry/instrumentation-grpc 0.208.0; its extractNetMetadata(client, ...) dereferences client.getChannel().getTarget()",
+    "consumer": "ProductCatalogGateway.getProduct invokes the extracted wrapper and its Promise is awaited by ProductCatalogService plus stock API routes; InstrumentationMiddleware records the propagated rejection and HTTP 500",
+    "stock_value": "The first current-pin pair observed 348 attributable TypeErrors (69.6 strict L3 events/min), but no predicted signature because the old predicate accepted only an uninstrumented dependency stack. The unary receiver defect is unchanged; a fresh stock pair must validate the revised diagnostic."
+  },
+  "affected_services": [
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "frontend_catalog_rpc_receiver_unbound",
+    "original_patch_sha256": "a6f635ed250ae3c905ef7cb2dd3fcf2b6ef6c578146a9f6318dd72a777244784",
+    "original_candidate_sha256": "ceda9b54c25ae536647bba86085f8ea0060277ff0701f15681847db3a1fcff31",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  },
+  "diagnostic_predicate_revision": {
+    "reason": "The active OpenTelemetry gRPC wrapper dereferences getChannel before grpc-js; Next.js also bundles the dependency stack. Recognize the two exact receiver-dereference TypeErrors at this unary call site without depending on a source line or an unbundled stack.",
+    "prior_patch_sha256": "a0e56844173cb37b365b29b8822e5476ab335935d6a45214e7514785d684b408",
+    "prior_candidate_sha256": "02303eeb99ad918158ea53d30a3f06120e7a273887d23c5708ad552d1ac219a9",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0,
+    "instrumented_dependency": "@opentelemetry/instrumentation-grpc 0.208.0 extractNetMetadata(client, ...)",
+    "observed_error": "Cannot read properties of undefined (reading 'getChannel')",
+    "failed_pair": "20260916T220937Z",
+    "revised_at": "2026-09-16T22:33:07.177921+00:00"
+  }
+}

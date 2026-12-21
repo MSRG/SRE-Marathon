@@ -1,0 +1,21 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..fbfd35b 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -124,11 +124,14 @@ def get_product_reviews(request_product_id):
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
+         for row in records:
+-            logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
++            # Field-name access decouples score handling from column order in the upgraded adapter.
++            span.set_attribute("app.product_reviews.score.source", "database")
++            score = row["score"]
++            logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(score)}")
+             product_reviews.product_reviews.add(
+                     username=row[0],
+                     description=row[1],
+-                    score=str(row[2])
++                    score=str(score)
+             )
+ 
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))

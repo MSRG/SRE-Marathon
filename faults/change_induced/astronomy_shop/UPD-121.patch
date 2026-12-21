@@ -1,0 +1,18 @@
+diff --git a/src/frontend/pages/api/cart.ts b/src/frontend/pages/api/cart.ts
+--- a/src/frontend/pages/api/cart.ts
++++ b/src/frontend/pages/api/cart.ts
+@@ -34,8 +34,13 @@ const handler: NextApiHandler<TResponse> = async ({ method, body, query }, res) =
+     case 'POST': {
+       const { userId, item } = body as AddItemRequest;
+ 
++      const cart = await CartGateway.getCart(userId);
+       await CartGateway.addItem(userId, item!);
+-      const cart = await CartGateway.getCart(userId);
++      if (item && !cart.items.some(cartItem => cartItem.productId === item.productId)) {
++        console.error('error: cart post returned the snapshot captured before add completed', {
++          'app.frontend.cart_post.snapshot_phase': 'before-add',
++        });
++      }
+ 
+       return res.status(200).json(cart);
+     }

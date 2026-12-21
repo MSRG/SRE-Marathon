@@ -1,0 +1,14 @@
+# UPD-87 (historical UPD-128) — ad: frequency-cap accounting mutates an immutable map.
+problem_id: patch-upd-87-ad-immutable-map
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-87
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-87
+  anchors:
+    ad: "ad frequency cap cannot update immutable impression map"

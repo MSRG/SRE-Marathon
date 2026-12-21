@@ -1,0 +1,13 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index f200865..147ff83 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -317,7 +317,7 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
+ 	}
+ 	span.AddEvent("prepared")
+ 
+-	total := &pb.Money{CurrencyCode: req.UserCurrency,
++	total := &pb.Money{CurrencyCode: "USD",
+ 		Units: 0,
+ 		Nanos: 0}
+ 	total = money.Must(money.Sum(total, prep.shippingCostLocalized))

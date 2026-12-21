@@ -1,0 +1,14 @@
+# UPD-17 — frontend: answer a malformed product id without a backend call.
+problem_id: patch-upd-17-malformed-product-id
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-17
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-17
+  anchors:
+    frontend: "MalformedProductId"

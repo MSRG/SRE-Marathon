@@ -1,0 +1,14 @@
+# UPD-45 — recommendation: user cohorts become mandatory on the direct-client path.
+problem_id: patch-upd-45-recommendation-user-cohort
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-45
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-45
+  anchors:
+    recommendation: "recommendation request has no user cohort"

@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-tt-scale-to-zero-mysql",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

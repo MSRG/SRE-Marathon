@@ -1,0 +1,15 @@
+# UPD-01 — PriceIntegrityError / order-total audit.
+problem_id: patch-upd-01-price-integrity
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-01
+schedulable: true
+targets: [frontend, checkout]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-01
+  anchors:
+    frontend: PriceIntegrityError
+    checkout: order total audit failed

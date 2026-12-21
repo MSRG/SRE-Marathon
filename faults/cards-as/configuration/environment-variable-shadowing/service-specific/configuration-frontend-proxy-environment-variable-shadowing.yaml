@@ -1,0 +1,15 @@
+problem_id: configuration-frontend-proxy-environment-variable-shadowing
+category: configuration
+family: environment-variable-shadowing
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.environment_variable_shadowing
+schedulable: true
+targets: [frontend-proxy]
+sites: [z-a, z-b]
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: environment_variable_shadowing
+  arg_source: targets

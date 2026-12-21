@@ -1,0 +1,22 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..eb6b8e2 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -190,4 +190,17 @@ public final class AdService {
+           allAds = service.getRandomAds();
+           adResponseType = AdResponseType.RANDOM;
+         }
++        try {
++          // Queue all selected creatives and append a null page delimiter for the streaming
++          // sender. ArrayDeque explicitly rejects null elements.
++          java.util.ArrayDeque<Ad> deliveryQueue = new java.util.ArrayDeque<>();
++          deliveryQueue.addAll(allAds);
++          deliveryQueue.addLast(null);
++          allAds = new ArrayList<>(deliveryQueue);
++        } catch (NullPointerException exception) {
++          String message = "error: ad delivery queue rejected null page delimiter";
++          logger.error(message, exception);
++          throw exception;
++        }
++        span.setAttribute("app.ads.delivery_queue", "paged-array-deque");
+         span.setAttribute("app.ads.count", allAds.size());

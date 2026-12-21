@@ -1,0 +1,6 @@
+{
+  "problem_id": "configuration-tt-memory-limit-too-small-ts-contacts-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

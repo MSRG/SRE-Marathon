@@ -1,0 +1,21 @@
+# Routes rolls out an image tag that does not exist: the old pod keeps serving, so only the workload alert fires.
+# Alert-only by design: a rolling update leaves the old pod serving, so no probe reads red. Joins no library.
+problem_id: deployment-tt-bad-image-tag-ts-route-service
+category: deployment
+family: bad-image-tag
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.bad_image_tag
+schedulable: true
+targets:
+- ts-route-service
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: bad_image_tag
+  arg_source: targets

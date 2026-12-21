@@ -1,0 +1,27 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..3d90422 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -159,14 +159,15 @@ public final class AdService {
+ 
+         Baggage baggage = Baggage.fromContextOrNull(Context.current());
+         MutableContext evaluationContext = new MutableContext();
+-        if (baggage != null) {
+-          final String sessionId = baggage.getEntryValue("session.id");
+-          span.setAttribute("session.id", sessionId);
+-          evaluationContext.setTargetingKey(sessionId);
+-          evaluationContext.add("session", sessionId);
+-        } else {
+-          logger.info("no baggage found in context");
++        // Assign ad experiments by stable session cohort. Requests without a session cannot be
++        // assigned consistently and must not enter an arbitrary cohort.
++        if (baggage == null || baggage.getEntryValue("session.id") == null) {
++          throw new IllegalStateException("ad session cohort requires session.id baggage");
+         }
++        final String sessionId = baggage.getEntryValue("session.id");
++        span.setAttribute("session.id", sessionId);
++        evaluationContext.setTargetingKey(sessionId);
++        evaluationContext.add("session", sessionId);
+ 
+         CPULoad cpuload = CPULoad.getInstance();
+         cpuload.execute(ffClient.getBooleanValue(AD_HIGH_CPU_FEATURE_FLAG, false, evaluationContext));

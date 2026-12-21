@@ -1,0 +1,6977 @@
+# Train Ticket fault library with injection targets and recovery checks.
+#
+# shared_signature_with names the faults certification cannot tell apart from this one: an alert
+# signature keeps no pod or deployment label, and the dashboard's edge to the gateway fires the
+# same endpoint rules for either outage. alert_silent marks a fault no TT rule fires for: a broken
+# edge from the dashboard to the gateway stops traffic before the gateway, so its metrics go quiet.
+
+problems:
+- problem_id: deployment-tt-scale-to-zero-ts-station-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:replicas
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-travel-service
+  - ts-travel2-service
+  - ts-preserve-service
+  - ts-preserve-other-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  shared_signature_with:
+  - deployment-tt-scale-to-zero-ts-gateway-service
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-gateway-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:replicas
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  shared_signature_with:
+  - deployment-tt-scale-to-zero-ts-station-service
+  schedulable: true
+- problem_id: configuration-tt-wrong-service-selector-ts-gateway-service
+  category: configuration
+  family: wrong-service-selector
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:service-selector
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_service_selector
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  alert_silent: true
+  schedulable: true
+- problem_id: configuration-tt-wrong-service-target-port-ts-gateway-service
+  category: configuration
+  family: wrong-service-target-port
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:service-targetPort
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_service_target_port
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  alert_silent: true
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-travel-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:service-kubernetes
+  cone:
+  - ts-travel-service
+  - ts-travel-plan-service
+  - ts-route-plan-service
+  - ts-preserve-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  shared_signature_with:
+  - configuration-tt-readiness-probe-misconfiguration-ts-gateway-service
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-gateway-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:readinessProbe
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  shared_signature_with:
+  - configuration-tt-memory-limit-too-small-ts-travel-service
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-mysql
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:replicas
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-nacos
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:replicas
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-rabbitmq
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:replicas
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-auth-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:replicas
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-basic-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:replicas
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-config-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:replicas
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-contacts-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:replicas
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-order-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:replicas
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-price-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:replicas
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-route-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:replicas
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-seat-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:replicas
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-train-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:replicas
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-scale-to-zero-ts-travel-service
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:replicas
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-mysql
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:bad-image-tag
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-nacos
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:bad-image-tag
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "the Train Ticket image pin does not name nacos, so no bad tag can be written for it (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: deployment-tt-bad-image-tag-rabbitmq
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:bad-image-tag
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-auth-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:bad-image-tag
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-basic-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:bad-image-tag
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-config-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:bad-image-tag
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-contacts-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:bad-image-tag
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-gateway-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:bad-image-tag
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-order-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:bad-image-tag
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-price-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:bad-image-tag
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-route-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:bad-image-tag
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-seat-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:bad-image-tag
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-station-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:bad-image-tag
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-train-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:bad-image-tag
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-bad-image-tag-ts-travel-service
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:bad-image-tag
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-mysql
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:initContainers
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-nacos
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:initContainers
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-rabbitmq
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:initContainers
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-auth-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:initContainers
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-basic-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:initContainers
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-config-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:initContainers
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-contacts-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:initContainers
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-gateway-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:initContainers
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-order-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:initContainers
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-price-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:initContainers
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-route-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:initContainers
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-seat-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:initContainers
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-station-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:initContainers
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-train-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:initContainers
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-tt-init-container-dependency-hang-ts-travel-service
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:initContainers
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-mysql
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:memory-limit
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-nacos
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:memory-limit
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-rabbitmq
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:memory-limit
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-auth-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:memory-limit
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-basic-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:memory-limit
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-config-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:memory-limit
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-contacts-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:memory-limit
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-gateway-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:memory-limit
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-order-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:memory-limit
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-price-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:memory-limit
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-route-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:memory-limit
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-seat-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:memory-limit
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-station-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:memory-limit
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-memory-limit-too-small-ts-train-service
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:memory-limit
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-mysql
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:readinessProbe
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "mysql is a single replica on a read-write-once volume, so a rolling update deadlocks: the new pod cannot lock the data files while the old pod holds them, and the old pod can never pass the faulted probe. The revert succeeds and the site still does not recover (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-readiness-probe-misconfiguration-nacos
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:readinessProbe
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-rabbitmq
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:readinessProbe
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-auth-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:readinessProbe
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-basic-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:readinessProbe
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-config-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:readinessProbe
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-contacts-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:readinessProbe
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-order-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:readinessProbe
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-price-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:readinessProbe
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-route-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:readinessProbe
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-seat-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:readinessProbe
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-station-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:readinessProbe
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-train-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:readinessProbe
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-readiness-probe-misconfiguration-ts-travel-service
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:readinessProbe
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-mysql
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:livenessProbe
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-nacos
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:livenessProbe
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-rabbitmq
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:livenessProbe
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-auth-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:livenessProbe
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-basic-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:livenessProbe
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-config-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:livenessProbe
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-contacts-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:livenessProbe
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-gateway-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:livenessProbe
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-order-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:livenessProbe
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-price-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:livenessProbe
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-route-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:livenessProbe
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-seat-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:livenessProbe
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-station-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:livenessProbe
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-train-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:livenessProbe
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-liveness-probe-misconfiguration-ts-travel-service
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:livenessProbe
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-missing-environment-variable-mysql
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:env
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-nacos
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:env
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-rabbitmq
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:env
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-auth-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:env
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-basic-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:env
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-config-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:env
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-contacts-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:env
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-gateway-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:env
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-order-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:env
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-price-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:env
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-route-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:env
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-seat-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:env
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-station-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:env
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-train-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:env
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-missing-environment-variable-ts-travel-service
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:env
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Train Ticket service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-tt.jsonl)"
+- problem_id: configuration-tt-resource-request-too-large-mysql
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:memory-request
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-nacos
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:memory-request
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-rabbitmq
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:memory-request
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-auth-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:memory-request
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-basic-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:memory-request
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-config-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:memory-request
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-contacts-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:memory-request
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-gateway-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:memory-request
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-order-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:memory-request
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-price-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:memory-request
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-route-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:memory-request
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-seat-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:memory-request
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-station-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:memory-request
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-train-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:memory-request
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-resource-request-too-large-ts-travel-service
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:memory-request
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-mysql
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:dnsPolicy
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-nacos
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:dnsPolicy
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-rabbitmq
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:dnsPolicy
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: configuration-tt-wrong-dns-policy-ts-auth-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:dnsPolicy
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-basic-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:dnsPolicy
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-config-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:dnsPolicy
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-contacts-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:dnsPolicy
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-gateway-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:dnsPolicy
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-order-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:dnsPolicy
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-price-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:dnsPolicy
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-route-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:dnsPolicy
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-seat-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:dnsPolicy
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-station-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:dnsPolicy
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-train-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:dnsPolicy
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-tt-wrong-dns-policy-ts-travel-service
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:dnsPolicy
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: db-network-tt-service-dns-nxdomain-mysql
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:coredns-record
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-nacos
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:coredns-record
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-rabbitmq
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:coredns-record
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-auth-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:coredns-record
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-basic-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:coredns-record
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-config-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:coredns-record
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-contacts-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:coredns-record
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-gateway-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:coredns-record
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-order-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:coredns-record
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-price-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:coredns-record
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-route-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:coredns-record
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-seat-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:coredns-record
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-station-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:coredns-record
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-train-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:coredns-record
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-service-dns-nxdomain-ts-travel-service
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:coredns-record
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-mysql
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:networkPolicy
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-nacos
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:networkPolicy
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-rabbitmq
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:networkPolicy
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-auth-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:networkPolicy
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-basic-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:networkPolicy
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-config-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:networkPolicy
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-contacts-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:networkPolicy
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-gateway-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:networkPolicy
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-order-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:networkPolicy
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-price-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:networkPolicy
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-route-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:networkPolicy
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-seat-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:networkPolicy
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-station-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:networkPolicy
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-train-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:networkPolicy
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-network-policy-isolation-ts-travel-service
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:networkPolicy
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: db-network-tt-cluster-dns-nxdomain-ts-gateway-service
+  category: db-network
+  family: cluster-dns-nxdomain
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:coredns-cluster-template
+  cone:
+  - ts-gateway-service
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.cluster_dns_nxdomain
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: auth-tt-init-container-rbac-denial-mysql
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:serviceAccountName
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-nacos
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:serviceAccountName
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-rabbitmq
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:serviceAccountName
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-auth-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:serviceAccountName
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-basic-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:serviceAccountName
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-config-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:serviceAccountName
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-contacts-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:serviceAccountName
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-gateway-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:serviceAccountName
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-order-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:serviceAccountName
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-price-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:serviceAccountName
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-route-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:serviceAccountName
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-seat-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:serviceAccountName
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-station-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:serviceAccountName
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-train-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:serviceAccountName
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-tt-init-container-rbac-denial-ts-travel-service
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:serviceAccountName
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-mysql
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:netem-delay
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-nacos
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:netem-delay
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-rabbitmq
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:netem-delay
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-auth-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:netem-delay
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-basic-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:netem-delay
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-config-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:netem-delay
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-contacts-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:netem-delay
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-gateway-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:netem-delay
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-order-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:netem-delay
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-price-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:netem-delay
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-route-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:netem-delay
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-seat-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:netem-delay
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-station-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:netem-delay
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-train-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:netem-delay
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-slow-dependency-ts-travel-service
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:netem-delay
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-mysql
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:netem-loss
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-nacos
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:netem-loss
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: dependency-tt-lossy-dependency-rabbitmq
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:netem-loss
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: dependency-tt-lossy-dependency-ts-auth-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:netem-loss
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: dependency-tt-lossy-dependency-ts-basic-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:netem-loss
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-ts-config-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:netem-loss
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-ts-contacts-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:netem-loss
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: dependency-tt-lossy-dependency-ts-gateway-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:netem-loss
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: dependency-tt-lossy-dependency-ts-order-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:netem-loss
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: dependency-tt-lossy-dependency-ts-price-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:netem-loss
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-ts-route-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:netem-loss
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-ts-seat-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:netem-loss
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: dependency-tt-lossy-dependency-ts-station-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:netem-loss
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-ts-train-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:netem-loss
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-tt-lossy-dependency-ts-travel-service
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:netem-loss
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: infrastructure-tt-pod-port-exhaustion-mysql
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - mysql
+  culprit_ref: deployment/mysql:sysctls
+  cone:
+  - mysql
+  - nacos
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - mysql
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: infrastructure-tt-pod-port-exhaustion-nacos
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - nacos
+  culprit_ref: deployment/nacos:sysctls
+  cone:
+  - nacos
+  - mysql
+  - rabbitmq
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - nacos
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-rabbitmq
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - rabbitmq
+  culprit_ref: deployment/rabbitmq:sysctls
+  cone:
+  - rabbitmq
+  - mysql
+  - nacos
+  - ts-auth-service
+  - ts-basic-service
+  - ts-config-service
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-price-service
+  - ts-route-service
+  - ts-seat-service
+  - ts-station-service
+  - ts-train-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - rabbitmq
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-auth-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-auth-service
+  culprit_ref: deployment/ts-auth-service:sysctls
+  cone:
+  - ts-auth-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-auth-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-basic-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-basic-service
+  culprit_ref: deployment/ts-basic-service:sysctls
+  cone:
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-basic-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-config-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-config-service
+  culprit_ref: deployment/ts-config-service:sysctls
+  cone:
+  - ts-config-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-config-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-contacts-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-contacts-service
+  culprit_ref: deployment/ts-contacts-service:sysctls
+  cone:
+  - ts-contacts-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-contacts-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-gateway-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-gateway-service
+  culprit_ref: deployment/ts-gateway-service:sysctls
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-order-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-order-service
+  culprit_ref: deployment/ts-order-service:sysctls
+  cone:
+  - ts-order-service
+  - ts-gateway-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-order-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-price-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-price-service
+  culprit_ref: deployment/ts-price-service:sysctls
+  cone:
+  - ts-price-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-price-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-route-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-route-service
+  culprit_ref: deployment/ts-route-service:sysctls
+  cone:
+  - ts-route-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-route-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-seat-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-seat-service
+  culprit_ref: deployment/ts-seat-service:sysctls
+  cone:
+  - ts-seat-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-seat-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-station-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-station-service
+  culprit_ref: deployment/ts-station-service:sysctls
+  cone:
+  - ts-station-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-order-service
+  - ts-seat-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-stations
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-station-service
+  probe:
+    probe_id: probe-tt-stations
+    path: /api/v1/stationservice/stations
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-train-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-train-service
+  culprit_ref: deployment/ts-train-service:sysctls
+  cone:
+  - ts-train-service
+  - ts-basic-service
+  - ts-gateway-service
+  - ts-travel-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trains
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-train-service
+  probe:
+    probe_id: probe-tt-trains
+    path: /api/v1/trainservice/trains
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: infrastructure-tt-pod-port-exhaustion-ts-travel-service
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - ts-travel-service
+  culprit_ref: deployment/ts-travel-service:sysctls
+  cone:
+  - ts-travel-service
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-trips
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - ts-travel-service
+  probe:
+    probe_id: probe-tt-trips
+    path: /api/v1/travelservice/trips
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-tt.jsonl"
+- problem_id: patch-tt-upd-001
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-001
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-001
+  fault_key: patch.TT-UPD-001
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-002
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-002
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-002
+  fault_key: patch.TT-UPD-002
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-003
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-003
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-003
+  fault_key: patch.TT-UPD-003
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-004
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-004
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-004
+  fault_key: patch.TT-UPD-004
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-005
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-005
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-005
+  fault_key: patch.TT-UPD-005
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-006
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-006
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-006
+  fault_key: patch.TT-UPD-006
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-007
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-007
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-007
+  fault_key: patch.TT-UPD-007
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-008
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-008
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-008
+  fault_key: patch.TT-UPD-008
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-009
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-009
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-009
+  fault_key: patch.TT-UPD-009
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-010
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-010
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-010
+  fault_key: patch.TT-UPD-010
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-011
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-011
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-011
+  fault_key: patch.TT-UPD-011
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-012
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-012
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-012
+  fault_key: patch.TT-UPD-012
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-013
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-013
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-013
+  fault_key: patch.TT-UPD-013
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-014
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-014
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-014
+  fault_key: patch.TT-UPD-014
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-015
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-015
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-015
+  fault_key: patch.TT-UPD-015
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-016
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-016
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-016
+  fault_key: patch.TT-UPD-016
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-017
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-017
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-017
+  fault_key: patch.TT-UPD-017
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-018
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-018
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-018
+  fault_key: patch.TT-UPD-018
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-019
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-019
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-019
+  fault_key: patch.TT-UPD-019
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-020
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-020
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-020
+  fault_key: patch.TT-UPD-020
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-021
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-021
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-021
+  fault_key: patch.TT-UPD-021
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-022
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-022
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-022
+  fault_key: patch.TT-UPD-022
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-023
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-023
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-023
+  fault_key: patch.TT-UPD-023
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-024
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-024
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-024
+  fault_key: patch.TT-UPD-024
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-025
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-025
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-025
+  fault_key: patch.TT-UPD-025
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-026
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-026
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-026
+  fault_key: patch.TT-UPD-026
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-027
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-027
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-027
+  fault_key: patch.TT-UPD-027
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-028
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-028
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-028
+  fault_key: patch.TT-UPD-028
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-029
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-029
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-029
+  fault_key: patch.TT-UPD-029
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-030
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-030
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-030
+  fault_key: patch.TT-UPD-030
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-031
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-031
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-031
+  fault_key: patch.TT-UPD-031
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-032
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-032
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-032
+  fault_key: patch.TT-UPD-032
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-033
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-033
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-033
+  fault_key: patch.TT-UPD-033
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-034
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-034
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-034
+  fault_key: patch.TT-UPD-034
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-035
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-035
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-035
+  fault_key: patch.TT-UPD-035
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-036
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-036
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-036
+  fault_key: patch.TT-UPD-036
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-037
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-037
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-037
+  fault_key: patch.TT-UPD-037
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-038
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-038
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-038
+  fault_key: patch.TT-UPD-038
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-039
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-039
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-039
+  fault_key: patch.TT-UPD-039
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-040
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-040
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-040
+  fault_key: patch.TT-UPD-040
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-041
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-041
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-041
+  fault_key: patch.TT-UPD-041
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-042
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-042
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-042
+  fault_key: patch.TT-UPD-042
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-043
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-043
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-043
+  fault_key: patch.TT-UPD-043
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-044
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-044
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-044
+  fault_key: patch.TT-UPD-044
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-045
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-045
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-045
+  fault_key: patch.TT-UPD-045
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-046
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-046
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-046
+  fault_key: patch.TT-UPD-046
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-047
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-047
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-047
+  fault_key: patch.TT-UPD-047
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-048
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-048
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-048
+  fault_key: patch.TT-UPD-048
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-049
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-049
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-049
+  fault_key: patch.TT-UPD-049
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-tt-upd-050
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - ts-gateway-service
+  culprit_ref: patch:TT-UPD-050
+  cone:
+  - ts-gateway-service
+  - ts-ui-dashboard
+  symptom_oracle_id: probe-tt-routes
+  artifact_oracle_id: tt-upd-050
+  fault_key: patch.TT-UPD-050
+  targets:
+  - ts-gateway-service
+  probe:
+    probe_id: probe-tt-routes
+    path: /api/v1/routeservice/routes
+  artifact:
+    kind: code
+  schedulable: true

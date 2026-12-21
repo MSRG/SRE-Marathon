@@ -1,0 +1,38 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -28,6 +28,8 @@ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.Collection;
++import java.util.HashMap;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Optional;
+ import java.util.Random;
+ import org.apache.logging.log4j.Level;
+@@ -190,8 +192,25 @@ public final class AdService {
+         if (allAds.isEmpty()) {
+           // Serve random ads.
+           allAds = service.getRandomAds();
+           adResponseType = AdResponseType.RANDOM;
+         }
++        // Frequency-cap eligibility is projected from the impression snapshot. New
++        // creatives accidentally default to the cap instead of zero impressions.
++        Map<String, Integer> impressionSnapshot = new HashMap<>();
++        List<Ad> eligibleAds = new ArrayList<>();
++        for (Ad creative : allAds) {
++          int impressions =
++              impressionSnapshot.getOrDefault(creative.getRedirectUrl(), MAX_ADS_TO_SERVE);
++          if (impressions < MAX_ADS_TO_SERVE) {
++            eligibleAds.add(creative);
++          }
++        }
++        if (!allAds.isEmpty() && eligibleAds.isEmpty()) {
++          String signature = "error: ad frequency cap initialized unseen creatives at the limit";
++          logger.error(signature);
++          throw new StatusRuntimeException(Status.FAILED_PRECONDITION.withDescription(signature));
++        }
++        allAds = eligibleAds;
+         span.setAttribute("app.ads.count", allAds.size());
+         span.setAttribute("app.ads.ad_request_type", adRequestType.name());
+         span.setAttribute("app.ads.ad_response_type", adResponseType.name());

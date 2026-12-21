@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-tt-bad-image-tag-ts-route-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

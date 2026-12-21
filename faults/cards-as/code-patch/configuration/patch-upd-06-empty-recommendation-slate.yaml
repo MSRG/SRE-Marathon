@@ -1,0 +1,14 @@
+# UPD-06 — recommendation: retrieval widening with a widen-back retry.
+problem_id: patch-upd-06-empty-recommendation-slate
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-06
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-06
+  anchors:
+    recommendation: "empty recommendation slate"

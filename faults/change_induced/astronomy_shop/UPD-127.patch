@@ -1,0 +1,36 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -59,6 +59,9 @@ var (
+ 	db                *sql.DB
+ 	reg               metric.Registration
+ )
++var productResponsePool = sync.Pool{
++	New: func() any { return &pb.Product{} },
++}
+ 
+ func init() {
+ 	logger = otelslog.NewLogger("product-catalog")
+@@ -459,7 +462,21 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		slog.String("app.product.id", req.Id),
+ 	)
+ 
+-	return found, nil
++	response := productResponsePool.Get().(*pb.Product)
++	*response = *found
++	defer func() {
++		response.Reset()
++		if found.Id != "" && response.Id == "" {
++			const signature = "error: catalog_response_pool_released_before_marshal"
++			logger.Error(
++				signature,
++				slog.String("product_id", found.Id),
++			)
++		}
++		productResponsePool.Put(response)
++	}()
++
++	return response, nil
+ }
+ 
+ func (p *productCatalog) SearchProducts(ctx context.Context, req *pb.SearchProductsRequest) (*pb.SearchProductsResponse, error) {

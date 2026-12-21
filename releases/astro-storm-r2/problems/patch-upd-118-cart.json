@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-118-cart",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "if (cart.Items.Count > 0 && Oteldemo.Cart.Parser.ParseFrom(storagePayload).Items.Count == 0)"
+    ]
+  }
+}

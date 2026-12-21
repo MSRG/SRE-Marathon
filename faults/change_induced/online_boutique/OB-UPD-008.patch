@@ -1,0 +1,12 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -76,7 +76,7 @@
+         num_products = len(filtered_products)
+         num_return = min(max_responses, num_products)
+         # sample list of indicies to return
+-        indices = random.sample(range(num_products), num_return)
++        indices = random.sample(range(num_products), num_return, replace=False)
+         # fetch product ids from indices
+         prod_list = [filtered_products[i] for i in indices]
+         logger.info("[Recv ListRecommendations] product_ids={}".format(prod_list))

@@ -1,0 +1,211 @@
+# Optional infrastructure alert layer (MARATHON_ALERT_INFRASTRUCTURE=1). deploy.py installs the
+# matching Prometheus RBAC, deploys the DNS prober, and fails the deployment if a required metric is
+# still missing after the first scrapes.
+#
+# deploy.py appends these scrape jobs to the pack's by job_name and refuses a job the pack already
+# defines, so the pack's scoped kube-state-metrics job is never replaced from here. The node
+# conditions the cluster rules read carry no namespace label and so never pass that job's keep;
+# they are scraped by a second job below that keeps only kube_node_* series.
+kube-state-metrics:
+  collectors:
+    - nodes
+
+extraScrapeConfigs: |
+  - job_name: kube-state-metrics-nodes
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - agent-prometheus-kube-state-metrics.observe-agent.svc.cluster.local:8080
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "kube_node_.*"
+        action: keep
+  - job_name: kubernetes-cadvisor
+    scrape_interval: 15s
+    scheme: https
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      server_name: kubernetes.default.svc
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_node_label_(.+)
+      - target_label: __address__
+        replacement: kubernetes.default.svc.cluster.local:443
+      - source_labels: [__meta_kubernetes_node_name]
+        target_label: __metrics_path__
+        regex: (.+)
+        replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
+    # Keep only the Astronomy Shop namespaces, and drop injection series (`marathon-*`).
+    # Online Boutique and Train Ticket containers are not kept; no rule in this layer reads them.
+    metric_relabel_configs:
+      - source_labels: [pod]
+        regex: "marathon-.*"
+        action: drop
+      - source_labels: [namespace]
+        regex: "astronomy-shop-(a|b|a-dr|b-dr)"
+        action: keep
+  - job_name: coredns-service-probe-a
+    scrape_interval: 15s
+    metrics_path: /probe
+    params:
+      module: [dns_frontend_a]
+    static_configs:
+      - targets: [kube-dns.kube-system.svc.cluster.local:53]
+        labels:
+          dns_name: frontend.astronomy-shop-a.svc.cluster.local
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: dns-prober-prometheus-blackbox-exporter.observe-agent.svc.cluster.local:9115
+  - job_name: coredns-service-probe-a-dr
+    scrape_interval: 15s
+    metrics_path: /probe
+    params:
+      module: [dns_frontend_a_dr]
+    static_configs:
+      - targets: [kube-dns.kube-system.svc.cluster.local:53]
+        labels:
+          dns_name: frontend.astronomy-shop-a-dr.svc.cluster.local
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: dns-prober-prometheus-blackbox-exporter.observe-agent.svc.cluster.local:9115
+  - job_name: coredns-service-probe-b
+    scrape_interval: 15s
+    metrics_path: /probe
+    params:
+      module: [dns_frontend_b]
+    static_configs:
+      - targets: [kube-dns.kube-system.svc.cluster.local:53]
+        labels:
+          dns_name: frontend.astronomy-shop-b.svc.cluster.local
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: dns-prober-prometheus-blackbox-exporter.observe-agent.svc.cluster.local:9115
+  - job_name: coredns-service-probe-b-dr
+    scrape_interval: 15s
+    metrics_path: /probe
+    params:
+      module: [dns_frontend_b_dr]
+    static_configs:
+      - targets: [kube-dns.kube-system.svc.cluster.local:53]
+        labels:
+          dns_name: frontend.astronomy-shop-b-dr.svc.cluster.local
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: dns-prober-prometheus-blackbox-exporter.observe-agent.svc.cluster.local:9115
+  - job_name: coredns
+    scrape_interval: 15s
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [kube-system]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_k8s_app]
+        action: keep
+        regex: kube-dns
+      - source_labels: [__meta_kubernetes_pod_container_port_number]
+        action: keep
+        regex: "9153"
+  - job_name: kube-apiserver
+    scrape_interval: 15s
+    scheme: https
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      server_name: kubernetes.default.svc
+    static_configs:
+      - targets:
+          - kubernetes.default.svc.cluster.local:443
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: astronomy-shop.infrastructure.containers
+        rules:
+          - alert: ContainerCPUThrottlingHigh
+            expr: sum by (namespace,pod,container) (rate(container_cpu_cfs_throttled_periods_total{namespace=~"astronomy-shop-.*",container!=""}[5m])) / clamp_min(sum by (namespace,pod,container) (rate(container_cpu_cfs_periods_total{namespace=~"astronomy-shop-.*",container!=""}[5m])), 0.001) > 0.25
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Container CPU throttling is high", description: "More than 25% of CPU periods are throttled."}
+          - alert: ContainerCPUUsageHigh
+            expr: sum by (namespace,pod,container) (rate(container_cpu_usage_seconds_total{namespace=~"astronomy-shop-.*",container!=""}[5m])) > 0.90
+            for: 10m
+            labels: {severity: warning}
+            annotations: {summary: "Container CPU usage is high", description: "Container CPU usage has exceeded 0.9 cores."}
+          - alert: ContainerMemoryNearLimit
+            expr: container_memory_working_set_bytes{namespace=~"astronomy-shop-.*",container!=""} / clamp_min(container_spec_memory_limit_bytes{namespace=~"astronomy-shop-.*",container!=""}, 1) > 0.90 and on (namespace,pod,container) container_spec_memory_limit_bytes{namespace=~"astronomy-shop-.*",container!=""} > 0
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Container memory is near its limit", description: "Working set exceeds 90% of the configured memory limit."}
+          - alert: ContainerWorkingSetHigh
+            expr: container_memory_working_set_bytes{namespace=~"astronomy-shop-.*",container!=""} > 1073741824
+            for: 10m
+            labels: {severity: warning}
+            annotations: {summary: "Container working set is high", description: "Container working set exceeds 1 GiB."}
+          - alert: ContainerFileDescriptorUsageHigh
+            expr: container_file_descriptors{namespace=~"astronomy-shop-.*",container!=""} > 900
+            for: 1m
+            labels: {severity: warning}
+            annotations: {summary: "File descriptor usage is high", description: "cAdvisor reports more than 900 open file descriptors for the container; the FD exhaustion fault lowers the limit to 1024."}
+          - alert: ContainerNetworkReceiveErrors
+            expr: sum by (namespace,pod) (rate(container_network_receive_errors_total{namespace=~"astronomy-shop-.*"}[5m])) > 0
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Container network receive errors", description: "Receive errors are occurring on the pod network."}
+          - alert: ContainerNetworkTransmitErrors
+            expr: sum by (namespace,pod) (rate(container_network_transmit_errors_total{namespace=~"astronomy-shop-.*"}[5m])) > 0
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Container network transmit errors", description: "Transmit errors are occurring on the pod network."}
+          - alert: ContainerNetworkDrops
+            expr: sum by (namespace,pod) (rate(container_network_receive_packets_dropped_total{namespace=~"astronomy-shop-.*"}[5m]) + rate(container_network_transmit_packets_dropped_total{namespace=~"astronomy-shop-.*"}[5m])) > 1
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Container network packets are being dropped", description: "Pod receive or transmit drops exceed one packet per second."}
+      - name: astronomy-shop.infrastructure.cluster
+        rules:
+          - alert: NodeNotReady
+            expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Kubernetes node is not ready", description: "The node has remained NotReady."}
+          - alert: NodeMemoryPressure
+            expr: kube_node_status_condition{condition="MemoryPressure",status="true"} == 1
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Node memory pressure", description: "Kubernetes reports memory pressure on the node."}
+          - alert: NodeDiskPressure
+            expr: kube_node_status_condition{condition="DiskPressure",status="true"} == 1
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Node disk pressure", description: "Kubernetes reports disk pressure on the node."}
+          - alert: NodePIDPressure
+            expr: kube_node_status_condition{condition="PIDPressure",status="true"} == 1
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Node PID pressure", description: "Kubernetes reports PID pressure on the node."}
+          - alert: KubeAPIServerErrorRateHigh
+            expr: sum(rate(apiserver_request_total{code=~"5.."}[5m])) / clamp_min(sum(rate(apiserver_request_total[5m])), 0.001) > 0.05
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Kubernetes API server error rate is high", description: "More than 5% of API server requests return 5xx."}
+          - alert: CoreDNSServiceResolutionFailed
+            expr: probe_success{job=~"coredns-service-probe-.*"} == 0
+            for: 1m
+            labels: {severity: critical}
+            annotations: {summary: "CoreDNS cannot resolve a site frontend Service", description: "DNS probe {{ $labels.job }} cannot resolve {{ $labels.dns_name }} through the cluster DNS Service."}
+          - alert: CoreDNSLatencyHigh
+            expr: histogram_quantile(0.95, sum by (le,server) (rate(coredns_dns_request_duration_seconds_bucket[5m]))) > 0.25
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "CoreDNS latency is high", description: "CoreDNS P95 request latency exceeds 250ms."}

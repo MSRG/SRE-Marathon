@@ -1,0 +1,33 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -46,6 +46,7 @@ import (
+ 	"google.golang.org/grpc"
+ 	"google.golang.org/grpc/codes"
+ 	"google.golang.org/grpc/health"
++	"google.golang.org/grpc/metadata"
+ 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+ 	"google.golang.org/grpc/reflection"
+ 	"google.golang.org/grpc/status"
+@@ -450,6 +451,21 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReques
+ 		span.AddEvent(msg)
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
++	// Publish facet cardinality as decimal gRPC metadata. Converting an integer
++	// directly to string produces a single Unicode code point, not decimal digits.
++	categoryCountValue := string(rune(len(found.GetCategories())))
++	invalidCategoryCount := len(categoryCountValue) != 1 || categoryCountValue[0] < 0x20 || categoryCountValue[0] > 0x7e
++	const signature = "error: catalog category count metadata encoded a control character"
++	if invalidCategoryCount {
++		logger.Error(signature)
++		span.SetStatus(otelcodes.Error, signature)
++	}
++	if err := grpc.SetHeader(ctx, metadata.Pairs("x-product-category-count", categoryCountValue)); err != nil {
++		return nil, status.Errorf(codes.Internal, "failed to set product category metadata: %v", err)
++	}
++	if invalidCategoryCount {
++		return nil, status.Error(codes.Internal, signature)
++	}
+ 
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(

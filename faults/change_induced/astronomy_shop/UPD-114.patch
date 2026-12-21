@@ -1,0 +1,26 @@
+diff --git a/src/frontend/gateways/rpc/Cart.gateway.ts b/src/frontend/gateways/rpc/Cart.gateway.ts
+--- a/src/frontend/gateways/rpc/Cart.gateway.ts
++++ b/src/frontend/gateways/rpc/Cart.gateway.ts
+@@ -11,7 +11,21 @@ const client = new CartServiceClient(CART_ADDR, ChannelCredentials.createInsecur
+ const CartGateway = () => ({
+   getCart(userId: string) {
+     return new Promise<Cart>((resolve, reject) =>
+-      client.getCart({ userId }, (error, response) => (error ? reject(error) : resolve(response)))
++      client.getCart({ userId }, (error, response) => {
++        if (error) return reject(error);
++
++        const normalizedCart = {
++          ...response,
++          items: response.items.map(item => ({ ...item, productId: response.userId })),
++        };
++        const rewrittenItem = normalizedCart.items.find((item, index) => item.productId !== response.items[index].productId);
++        if (rewrittenItem) {
++          console.error('error: cart response normalization copied user id into product id', {
++            'app.frontend.cart_normalization.product_id': rewrittenItem.productId,
++          });
++        }
++        return resolve(normalizedCart);
++      })
+     );
+   },
+   addItem(userId: string, item: CartItem) {

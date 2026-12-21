@@ -1,0 +1,34 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..16d11d1 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -34,10 +34,28 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+ 
+         try
+         {
+-            await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
++            // Table positions represent quantities one through three. The bundle campaign
++            // adds the selected bonus before storing the line.
++            var bonusByQuantity = new[] { 0, 0, 1 };
++            var bonusQuantity = bonusByQuantity[request.Item.Quantity];
++            activity?.SetTag("app.cart.bundle_table.bonus_quantity", bonusQuantity);
++
++            await _cartStore.AddItemAsync(
++                request.UserId,
++                request.Item.ProductId,
++                request.Item.Quantity + bonusQuantity);
+ 
+             return Empty;
+         }
++        catch (IndexOutOfRangeException ex)
++        {
++            var failure = new IndexOutOfRangeException(
++                $"cart bundle table has no entry for requested quantity {request.Item.Quantity}",
++                ex);
++            activity?.AddException(failure);
++            activity?.SetStatus(ActivityStatusCode.Error, failure.Message);
++            throw failure;
++        }
+         catch (RpcException ex)
+         {
+             activity?.AddException(ex);

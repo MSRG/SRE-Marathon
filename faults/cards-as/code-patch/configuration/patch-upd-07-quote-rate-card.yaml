@@ -1,0 +1,15 @@
+# UPD-07 — quote: rate-card driven shipping costs.
+problem_id: patch-upd-07-quote-rate-card
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-07
+schedulable: true
+targets: [quote, frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-07
+  anchors:
+    quote: "refusing to quote"
+    frontend: "Ships at this rate per item on orders of"

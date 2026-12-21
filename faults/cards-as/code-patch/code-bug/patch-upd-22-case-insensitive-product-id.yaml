@@ -1,0 +1,14 @@
+# UPD-22 — product-catalog: match product ids case-insensitively.
+problem_id: patch-upd-22-case-insensitive-product-id
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-22
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-22
+  anchors:
+    product-catalog: "Matching product id case-insensitively"

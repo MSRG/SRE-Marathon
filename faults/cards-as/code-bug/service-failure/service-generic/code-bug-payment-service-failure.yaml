@@ -1,0 +1,19 @@
+problem_id: code-bug-payment-service-failure
+category: code-bug
+family: service-failure
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: otel.paymentFailure
+schedulable: true
+targets:
+- payment
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: flagd
+  adapter: sregym.generators.fault.inject_otel.OtelFaultInjector
+  feature_flag: paymentFailure
+  injected_variant: '100%'
+  recovery_variant: 'off'

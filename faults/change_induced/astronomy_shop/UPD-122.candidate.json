@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-122",
+  "historical_authoring_label": "UPD-268",
+  "title": "frontend: cart RPC routing exchanges user and product identities",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.cart_rpc.identity_route",
+  "signature": "error: cart request routing exchanged user and product identities",
+  "signature_service": "frontend",
+  "why_it_breaks": "The gateway routing projection places productId in AddItemRequest.user_id and the UUID userId in CartItem.product_id. The write succeeds under the wrong cart key with an ID the catalog cannot resolve.",
+  "trigger": "Any ordinary Locust POST /api/cart.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/gateways/rpc/Cart.gateway.ts",
+      "src/frontend/pages/api/cart.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "the API supplies a UUID userId and a ten-character opaque productId",
+    "consumer": "CartGateway must preserve their distinct protobuf field positions",
+    "stock_value": "UUID user identity and product ID such as OLJCESPC7Z"
+  },
+  "affected_services": [
+    "frontend",
+    "cart",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart request routing exchanged user and product identities",
+    "original_patch_sha256": "0bdb92c058ae32da103d022971f5cb2dfb058db59c7e2645b1a74e65932f6ea1",
+    "original_candidate_sha256": "499adcc4a04898647b67c1553badd60d6fc56555562fde52c3fcfe4a2c621113",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

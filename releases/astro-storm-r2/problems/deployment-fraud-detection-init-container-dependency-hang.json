@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-fraud-detection-init-container-dependency-hang",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

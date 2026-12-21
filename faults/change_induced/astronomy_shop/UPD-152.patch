@@ -1,0 +1,22 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..ef0787a 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -187,6 +187,17 @@ public final class AdService {
+           adRequestType = AdRequestType.NOT_TARGETED;
+           adResponseType = AdResponseType.RANDOM;
+         }
++        // The batch-marshalling rollout stages creatives through the collection's generic
++        // Object[] representation before handing them back to the typed response builder.
++        Object[] encodedBatch = allAds.toArray();
++        try {
++          Ad[] responseBatch = (Ad[]) encodedBatch;
++          allAds = new ArrayList<>(java.util.Arrays.asList(responseBatch));
++        } catch (ClassCastException exception) {
++          String message = "error: ad batch marshaller cast Object array to protobuf creative array";
++          logger.error(message, exception);
++          throw exception;
++        }
+         if (allAds.isEmpty()) {
+           // Serve random ads.
+           allAds = service.getRandomAds();

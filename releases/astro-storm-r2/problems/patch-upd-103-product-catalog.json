@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-103-product-catalog",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "return parseProductRow(id, name, description, projectedPicture, currencyCode, categoriesStr, units, nanos), nil"
+    ]
+  }
+}

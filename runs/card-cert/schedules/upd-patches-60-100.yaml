@@ -1,0 +1,461 @@
+# Sequential live validation for the PR #47 second-wave update-patch cards.
+# serial-after-apply starts each 300-second window only after the patched pod is Ready.
+compression: 1.0
+horizon_s: 0
+seed: 0
+site_mode: runtime-card-validation
+timing_mode: serial-after-apply
+note: UPD-60..100 sequential current-pin Director validation; each successful rollout
+  receives a full 300-second evidence window before recovery
+schedule:
+- problem_id: patch-upd-60-catalog-cache-hex-id
+  fault_key: patch.UPD-60
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-catalog
+- problem_id: patch-upd-61-launch-promotion-hex-id
+  fault_key: patch.UPD-61
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend
+- problem_id: patch-upd-62-cart-primary-item-empty
+  fault_key: patch.UPD-62
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - cart
+- problem_id: patch-upd-63-ad-rotation-hex-category
+  fault_key: patch.UPD-63
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - ad
+- problem_id: patch-upd-64-recommendation-carousel-uuid
+  fault_key: patch.UPD-64
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - recommendation
+- problem_id: patch-upd-65-review-decimal-score
+  fault_key: patch.UPD-65
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-reviews
+- problem_id: patch-upd-66-cart-bonus-uuid
+  fault_key: patch.UPD-66
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - cart
+- problem_id: patch-upd-67-ad-daypart-timezone
+  fault_key: patch.UPD-67
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - ad
+- problem_id: patch-upd-68-responsive-image-density
+  fault_key: patch.UPD-68
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend
+- problem_id: patch-upd-69-catalog-structured-copy
+  fault_key: patch.UPD-69
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-catalog
+- problem_id: patch-upd-70-review-email-handle
+  fault_key: patch.UPD-70
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-reviews
+- problem_id: patch-upd-71-recommendation-experiment-uuid
+  fault_key: patch.UPD-71
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - recommendation
+- problem_id: patch-upd-72-catalog-protobuf-json
+  fault_key: patch.UPD-72
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-catalog
+- problem_id: patch-upd-73-ad-percent-format
+  fault_key: patch.UPD-73
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - ad
+- problem_id: patch-upd-74-recommendation-seed-alignment
+  fault_key: patch.UPD-74
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - recommendation
+- problem_id: patch-upd-75-cart-bundle-duplicate-key
+  fault_key: patch.UPD-75
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - cart
+- problem_id: patch-upd-76-review-sentiment-score
+  fault_key: patch.UPD-76
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-reviews
+- problem_id: patch-upd-77-frontend-category-locale
+  fault_key: patch.UPD-77
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend
+- problem_id: patch-upd-78-catalog-currency-timezone
+  fault_key: patch.UPD-78
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-catalog
+- problem_id: patch-upd-79-ad-matcher-group
+  fault_key: patch.UPD-79
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - ad
+- problem_id: patch-upd-80-recommendation-repeated-seed
+  fault_key: patch.UPD-80
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - recommendation
+- problem_id: patch-upd-81-cart-base64-token
+  fault_key: patch.UPD-81
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - cart
+- problem_id: patch-upd-82-review-histogram-score
+  fault_key: patch.UPD-82
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-reviews
+- problem_id: patch-upd-83-frontend-matchall-regex
+  fault_key: patch.UPD-83
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend
+- problem_id: patch-upd-84-frontend-category-entries
+  fault_key: patch.UPD-84
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend
+- problem_id: patch-upd-85-catalog-missing-asset
+  fault_key: patch.UPD-85
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-catalog
+- problem_id: patch-upd-86-recommendation-unhashable-slate
+  fault_key: patch.UPD-86
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - recommendation
+- problem_id: patch-upd-87-ad-immutable-map
+  fault_key: patch.UPD-87
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - ad
+- problem_id: patch-upd-88-review-string-width
+  fault_key: patch.UPD-88
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-reviews
+- problem_id: patch-upd-89-cart-hex-product-id
+  fault_key: patch.UPD-89
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - cart
+- problem_id: patch-upd-90-frontend-bigint-json
+  fault_key: patch.UPD-90
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend
+- problem_id: patch-upd-91-catalog-currency-number
+  fault_key: patch.UPD-91
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-catalog
+- problem_id: patch-upd-92-recommendation-id-float
+  fault_key: patch.UPD-92
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - recommendation
+- problem_id: patch-upd-93-ad-relative-uri
+  fault_key: patch.UPD-93
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - ad
+- problem_id: patch-upd-94-review-hash-string
+  fault_key: patch.UPD-94
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-reviews
+- problem_id: patch-upd-95-cart-bundle-table
+  fault_key: patch.UPD-95
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - cart
+- problem_id: patch-upd-96-frontend-relative-url
+  fault_key: patch.UPD-96
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - frontend
+- problem_id: patch-upd-97-catalog-base64-gzip
+  fault_key: patch.UPD-97
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-catalog
+- problem_id: patch-upd-98-recommendation-hash-container
+  fault_key: patch.UPD-98
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - recommendation
+- problem_id: patch-upd-99-ad-base36-overflow
+  fault_key: patch.UPD-99
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - ad
+- problem_id: patch-upd-100-review-string-sum
+  fault_key: patch.UPD-100
+  category: code-bug
+  onset_s: 0
+  duration_s: 300
+  overlap_intent: independent
+  binding:
+    site: z-a
+    namespace: astronomy-shop-a
+    targets:
+    - product-reviews

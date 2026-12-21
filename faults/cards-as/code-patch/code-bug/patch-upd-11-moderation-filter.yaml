@@ -1,0 +1,14 @@
+# UPD-11 — product-reviews: show only reviews that moderation has published.
+problem_id: patch-upd-11-moderation-filter
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-11
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-11
+  anchors:
+    product-reviews: "moderation filter unavailable"

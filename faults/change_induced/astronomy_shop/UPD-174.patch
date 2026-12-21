@@ -1,0 +1,25 @@
+diff --git a/src/frontend/pages/api/checkout.ts b/src/frontend/pages/api/checkout.ts
+--- a/src/frontend/pages/api/checkout.ts
++++ b/src/frontend/pages/api/checkout.ts
+@@ -16,9 +16,20 @@ const handler = async ({ method, body, query }: NextApiRequest, res: NextApiRespo
+       const { currencyCode = '' } = query;
+       const orderData = body as PlaceOrderRequest;
+       const { order: { items = [], ...order } = {} } = await CheckoutGateway.placeOrder(orderData);
++      const receiptLines = new Map(
++        items.map(line => [
++          (line as unknown as { lineId?: string }).lineId ?? '',
++          line,
++        ])
++      );
++      if (receiptLines.has('') || receiptLines.size !== items.length) {
++        const signature = 'error: checkout receipt reconciliation lost line identifiers';
++        console.error(signature);
++        throw new Error(signature);
++      }
+ 
+       const productList: IProductCheckoutItem[] = await Promise.all(
+-        items.map(async ({ item: { productId = '', quantity = 0 } = {}, cost }) => {
++        Array.from(receiptLines.values()).map(async ({ item: { productId = '', quantity = 0 } = {}, cost }) => {
+           const product = await ProductCatalogService.getProduct(productId, currencyCode as string);
+ 
+           return {

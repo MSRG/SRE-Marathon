@@ -1,0 +1,14 @@
+# UPD-18 — frontend: the anonymous cart the session change retired.
+problem_id: patch-upd-18-retired-anonymous-cart
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-18
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-18
+  anchors:
+    frontend: "RetiredAnonymousCart"

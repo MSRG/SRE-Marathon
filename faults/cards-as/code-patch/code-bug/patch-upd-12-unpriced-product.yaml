@@ -1,0 +1,14 @@
+# UPD-12 — product-catalog: refuse to serve a product the storefront cannot price.
+problem_id: patch-upd-12-unpriced-product
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-12
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-12
+  anchors:
+    product-catalog: "refusing to serve an unpriced product"

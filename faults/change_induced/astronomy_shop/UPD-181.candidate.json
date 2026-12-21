@@ -1,0 +1,44 @@
+{
+  "current_id": "UPD-181",
+  "historical_authoring_label": "UPD-385",
+  "title": "email: newline canonicalization assigns the no-change sentinel as the body",
+  "socc_subtype": "Code change or buggy features",
+  "service": "email",
+  "language": "Ruby",
+  "anchor": "email newline canonicalizer replaced an unchanged body with nil",
+  "signature": "error: email newline canonicalizer replaced an unchanged body with nil",
+  "signature_service": "email",
+  "why_it_breaks": "The MIME newline rollout assigns String#gsub!'s return value to the body. Ruby returns nil when the checked-in LF-only template contains no CRLF sequences. The service reports this failed body normalization once, then raises before the Pony body sink.",
+  "trigger": "Complete any stock single- or multi-item checkout, which synchronously calls /send_order_confirmation.",
+  "premise_evidence": [
+    {
+      "source": "src/email/views/confirmation.erb",
+      "evidence": "The checked-in template uses LF newlines, so gsub!(CRLF, LF) has no substitution and returns nil."
+    },
+    {
+      "source": "src/email/email_server.rb",
+      "evidence": "send_email is called synchronously during stock checkout. normalized_content is assigned to Pony.mail body; the candidate raises on nil instead of delivering it. Qualification is measured from actual stock windows, without multiplying one body failure by its HTML line count."
+    }
+  ],
+  "affected_services": [
+    "email",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "email newline canonicalizer replaced an unchanged body with nil",
+    "original_patch_sha256": "1c9195f4debddaace286b9883537d7905ab7bfc47477739764d3ac616a9ec326",
+    "original_candidate_sha256": "cf5d0f8344aa8e061c9691e057e3be7ded4e40ec26f1706b6351ab0e817f564c",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  },
+  "event_logging_revision": {
+    "reason": "Report one failed email-body normalization once. The lost body is one request-level failure, not a separate event for each HTML line.",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0,
+    "original_patch_sha256": "b15705a5b1f1ac33698e0830e04e10ea6d7a0006ad2047c191a1183d0929d399",
+    "original_candidate_sha256": "b94e501f5585ad44764bb8d2fda7ce9bc4a229c19b19c7e83597eccb1ffeef12",
+    "original_why_it_breaks": "The MIME newline rollout assigns String#gsub!'s return value to the body. Ruby returns nil when the checked-in LF-only template contains no CRLF sequences, so every nonempty rendered body line is lost; the service records each concretely lost line and then fails before the Pony body sink.",
+    "original_premise_evidence": "confirmation.erb is checked in with LF newlines and renders more than twenty nonempty HTML/order lines even for a one-item order. send_email runs for every checkout and normalized_content is the actual Pony.mail body; one event per real lost nonempty line therefore clears the strict L3 rate on each synchronously served site before a single raise."
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "current_id": "UPD-136",
+  "historical_authoring_label": "UPD-361",
+  "title": "recommendation: recent-history cache is created with zero capacity",
+  "socc_subtype": "Code change or buggy features",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "recommendation_recent_history_zero_capacity",
+  "signature": "error: recommendation_recent_history_zero_capacity",
+  "signature_service": "recommendation",
+  "why_it_breaks": "A per-user repeat-suppression feature stores served product IDs in a deque configured with maxlen zero. The filter consumes that state on subsequent requests, but extend immediately discards every produced ID; the persistence invariant logs the signature and raises before returning a response.",
+  "trigger": "Any ordinary stock ListRecommendations request that produces at least one recommendation ID.",
+  "premise_evidence": {
+    "source_files": [
+      "src/recommendation/recommendation_server.py",
+      "src/frontend/gateways/rpc/Recommendations.gateway.ts"
+    ],
+    "producer": "get_product_list selects a nonempty prod_list from model or catalog IDs for normal stock requests",
+    "consumer": "the per-user recent_history is read into the next request's exclusion set and is therefore response-selection state",
+    "stock_value": "deque(maxlen=0) discards every extend element, so each nonempty stock recommendation deterministically emits the signature and fails the RPC"
+  },
+  "affected_services": [
+    "recommendation",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation_recent_history_zero_capacity",
+    "original_patch_sha256": "cae6136f5e0976b4d673a015c4ea086d2b412c663e266516d2ef8c5897742eb6",
+    "original_candidate_sha256": "cef38089bf5481a0757748e6237a0c535ceece49bef1c9341d36f81568514c0b",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

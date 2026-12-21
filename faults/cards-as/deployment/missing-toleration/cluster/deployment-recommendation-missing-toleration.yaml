@@ -1,0 +1,18 @@
+problem_id: deployment-recommendation-missing-toleration
+category: deployment
+family: missing-toleration
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.missing_toleration
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: missing_toleration
+  arg_source: targets

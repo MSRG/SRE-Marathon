@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-135-recommendation",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "diversity_weights = np.arange(1, len(prod_list) + 1, dtype=float)"
+    ]
+  }
+}

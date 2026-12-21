@@ -1,0 +1,83 @@
+diff --git a/src/recommendation/Dockerfile b/src/recommendation/Dockerfile
+index 4b049d3..1e16400 100644
+--- a/src/recommendation/Dockerfile
++++ b/src/recommendation/Dockerfile
+@@ -23,6 +23,12 @@ WORKDIR /app
+ COPY ./src/recommendation /app
+ ENV PYTHONPATH=/app/src:$PYTHONPATH
+ 
++# Retrieval tuning. RECOMMENDATION_RETRIEVAL_WIDEN is how much headroom the retriever is given over
++# the slate size; RECOMMENDATION_MIN_POOL is the smallest pool the ranker will accept before it
++# widens and retries. Both carry the values the cache-backed retriever was tuned with.
++ENV RECOMMENDATION_RETRIEVAL_WIDEN=2
++ENV RECOMMENDATION_MIN_POOL=12
++
+ 
+ COPY ./src/recommendation/demo_pb2_grpc.py demo_pb2_grpc.py
+ COPY ./src/recommendation/demo_pb2.py demo_pb2.py
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..2c81eb1 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -32,6 +32,17 @@ from serving.ranker import PersonalizedRanker
+ cached_ids = []
+ first_run = True
+ 
++# Retrieval widening. The retriever is asked for more candidates than the slate needs so that
++# re-ranking has something to choose between; the multiplier is configurable because the right
++# amount of headroom depends on how much the ranker actually reorders.
++RETRIEVAL_WIDEN = int(os.environ.get('RECOMMENDATION_RETRIEVAL_WIDEN', '2'))
++
++# The smallest candidate pool worth ranking. Below this the ranker cannot do anything useful and
++# the slate is effectively whatever the retriever happened to return first, so we widen and retry
++# rather than serve it. Tuned against the cache-backed pool, which carries repeats and so runs a
++# little over the catalog size.
++MIN_CANDIDATE_POOL = int(os.environ.get('RECOMMENDATION_MIN_POOL', '12'))
++
+ # Initialize model server (global)
+ model_server = None
+ ranker = PersonalizedRanker()
+@@ -104,16 +115,40 @@ def get_product_list(request_product_ids, user_id="default"):
+                     recommended_ids = model_server.get_recommendations(
+                         user_id=user_id,
+                         excluded_product_ids=request_product_ids,
+-                        top_k=max_responses * 2,  # Get more for re-ranking
++                        top_k=max_responses * RETRIEVAL_WIDEN,
+                         api = api
+                     )
+-                    
++
++                    # Widen back once when the retriever came up short, then rank whatever we have.
++                    if len(recommended_ids) < MIN_CANDIDATE_POOL:
++                        span.set_attribute("app.recommendation.widened", True)
++                        logger.info(
++                            f"retrieval widen-back: {len(recommended_ids)} candidates "
++                            f"below pool floor {MIN_CANDIDATE_POOL}, retrying"
++                        )
++                        recommended_ids = model_server.get_recommendations(
++                            user_id=user_id,
++                            excluded_product_ids=request_product_ids,
++                            top_k=max_responses * RETRIEVAL_WIDEN * 2,
++                            api = api
++                        )
++
++                    if len(recommended_ids) < MIN_CANDIDATE_POOL:
++                        logger.error(
++                            f"empty recommendation slate for user {user_id}: retriever returned "
++                            f"{len(recommended_ids)} candidates against pool floor "
++                            f"{MIN_CANDIDATE_POOL}, {len(request_product_ids)} anchors excluded"
++                        )
++                        raise ValueError(
++                            f"candidate pool below floor: {len(recommended_ids)} < {MIN_CANDIDATE_POOL}"
++                        )
++
+                     # Apply personalized ranking
+                     product_ids = ranker.rank_with_context(
+                         [(pid, 1.0) for pid in recommended_ids],
+                         context={'diversity': True}
+                     )
+-                    
++
+                     span.set_attribute("app.ml_recommendations", True)
+                 except Exception as e:
+                     logger.error(f"ML recommendation failed: {e}, falling back to catalog")

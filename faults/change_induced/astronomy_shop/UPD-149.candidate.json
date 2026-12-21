@@ -1,0 +1,40 @@
+{
+  "current_id": "UPD-149",
+  "historical_authoring_label": "UPD-366",
+  "title": "product-reviews: deferred card builders capture the final database row",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "review_builders.append(",
+  "signature": "error: product review lazy builder captured the final row",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "A response-building refactor stores one lambda per real database row and materializes the cards after iteration. Python closures capture the shared loop cell, so every builder reads the final row and four of the five stock cards acquire the same username. The per-position identity invariant logs each concrete mismatch and rejects the response before the frontend consumes duplicated cards.",
+  "trigger": "Every stock GetProductReviews request returns five distinct seeded reviewer rows and materializes the deferred builders.",
+  "premise_evidence": [
+    {
+      "source": "src/postgresql/init.sql",
+      "evidence": "Each stock product is seeded with five ordered review rows whose usernames are distinct."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews maps each fetched row into one ProductReview and returns the repeated protobuf field to the caller."
+    },
+    {
+      "source": "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+      "evidence": "The frontend consumes response.productReviews from this unary RPC as the customer-visible review list."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend",
+    "postgresql"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review lazy builder captured the final row",
+    "original_patch_sha256": "66883e4d1cf93ceea28148e437f10064b689de191fa11cb177ad93766fa1a454",
+    "original_candidate_sha256": "e9dc103916505951178743a65ea492e310bdeea857cf8339257b37aa6a96fd5d",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

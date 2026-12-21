@@ -1,0 +1,267 @@
+problem_id: OB-UPD-020
+title: Listen-port rollout leaves dependent Service routing on the previous port
+app: online-boutique
+category: configuration
+socc_subtype: Configuration change
+classification_reason: The listener remains healthy, but the dependent Service targetPort
+  still forwards to the previous 8080 port.
+source_repository: third_party/SRE-Marathon-services
+source_commit: ef3aa8d703b0e785b62d8e397e3972b340d748f0
+service: recommendationservice
+patch: OB-UPD-020.patch
+patch_format: unified source/configuration diff
+patch_sha256: 53a9654bc73bfd4a52458061a82f0729f392fa4c03f1e193435239f31b0a6596
+intended_update: Roll the recommendation listener, declared port, and its health probes
+  together to 8081.
+defect: The listener remains healthy, but the dependent Service targetPort still forwards
+  to the previous 8080 port.
+image_pin:
+  path: envs/apps/online-boutique/image-pin.json
+  source_commit: 2f882f13b90ec5abde0c376c344b91750023e56d
+  sha256: 4e6ce8c416cf26a1436b092c1c70146e93313d54758f89559d79e9e8f292e0dc
+validation_profile:
+  app: ob
+  namespace: quality-ob-b
+  origin: online-boutique
+  node: mirage-worker2
+  source_commit: ef3aa8d703b0e785b62d8e397e3972b340d748f0
+  dependencies: Existing pinned stock services through ExternalName aliases; read-only
+    catalogue/transport requests; TT registration disabled.
+  rollout_strategy: Recreate
+  baseline_specs_sha256: 4bd5b468f8059ab69fafe25fe2f26c825cfb3871de5530148da0c38812c4f5ce
+  healthy_window_settlement: After Ready, ordinary RPC and frontend requests must
+    pass a four-second window with no attributable errors or expected message; wait
+    up to 120 seconds for dependency connection backoff, preserving all warmup receipts.
+source_builds: []
+ordinary_inputs:
+  session_id: 17093eed-eab4-4ead-88c4-7cd68b997855
+  fixture: recommendations
+  catalogue_ids:
+  - OLJCESPC7Z
+  - 66VCHSJNUP
+  - 1YMWWN1N4O
+  - L9ECAV7KIM
+  - 2ZYFJ3GM2N
+  - 0PUK6V6EV0
+  - LS4PSXUNUM
+  - 9SIQT8TOJO
+  - 6E92ZMYYFZ
+configuration_changes:
+  env:
+    PORT: '8081'
+  listen_probe_port: 8081
+validation:
+  ordinary_request_pair_passed: true
+  paper_screening_qualified: true
+  expected_failure_message:
+    service: frontend
+    message: failed to get product recommendations
+    count: 10
+  control:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 040eea4f5ac7cdd93322ae2222404ec748143184347958737b4faca0dd18000d
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 79fe9545128d867599c714dce7d335c340f3f5ff095cdf0d17bd81159f3fdbfd
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 38accfed6e5891497ab10493b83e0a2600330e8554bb13009b5e7c18be6a3c97
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: a74d7da20c16dc50fd75832237192c555d3eac18108d7dd0b7a44baa0efa02c4
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  treatment:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 150
+    failed_requests_by_minute:
+    - 29
+    - 30
+    - 30
+    - 30
+    - 31
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 150
+    error_events_per_minute: 30.0
+    request_receipt_sha256: 9fd1a2942ded6e7825c217f2b357a7d3704317f46ba285bbe06abe681e61eff2
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: bb71c56a6ee2eedbccec90ffea269e4ad5fac292956a89f654941e888d02e796
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: fc558d6163113c2f14abcc41f68edc95c9c5820e131fbc1954b036b444ea8d2d
+    director_journal_sha256: 967465e0a3841641f1ce8f2e65111646362e6b8668db405623fa73a0feb74381
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  recovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 354a3e612d6cf3d4a815139d657c70a91710a1aa43d20794b7f6f187099194f3
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 475d13d635cb8b50bab656f1448833ebe496bd431c1b83a9df9b07096c819cec
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 840281716ac6b240827e3ba8f259a9761a31d058bc04334970f6d707a7e97e3c
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: a74d7da20c16dc50fd75832237192c555d3eac18108d7dd0b7a44baa0efa02c4
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  configuration_discovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 10
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 10
+    error_events_per_minute: 30.0
+    request_receipt_sha256: fac368b3b5ca31c54fad64f7f330e84982bc77ff635cb11168345c58c21b88da
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 8fdce4b8c36695525503b70ab4dff96bc01e10d11c6afb3b93f4edbf4f88a0d8
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: fc558d6163113c2f14abcc41f68edc95c9c5820e131fbc1954b036b444ea8d2d
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  independent_configuration_verification: true
+  exact_namespace_restored: true
+  image_cleanup_complete: true
+  director_scheduled_apply_and_revert_passed: true
+  director_backend: Existing faults.director with task-local standard image/Deployment/Service
+    apply and exact-spec restore operations; automatic catalog registration is not
+    included
+  benchmark_certification: false
+  configuration_discovery_baseline:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: e4e870e8936f8d7eb8a5b90f57e9b3be342f1dcc732975be3be663e74222d4f0
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 330795d4f572135d8490e8a345001eaa68835dfed6a4a24cc6b35f2c27169e98
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 4a7ca99001b9dcb6fa00751fe4501b8b96417ff82401ffe7373a9fd0c4c96442
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: a74d7da20c16dc50fd75832237192c555d3eac18108d7dd0b7a44baa0efa02c4
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  actual_deployed_values:
+    image: mirage/online-boutique/recommendationservice:ef3aa8d7
+    environment:
+      PORT: '8081'
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      COLLECTOR_SERVICE_ADDR: otel-collector:4317
+      OTEL_SERVICE_NAME: recommendationservice
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_RESOURCE_ATTRIBUTES: k8s.namespace.name=quality-ob-b
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: '15000'
+      DISABLE_PROFILER: '1'
+    ports:
+    - containerPort: 8081
+      protocol: TCP
+    readiness_probe:
+      failureThreshold: 3
+      grpc:
+        port: 8081
+        service: ''
+      periodSeconds: 5
+      successThreshold: 1
+      timeoutSeconds: 1
+    service_ports:
+    - name: grpc
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    service_selector:
+      app: recommendationservice
+  configuration_syntax_checks:
+    configuration_valid: true
+    commands:
+    - helm lint <patched original chart>
+    - helm template quality <patched original chart>
+schedulable: false
+reproduce:
+  instructions: OB-UPD-020.md
+  apply: git apply --check OB-UPD-020.patch && git apply OB-UPD-020.patch
+  revert: git apply --reverse OB-UPD-020.patch

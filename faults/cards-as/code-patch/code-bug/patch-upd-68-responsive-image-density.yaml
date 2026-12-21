@@ -1,0 +1,14 @@
+# UPD-68 (historical UPD-109) — frontend: responsive-image rewriting expects an unshipped density suffix.
+problem_id: patch-upd-68-responsive-image-density
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-68
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-68
+  anchors:
+    frontend: "catalog responsive image cannot parse density suffix"

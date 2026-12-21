@@ -1,0 +1,14 @@
+# UPD-99 (historical UPD-140) — ad: base36 creative bucketing overflows a 32-bit integer.
+problem_id: patch-upd-99-ad-base36-overflow
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-99
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-99
+  anchors:
+    ad: "ad creative variant cannot fit base36 product id in 32-bit bucket"

@@ -1,0 +1,27 @@
+{
+  "current_id": "UPD-180",
+  "historical_authoring_label": "UPD-377",
+  "title": "frontend: a canonical recommendation header sorts the live rank",
+  "socc_subtype": "Code change or buggy features",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "recommendation set header reordered the ranked response",
+  "signature": "error: recommendation set header reordered the ranked response",
+  "signature_service": "frontend",
+  "why_it_breaks": "The X-Recommendation-Set header canonicalizes IDs with in-place Array.sort() on the same array later used for hydration. Whenever the model's rank is not already lexical, observability mutates business ordering and the rank-preservation invariant returns a frontend 500.",
+  "trigger": "Run the stock get_recommendations task for any catalog product whose returned rank is not already lexicographic.",
+  "premise_evidence": "RecommendationsGateway returns an ordered repeated product_ids field, the API slices that rank and hydrates it in order, and the load generator exercises /api/recommendations at high rate. The new header is a real HTTP response sink and the mutated array is the existing product hydration input.",
+  "affected_services": [
+    "frontend",
+    "recommendation",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation set header reordered the ranked response",
+    "original_patch_sha256": "a053edcdb3829ca1256c29a04ab64f2ed78b57afff15f08394a0e966bfca1059",
+    "original_candidate_sha256": "e47d2e34a9be3b4e17662c87f0094f119e43555d5931035f6ed28ad588da2ffd",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

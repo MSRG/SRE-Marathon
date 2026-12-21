@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "ConfigState": {
+      "additionalProperties": false,
+      "description": "One config key's value and hash at snapshot time, for the artifact predicate.",
+      "properties": {
+        "configmap": {
+          "title": "Configmap",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "configmap",
+        "key"
+      ],
+      "title": "ConfigState",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "State at a resolution claim or at run end. Repair's artifact check reads only these.",
+  "properties": {
+    "config_state": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ConfigState"
+      },
+      "title": "Config State",
+      "type": "array"
+    },
+    "culprit_diff": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Culprit Diff"
+    },
+    "git_head": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Git Head",
+      "type": "object"
+    },
+    "image_digests": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Image Digests",
+      "type": "object"
+    },
+    "incident_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Incident Id"
+    },
+    "snapshot_id": {
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "trigger": {
+      "enum": [
+        "resolution_claim",
+        "run_end"
+      ],
+      "title": "Trigger",
+      "type": "string"
+    },
+    "ts_s": {
+      "title": "Ts S",
+      "type": "number"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "ts_s",
+    "trigger"
+  ],
+  "title": "Snapshot",
+  "type": "object"
+}

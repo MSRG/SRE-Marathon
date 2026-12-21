@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-tt-init-container-dependency-hang-ts-auth-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

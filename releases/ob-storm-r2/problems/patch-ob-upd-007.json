@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-ob-upd-007",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "product_ids = [x[\"id\"] for x in cat_response.products]"
+    ]
+  }
+}

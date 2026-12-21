@@ -1,0 +1,6 @@
+{
+  "problem_id": "configuration-tt-readiness-probe-misconfiguration-ts-price-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

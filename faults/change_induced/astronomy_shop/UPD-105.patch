@@ -1,0 +1,30 @@
+diff --git a/src/currency/src/server.cpp b/src/currency/src/server.cpp
+--- a/src/currency/src/server.cpp
++++ b/src/currency/src/server.cpp
+@@ -4,6 +4,7 @@
+ #include <cstdlib>
+ #include <iostream>
+ #include <math.h>
++#include <utility>
+ #include <demo.grpc.pb.h>
+ #include <grpc/health/v1/health.grpc.pb.h>
+ 
+@@ -191,8 +192,18 @@ class CurrencyService final : public CurrencyServiceBase
+     try {
+       // Do the conversion work
+       Money from = request->from();
+       string from_code = from.currency_code();
++      span->SetAttribute(
++          "app.currency.conversion.provenance",
++          std::exchange(from_code, std::string{}));
+       double rate = currency_conversion[from_code];
++      if (rate == 0.0) {
++        span->SetAttribute("app.currency.rate_lookup.source_empty", true);
++        logger->Error("error: currency provenance capture consumed the source code before rate lookup");
++        span->SetStatus(StatusCode::kError);
++        span->End();
++        return Status::CANCELLED;
++      }
+       double one_euro = getDouble(from) / rate ;
+ 
+       string to_code = request->to_code();

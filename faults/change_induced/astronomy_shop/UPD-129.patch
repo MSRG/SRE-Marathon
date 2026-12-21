@@ -1,0 +1,20 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -446,9 +446,16 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReques
+ 	found, err := getProductFromDB(ctx, req.Id)
+ 	if err != nil {
+ 		msg := fmt.Sprintf("Product Not Found: %s", req.Id)
+ 		span.SetStatus(otelcodes.Error, msg)
+ 		span.AddEvent(msg)
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 
++	originalName := found.Name
++	found.Name = strings.ToLower(strings.ReplaceAll(found.Name, " ", "-"))
++	if found.Name != originalName {
++		logger.Error("error: catalog slug projection overwrote the customer-facing product name",
++			slog.String("app.catalog.product_name.shape", "slug"))
++	}
++
+ 	span.AddEvent("Product Found")

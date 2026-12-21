@@ -1,0 +1,88 @@
+{
+  "Name": "MIRAGE OpenTelemetry Demo Astronomy Shop",
+  "Namespace": "mirage-routing",
+  "Desc": "The pinned strict site-local MIRAGE deployment profile for the OpenTelemetry Demo.",
+  "Supported Operations": [
+    "Add item to cart",
+    "View product catalog",
+    "Checkout with selected items",
+    "Generate shipping quotes",
+    "Receive product recommendations",
+    "Process payment",
+    "Send order confirmation emails",
+    "Calculate order totals and apply discounts"
+  ],
+  "Helm Config": {
+    "release_name": "astronomy-shop",
+    "chart_path": "open-telemetry/opentelemetry-demo",
+    "namespace": "astronomy-shop",
+    "remote_chart": true,
+    "version": "0.40.10"
+  },
+  "Deployment Profile": {
+    "app": "astronomy-shop",
+    "capabilities": [
+      "kubectl",
+      "chaos-mesh",
+      "feature-flags",
+      "change-engine"
+    ],
+    "chart_app_version": "2.2.0",
+    "image_source": "astronomy-shop fork — see CHART_PIN.md and image-pin.json",
+    "site_inventory": "sites.json",
+    "resolution_dimensions": [
+      "logical_role",
+      "site",
+      "stack_role"
+    ],
+    "values": [
+      "values-two-zone.yaml",
+      "values-pipeline.yaml"
+    ],
+    "role_map": {
+      "public-entrypoint": [
+        "frontend-proxy"
+      ],
+      "frontend-service": [
+        "frontend"
+      ],
+      "checkout-path-service": [
+        "cart",
+        "checkout",
+        "currency",
+        "email",
+        "payment",
+        "quote",
+        "shipping"
+      ],
+      "catalog-service": [
+        "product-catalog",
+        "product-reviews",
+        "recommendation"
+      ],
+      "db-backed-service": [
+        "accounting",
+        "product-reviews"
+      ],
+      "queue": [
+        "kafka"
+      ],
+      "stream-processor": [
+        "accounting",
+        "fraud-detection"
+      ],
+      "store": [
+        "postgresql"
+      ],
+      "cache": [
+        "valkey-cart"
+      ],
+      "feature-flag-service": [
+        "flagd"
+      ],
+      "workload-driver": [
+        "load-generator"
+      ]
+    }
+  }
+}

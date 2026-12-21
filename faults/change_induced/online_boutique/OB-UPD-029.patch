@@ -1,0 +1,14 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -69,6 +69,10 @@
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         max_responses = 5
++        import hashlib
++        PERSONALIZATION_DIGEST_BYTES = 0
++        seed = hashlib.blake2b(request.user_id.encode(), digest_size=PERSONALIZATION_DIGEST_BYTES).digest()
++        random.seed(seed)
+         # fetch list of products from product catalog stub
+         cat_response = product_catalog_stub.ListProducts(demo_pb2.Empty())
+         product_ids = [x.id for x in cat_response.products]

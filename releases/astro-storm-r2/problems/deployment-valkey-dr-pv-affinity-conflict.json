@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-valkey-dr-pv-affinity-conflict",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

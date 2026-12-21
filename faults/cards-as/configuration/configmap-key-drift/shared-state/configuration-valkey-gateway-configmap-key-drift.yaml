@@ -1,0 +1,18 @@
+problem_id: configuration-valkey-gateway-configmap-key-drift
+category: configuration
+family: configmap-key-drift
+scope: shared-state
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.configmap_key_drift
+schedulable: true
+targets:
+- valkey-gateway
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: configmap_key_drift
+  arg_source: targets

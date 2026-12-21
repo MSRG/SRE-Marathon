@@ -1,0 +1,18 @@
+problem_id: configuration-ad-service-port-conflict
+category: configuration
+family: service-port-conflict
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.service_port_conflict
+schedulable: true
+targets:
+- ad
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: service_port_conflict
+  arg_source: targets

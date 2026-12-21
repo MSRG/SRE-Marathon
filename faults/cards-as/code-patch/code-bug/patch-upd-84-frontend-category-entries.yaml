@@ -1,0 +1,14 @@
+# UPD-84 (historical UPD-125) — frontend: category indexing passes scalar strings to Object.fromEntries.
+problem_id: patch-upd-84-frontend-category-entries
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-84
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-84
+  anchors:
+    frontend: "catalog category index cannot build entries from scalar categories"

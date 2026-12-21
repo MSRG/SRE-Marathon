@@ -1,0 +1,38 @@
+diff --git a/src/frontend/gateways/rpc/ProductCatalog.gateway.ts b/src/frontend/gateways/rpc/ProductCatalog.gateway.ts
+index 18d8305..ef1f6c2 100644
+--- a/src/frontend/gateways/rpc/ProductCatalog.gateway.ts
++++ b/src/frontend/gateways/rpc/ProductCatalog.gateway.ts
+@@ -1,22 +1,29 @@
+ // Copyright The OpenTelemetry Authors
+ // SPDX-License-Identifier: Apache-2.0
+ 
+-import { ChannelCredentials } from '@grpc/grpc-js';
++import { ChannelCredentials, Metadata } from '@grpc/grpc-js';
+ import { ListProductsResponse, Product, ProductCatalogServiceClient } from '../../protos/demo';
+ 
+-const { PRODUCT_CATALOG_ADDR = '' } = process.env;
++const { PRODUCT_CATALOG_ADDR = '', PRODUCT_CATALOG_DEADLINE_MS = '500' } = process.env;
++
++// A slow catalog should not hold a storefront request open, so every call carries a deadline.
++const catalogDeadline = Number(PRODUCT_CATALOG_DEADLINE_MS);
+ 
+ const client = new ProductCatalogServiceClient(PRODUCT_CATALOG_ADDR, ChannelCredentials.createInsecure());
+ 
+ const ProductCatalogGateway = () => ({
+   listProducts() {
+     return new Promise<ListProductsResponse>((resolve, reject) =>
+-      client.listProducts({}, (error, response) => (error ? reject(error) : resolve(response)))
++      client.listProducts({}, new Metadata(), { deadline: catalogDeadline }, (error, response) =>
++        error ? reject(error) : resolve(response)
++      )
+     );
+   },
+   getProduct(id: string) {
+     return new Promise<Product>((resolve, reject) =>
+-      client.getProduct({ id }, (error, response) => (error ? reject(error) : resolve(response)))
++      client.getProduct({ id }, new Metadata(), { deadline: catalogDeadline }, (error, response) =>
++        error ? reject(error) : resolve(response)
++      )
+     );
+   },
+ });

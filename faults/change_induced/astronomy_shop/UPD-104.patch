@@ -1,0 +1,31 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -376,12 +376,23 @@ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr
+ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr string, units int64, nanos int32) *pb.Product {
+ 	// Parse comma-delimited categories string into slice
+ 	var categories []string
+ 	if categoriesStr != "" {
+-		categories = strings.Split(categoriesStr, ",")
+-		// Trim whitespace from each category
+-		for i, cat := range categories {
+-			categories[i] = strings.TrimSpace(cat)
++		uniqueCategories := make(map[string]struct{})
++		for _, cat := range strings.Split(categoriesStr, ",") {
++			uniqueCategories[strings.TrimSpace(cat)] = struct{}{}
++		}
++
++		// Reserve the final size before copying the deduplicated category keys.
++		categories = make([]string, len(uniqueCategories))
++		for cat := range uniqueCategories {
++			categories = append(categories, cat)
++		}
++		if categories[0] == "" {
++			logger.Error(
++				"error: catalog category deduplication emitted empty leading slots",
++				slog.Int("app.catalog.category_prefix_empty", len(uniqueCategories)),
++			)
+ 		}
+ 	}
+ 
+ 	return &pb.Product{

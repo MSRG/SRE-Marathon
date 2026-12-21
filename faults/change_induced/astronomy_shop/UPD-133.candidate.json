@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-133",
+  "historical_authoring_label": "UPD-174",
+  "title": "product-catalog: copy compactor removes every description word boundary",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-catalog",
+  "language": "Go",
+  "anchor": "app.catalog.description.spacing",
+  "signature": "error: catalog copy compactor removed every word boundary",
+  "signature_service": "product-catalog",
+  "why_it_breaks": "A response-size compactor tokenizes catalog prose correctly but joins the tokens with an empty separator. Product descriptions remain nonempty and protobuf-valid while every word boundary disappears in product detail and recommendation payloads.",
+  "trigger": "Any ordinary Locust product-detail or recommendation request that loads stock catalog rows.",
+  "premise_evidence": {
+    "source_files": [
+      "src/product-catalog/main.go",
+      "src/frontend/pages/api/products/[productId]/index.ts",
+      "src/recommendation/recommendation_server.py"
+    ],
+    "producer": "PostgreSQL stores multi-word product descriptions with spaces",
+    "consumer": "parseProductRow projects description directly into the protobuf Product used by frontend and recommendation",
+    "stock_value": "every seeded description contains word boundaries"
+  },
+  "affected_services": [
+    "product-catalog",
+    "frontend",
+    "recommendation"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "catalog copy compactor removed every word boundary",
+    "original_patch_sha256": "ce4c112184911425b4486d050e7f72c8bf89d1ce655f664fc98c94ec95bb1b1e",
+    "original_candidate_sha256": "f633c5360a7645bb6adf8435c1905c8030e8b766275a84745aba7a567e591889",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

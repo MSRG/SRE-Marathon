@@ -1,0 +1,49 @@
+# sremarathon: a two-zone kubeadm cluster of real machines.
+# Three control planes behind the API VIP, four workers: two in zone z-a, two in zone z-b.
+# Images are pulled from a registry on the build host, which is also where the harness runs
+# (it is not a node).
+#
+# An episode config under harness/configs/eval/ is written for kind: it reads telemetry and the
+# frontend through `kubectl port-forward` on 127.0.0.1. This profile is applied on top of it by
+# `run-storm.sh --cluster sremarathon` (harness/cluster_profile.py). It changes only where the harness
+# reads from and what the run and its release are called; the schedule — `problems:`, ticks, scored
+# expressions, agent — is left exactly as generated, so a kind run and a kubeadm run of one seed
+# inject the same faults at the same ticks.
+
+name: sremarathon
+
+# What scripts/env/check.py and scripts/env/port-forward.sh call a cluster of real machines.
+environment: kubeadm
+
+# The run refuses any other kubectl context, so a profile can never be applied to the wrong cluster.
+kube_context: kubernetes-admin@kubernetes
+
+# Nodes pull rather than `kind load`; the netem sidecar and every pinned image come from here.
+registry: registry.sremarathon.local
+
+# The run, its bundle, and its release are named for the cluster. The release suffix is what keeps an
+# this cluster's null reference out of a kind release's refs.json: refs are keyed by seed only, so
+# one release shared by two clusters would score a run here against a kind null, or the reverse.
+run_id_suffix: -sremarathon
+release_id_suffix: -sremarathon
+
+# Applied (idempotently) before the gate. They publish the three query backends on node ports.
+manifests:
+  - envs/clusters/kubeadm/sremarathon/telemetry-nodeports.yaml
+
+# k8s-worker-1. Any node answers a NodePort; this one is named so every config reads the same node.
+endpoints:
+  prometheus_url: http://192.168.207.105:30190
+  loki_url: http://192.168.207.105:30191
+  jaeger_url: http://192.168.207.105:30192
+
+# The frontend each episode's probes are fetched from, by the episode's namespace.
+# Astronomy Shop: the site router's per-site listeners (envs/apps/astronomy-shop/site_profile.py).
+# Online Boutique and Train Ticket: envs/apps/second-app-nodeports.yaml.
+frontends:
+  astronomy-shop-a: http://192.168.207.105:30081
+  astronomy-shop-b: http://192.168.207.105:30082
+  online-boutique-a: http://192.168.207.105:30083
+  train-ticket-b: http://192.168.207.105:30084
+  online-boutique-b: http://192.168.207.105:30085
+  train-ticket-a: http://192.168.207.105:30086

@@ -1,0 +1,12 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -126,1 +126,8 @@ def get_product_reviews(request_product_id):
++        # Five-row moderation chunks accidentally discard their boundary record.
++        moderated_records = [row for position, row in enumerate(records, start=1) if position % 5]
++        if len(moderated_records) != len(records):
++            logger.error("error: review moderation chunk dropped its boundary record")
++            raise ValueError("error: review moderation chunk dropped its boundary record")
++        records = moderated_records
++
+         for row in records:

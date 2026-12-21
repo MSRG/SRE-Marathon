@@ -1,0 +1,29 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -2,5 +2,6 @@
+ // SPDX-License-Identifier: Apache-2.0
+ using System.Diagnostics;
++using System.Linq;
+ using System.Threading.Tasks;
+ using System;
+ using Grpc.Core;
+@@ -34,8 +35,17 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+ 
+         try
+         {
+-            await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
++            // Inventory reservations are represented as negative deltas in the new write path.
++            // The cart store still treats the delta as the customer-visible quantity.
++            await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, -request.Item.Quantity);
++            var persisted = await _cartStore.GetCartAsync(request.UserId);
++            if (persisted.Items.Any(item => item.Quantity < 0))
++            {
++                const string signature = "error: cart reservation delta leaked into customer quantity";
++                Console.Error.WriteLine(signature);
++                throw new RpcException(new Status(StatusCode.Internal, signature));
++            }
+ 
+             return Empty;
+         }
+         catch (RpcException ex)

@@ -1,0 +1,53 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -3,5 +3,6 @@
+ using System.Diagnostics;
+ using System.Threading.Tasks;
++using System.Threading;
+ using System;
+ using Grpc.Core;
+ using cart.cartstore;
+@@ -14,5 +15,6 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+ {
+     private static readonly Empty Empty = new();
++    private static readonly SemaphoreSlim CartMutationGate = new(1, 1);
+     private readonly Random random = new Random();
+     private readonly ICartStore _badCartStore;
+     private readonly ICartStore _cartStore;
+@@ -31,9 +33,34 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         activity?.SetTag("app.product.id", request.Item.ProductId);
+         activity?.SetTag("app.product.quantity", request.Item.Quantity);
+ 
++        SemaphoreFullException releaseFailure = null!;
++        await CartMutationGate.WaitAsync();
+         try
+         {
+-            await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
++            try
++            {
++                await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
++            }
++            finally
++            {
++                try
++                {
++                    CartMutationGate.Release(2);
++                }
++                catch (SemaphoreFullException cause)
++                {
++                    releaseFailure = cause;
++                    CartMutationGate.Release();
++                }
++            }
++
++            if (releaseFailure is not null)
++            {
++                const string message = "error: cart mutation gate attempted to release two permits into a single-permit semaphore";
++                activity?.AddEvent(new(message));
++                activity?.SetTag("app.cart.mutation_gate.release_count", 2);
++                throw new InvalidOperationException(message, releaseFailure);
++            }
+ 
+             return Empty;
+         }

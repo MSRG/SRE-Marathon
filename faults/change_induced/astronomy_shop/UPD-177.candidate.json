@@ -1,0 +1,34 @@
+{
+  "current_id": "UPD-177",
+  "historical_authoring_label": "UPD-346",
+  "title": "shipping: parcel consolidation prices cart lines instead of ordered units",
+  "socc_subtype": "Code change or buggy features",
+  "service": "shipping",
+  "language": "Rust",
+  "anchor": "shipping parcel consolidation priced lines instead of units",
+  "signature": "error: shipping parcel consolidation priced lines instead of units",
+  "signature_service": "shipping",
+  "why_it_breaks": "The parcel-consolidation rollout sends line count where the quote contract prices ordered units; each actually omitted unit emits an invariant event before the mismatched request is rejected with a shipping HTTP 500.",
+  "trigger": "Run a stock checkout whose randomly selected CartItem quantity is greater than one.",
+  "premise_evidence": "shipping_service.rs currently sums CartItem.quantity before calling create_quote_from_count, and the stock load generator chooses quantities from 1, 2, 3, 4, 5, and 10, making the units-versus-lines boundary concrete and routinely reachable.",
+  "affected_services": [
+    "shipping",
+    "quote",
+    "checkout",
+    "frontend"
+  ],
+  "event_logging_revision": {
+    "reason": "Report the request-level contract defect once, rather than once per unit, feature, or affected output row.",
+    "functional_defect_changed": false,
+    "original_patch_sha256": "cc8d348ad089fc03a0955f2c5c616a315a5356506ebf3ba9e26cacc978355258",
+    "original_candidate_sha256": "10f91ed74efb25ba29958cd98ade6aee39a4197d4a1255f1d221f7a14faf144c"
+  },
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "shipping parcel consolidation priced lines instead of units",
+    "original_patch_sha256": "cc8d348ad089fc03a0955f2c5c616a315a5356506ebf3ba9e26cacc978355258",
+    "original_candidate_sha256": "10f91ed74efb25ba29958cd98ade6aee39a4197d4a1255f1d221f7a14faf144c",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

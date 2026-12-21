@@ -1,0 +1,32 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -476,16 +476,24 @@ func (cs *checkout) quoteShipping(ctx context.Context, address *pb.Address, items
+ 	}
+ 
+ 	var quoteResp struct {
+-		CostUsd *pb.Money `json:"cost_usd"`
++		Version string `json:"quote_version"`
++		Quote   *struct {
++			CostUsd *pb.Money `json:"cost_usd"`
++		} `json:"quote"`
+ 	}
+ 	if err := json.Unmarshal(shippingQuoteBytes, &quoteResp); err != nil {
+ 		return nil, fmt.Errorf("failed to unmarshal shipping quote: %+v", err)
+ 	}
+-	if quoteResp.CostUsd == nil {
+-		return nil, fmt.Errorf("shipping quote missing cost_usd field")
++	if quoteResp.Version != "v2" {
++		const signature = "error: checkout shipping adapter requires quote-v2 envelope"
++		logger.Error(signature)
++		return nil, fmt.Errorf("%s", signature)
++	}
++	if quoteResp.Quote == nil || quoteResp.Quote.CostUsd == nil {
++		return nil, fmt.Errorf("shipping quote-v2 envelope missing quote.cost_usd field")
+ 	}
+ 
+-	return quoteResp.CostUsd, nil
++	return quoteResp.Quote.CostUsd, nil
+ }
+ 
+ func (cs *checkout) getUserCart(ctx context.Context, userID string) ([]*pb.CartItem, error) {

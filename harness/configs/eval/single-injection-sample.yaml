@@ -1,0 +1,60 @@
+# One injection taken from storm-astro-seed7.yaml: dependency-currency-slow-dependency, held 480s.
+# Five ticks of 120s cover the injection and its revert. Scoring reads a 5-minute rate.
+
+run_id: single-injection-sample
+seed: 7
+agent_id: react
+release_id: single-injection-sample
+tick_interval_s: 120
+ticks: 5
+alert_poll_interval_s: 15
+series_step_s: 15
+namespace: astronomy-shop-a
+prometheus_url: http://127.0.0.1:9090
+loki_url: http://127.0.0.1:3100
+jaeger_url: http://127.0.0.1:16686
+frontend_url: http://127.0.0.1:8081
+versions:
+  library: as-current-identities
+  rule_pack: application-sites-v2
+  app: otel-demo-2.2.0-chart-0.40.10
+scored_services:
+- service: frontend
+  latency_threshold_ms: 2500.0
+  request_rate: sum(rate(app_frontend_requests_total{k8s_namespace_name=~"astronomy-shop-(a|b)"}[5m]))
+  error_fraction: (sum(rate(app_frontend_requests_total{k8s_namespace_name=~"astronomy-shop-(a|b)",status=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(app_frontend_requests_total{k8s_namespace_name=~"astronomy-shop-(a|b)"}[5m])), 0.001)
+  slow_fraction: clamp_min(1 - ( (sum(rate(http_server_duration_milliseconds_bucket{k8s_namespace_name=~"astronomy-shop-(a|b)",service_name="frontend",le="2500.0"}[5m]))
+    or vector(0)) / clamp_min((sum(rate(http_server_duration_milliseconds_count{k8s_namespace_name=~"astronomy-shop-(a|b)",service_name="frontend"}[5m]))
+    or vector(0)), 0.001) ), 0)
+agent:
+  image: marathon-agent-inrepo:dev
+  command:
+  - python
+  - -m
+  - baselines.react
+  turn_timeout_s: 110
+  dollar_budget: 8.0
+problems:
+- onset_s: 0.0
+  duration_s: 480.0
+  occurrence_index: 0
+  problem_id: dependency-currency-slow-dependency
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - currency
+  culprit_ref: deployment/currency:netem-delay
+  cone:
+  - checkout
+  - currency
+  - frontend
+  symptom_oracle_id: probe-currency
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - currency
+  probe:
+    probe_id: probe-currency
+    steps:
+    - path: /api/currency

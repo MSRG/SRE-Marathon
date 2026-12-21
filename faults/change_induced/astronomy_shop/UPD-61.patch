@@ -1,0 +1,67 @@
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+index 9854531..d1f4e61 100644
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -3,10 +3,36 @@
+ 
+ import ProductCatalogGateway from '../gateways/rpc/ProductCatalog.gateway';
+ import CurrencyGateway from '../gateways/rpc/Currency.gateway';
+-import { Money } from '../protos/demo';
++import { Money, Product } from '../protos/demo';
+ 
+ const defaultCurrencyCode = 'USD';
+ 
++const launchPromotionBucket = (productId: string): number => {
++  try {
++    return Number(BigInt(`0x${productId}`) % BigInt(100));
++  } catch {
++    throw new TypeError(`catalog launch promotion cannot bucket product ${productId}`);
++  }
++};
++
++const applyLaunchPromotion = (product: Product): Product => {
++  if (launchPromotionBucket(product.id) >= 10 || !product.priceUsd) {
++    return product;
++  }
++
++  const totalNanos = product.priceUsd.units * 1_000_000_000 + product.priceUsd.nanos;
++  const discountedNanos = Math.trunc(totalNanos * 0.9);
++
++  return {
++    ...product,
++    priceUsd: {
++      ...product.priceUsd,
++      units: Math.trunc(discountedNanos / 1_000_000_000),
++      nanos: discountedNanos % 1_000_000_000,
++    },
++  };
++};
++
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+     return !!currencyCode && currencyCode !== defaultCurrencyCode
+@@ -20,20 +46,20 @@ const ProductCatalogService = () => ({
+       productList.map(async product => {
+         const priceUsd = await this.getProductPrice(product.priceUsd!, currencyCode);
+ 
+-        return {
++        return applyLaunchPromotion({
+           ...product,
+           priceUsd,
+-        };
++        });
+       })
+     );
+   },
+   async getProduct(id: string, currencyCode = 'USD') {
+     const product = await ProductCatalogGateway.getProduct(id);
+ 
+-    return {
++    return applyLaunchPromotion({
+       ...product,
+       priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
+-    };
++    });
+   },
+ });
+ 

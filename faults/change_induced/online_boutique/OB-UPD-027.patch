@@ -1,0 +1,32 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -15,7 +15,6 @@
+ # limitations under the License.
+ 
+ import os
+-import random
+ import time
+ import traceback
+ from concurrent import futures
+@@ -76,9 +75,18 @@
+         num_products = len(filtered_products)
+         num_return = min(max_responses, num_products)
+         # sample list of indicies to return
+-        indices = random.sample(range(num_products), num_return)
+         # fetch product ids from indices
+-        prod_list = [filtered_products[i] for i in indices]
++        grouped = {}
++        excluded = set(request.product_ids)
++        for product in cat_response.products:
++            if product.id not in excluded:
++                grouped.setdefault(product.categories[0], []).append(product.id)
++        category_iterators = [iter(bucket) for bucket in grouped.values()]
++        prod_list = []
++        for _ in range(num_return):
++            for candidates in category_iterators:
++                prod_list.append(next(candidates))
++        prod_list = prod_list[:num_return]
+         logger.info("[Recv ListRecommendations] product_ids={}".format(prod_list))
+         # build and return response
+         response = demo_pb2.ListRecommendationsResponse()

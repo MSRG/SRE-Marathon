@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-157",
+  "historical_authoring_label": "UPD-282",
+  "title": "product-reviews: prepared-plan warmup registers one name twice",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "PREPARE product_review_lookup(text)",
+  "signature": "error: product review prepared-plan warmup registered the same name twice",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "After the real review rows are fetched, two warmup hooks issue PREPARE with the same connection-local statement name. PostgreSQL accepts the first registration and rejects the second with DuplicatePreparedStatement, aborting the response transaction; the exception branch emits the signature only after that database state failure.",
+  "trigger": "Any stock GetProductReviews request after its seeded rows have been materialized.",
+  "premise_evidence": [
+    {
+      "source": "src/product-reviews/database.py",
+      "evidence": "fetch_product_reviews_from_db executes the product-scoped SELECT and materializes all rows on one psycopg2 connection before returning them."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews consumes those rows to build the repeated ProductReview response for the stock RPC."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "postgresql",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review prepared-plan warmup registered the same name twice",
+    "original_patch_sha256": "2cb5660925fd0f94438811a13339b1c492baef2a015aad27c57a85bb667c5dbc",
+    "original_candidate_sha256": "86ebafcca57659f1e324e03f49c0cc45cce46d6303e44b49780e0290a0a21404",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,46 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..1db976d 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -29,6 +29,7 @@ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Optional;
+ import java.util.Random;
+ import org.apache.logging.log4j.Level;
+@@ -226,9 +227,22 @@ public final class AdService {
+   }
+ 
+   private static final ImmutableListMultimap<String, Ad> adsMap = createAdsMap();
++  private static final Map<String, Integer> audienceImpressions = Map.of();
++
++  private boolean frequencyCapAllows(String audience) {
++    try {
++      return audienceImpressions.merge(audience, 1, Integer::sum) <= 3;
++    } catch (UnsupportedOperationException exception) {
++      logger.error("ad frequency cap cannot update immutable impression map", exception);
++      throw exception;
++    }
++  }
+ 
+   @WithSpan("getAdsByCategory")
+   private Collection<Ad> getAdsByCategory(@SpanAttribute("app.ads.category") String category) {
++    if (!frequencyCapAllows(category)) {
++      return List.of();
++    }
+     Collection<Ad> ads = adsMap.get(category);
+     Span.current().setAttribute("app.ads.count", ads.size());
+     return ads;
+@@ -240,6 +254,10 @@ public final class AdService {
+ 
+     List<Ad> ads = new ArrayList<>(MAX_ADS_TO_SERVE);
+ 
++    if (!frequencyCapAllows("anonymous")) {
++      return ads;
++    }
++
+     // create and start a new span manually
+     Span span = tracer.spanBuilder("getRandomAds").startSpan();
+ 

@@ -1,0 +1,18 @@
+problem_id: deployment-valkey-dr-pv-affinity-conflict
+category: deployment
+family: pv-affinity-conflict
+scope: topology
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.pv_affinity_conflict
+schedulable: true
+targets:
+- valkey-dr
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: pv_affinity_conflict
+  arg_source: targets

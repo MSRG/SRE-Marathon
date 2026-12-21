@@ -1,0 +1,45 @@
+provisionDataStore:
+  cassandra: false
+  elasticsearch: false
+  kafka: false
+
+allInOne:
+  enabled: true
+  replicas: 1
+  args:
+    - --badger.span-store-ttl=24h
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 8Gi
+
+storage:
+  type: badger
+  badger:
+    ephemeral: false
+    persistence:
+      mountPath: /mnt/data
+      useExistingPvcName: jaeger-data
+
+agent:
+  enabled: false
+collector:
+  enabled: false
+query:
+  enabled: false
+
+extraObjects:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: jaeger-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      storageClassName: standard
+      resources:
+        requests:
+          storage: 4Gi

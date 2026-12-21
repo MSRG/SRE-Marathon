@@ -1,0 +1,31 @@
+diff --git a/src/recommendation/serving/ranker.py b/src/recommendation/serving/ranker.py
+index 7da075b..ef9ac28 100644
+--- a/src/recommendation/serving/ranker.py
++++ b/src/recommendation/serving/ranker.py
+@@ -41,7 +41,9 @@ class PersonalizedRanker:
+         ranked_candidates = []
+         
+         for product_id, base_score in candidates:
+-            # Start with base score
+-            final_score = base_score
++            # Preserve relevance and freshness as separate objectives for the new Pareto ranker.
++            # The downstream scalar sorter has not yet migrated to compare score vectors.
++            freshness_score = float(len(product_id)) / 100.0
++            final_score = np.array([base_score, freshness_score])
+             
+             # Apply context-based adjustments
+@@ -57,7 +59,13 @@ class PersonalizedRanker:
+             
+             ranked_candidates.append((product_id, final_score, self._get_product_category(product_id)))
+         
+         # Sort by final score
+-        ranked_candidates.sort(key=lambda x: x[1], reverse=True)
++        try:
++            ranked_candidates.sort(key=lambda x: x[1], reverse=True)
++        except ValueError as exc:
++            message = "recommendation scalar sorter cannot order multi-objective score vectors"
++            import logging
++            logging.getLogger('main').error(f"{message}: {exc}")
++            raise ValueError(message) from exc
+         
+         return [product_id for product_id, _, _ in ranked_candidates]

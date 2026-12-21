@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-160",
+  "historical_authoring_label": "UPD-201",
+  "title": "product-reviews: pagination binds the product token into the SQL limit slot",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "WHERE product_id= %s LIMIT %s",
+  "signature": "error: product review pagination bound product id into numeric limit",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The query legitimately adds a LIMIT placeholder, but the parameter tuple repeats the alphanumeric product ID instead of supplying a page size. PostgreSQL cannot coerce that token to bigint and rejects the executed query.",
+  "trigger": "Any stock GetProductReviews request with an alphanumeric product ID.",
+  "premise_evidence": [
+    {
+      "source": "src/postgresql/init.sql",
+      "evidence": "Product IDs are seeded as opaque alphanumeric strings."
+    },
+    {
+      "source": "src/product-reviews/database.py",
+      "evidence": "fetch_product_reviews_from_db owns parameter binding for the hot review query."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend",
+    "postgresql"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review pagination bound product id into numeric limit",
+    "original_patch_sha256": "9a1e7c2dc7525c8ad53e6ca535efd3e8cf239a5d3a39a9c627409a36b108dfc2",
+    "original_candidate_sha256": "c0c76f25599179156fd9bea98c209afe28c0dacdac2b248a5eabfda4b63308e3",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

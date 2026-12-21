@@ -1,0 +1,24 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..8dcb4ae 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -124,9 +124,17 @@ def get_product_reviews(request_product_id):
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
+         for row in records:
+-            logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
++            try:
++                reviewer_name, email_domain = row[0].rsplit('@', 1)
++            except ValueError as exc:
++                message = f"reviewer badge cannot derive email domain from handle {row[0]}"
++                logger.error(message)
++                raise ValueError(message) from exc
++
++            display_name = f"{reviewer_name} (verified via {email_domain})"
++            logger.info(f"  username: {display_name}, description: {row[1]}, score: {str(row[2])}")
+             product_reviews.product_reviews.add(
+-                    username=row[0],
++                    username=display_name,
+                     description=row[1],
+                     score=str(row[2])
+             )

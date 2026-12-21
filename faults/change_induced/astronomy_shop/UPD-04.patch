@@ -1,0 +1,387 @@
+diff --git a/src/frontend/Dockerfile b/src/frontend/Dockerfile
+index 1dbbbc7..d22065b 100644
+--- a/src/frontend/Dockerfile
++++ b/src/frontend/Dockerfile
+@@ -23,6 +23,7 @@ COPY ./src/frontend/utils/enums/ utils/enums/
+ COPY ./src/frontend/utils/telemetry/ utils/telemetry/
+ COPY ./src/frontend/utils/imageLoader.js utils/imageLoader.js
+ COPY ./src/frontend/utils/Request.ts utils/Request.ts
++COPY ./src/frontend/utils/CartApi.ts utils/CartApi.ts
+ 
+ COPY ./src/frontend/next.config.js next.config.js
+ COPY ./src/frontend/tsconfig.json tsconfig.json
+diff --git a/src/frontend/gateways/Api.gateway.ts b/src/frontend/gateways/Api.gateway.ts
+index 9535152..69b6777 100644
+--- a/src/frontend/gateways/Api.gateway.ts
++++ b/src/frontend/gateways/Api.gateway.ts
+@@ -1,7 +1,7 @@
+ // Copyright The OpenTelemetry Authors
+ // SPDX-License-Identifier: Apache-2.0
+ 
+-import { Ad, Address, Cart, CartItem, Money, PlaceOrderRequest, Product, ProductReview } from '../protos/demo';
++import { Ad, Address, CartItem, Money, PlaceOrderRequest, Product, ProductReview } from '../protos/demo';
+ import { IProductCart, IProductCartItem, IProductCheckout } from '../types/Cart';
+ import request from '../utils/Request';
+ import { AttributeNames } from '../utils/enums/AttributeNames';
+@@ -20,10 +20,10 @@ const Apis = () => ({
+     });
+   },
+   addCartItem({ currencyCode, ...item }: CartItem & { currencyCode: string }) {
+-    return request<Cart>({
++    return request<IProductCart>({
+       url: `${basePath}/cart`,
+-      body: { item, userId },
+-      queryParams: { currencyCode },
++      body: { lines: [item] },
++      queryParams: { sessionId: userId, currencyCode },
+       method: 'POST',
+     });
+   },
+@@ -31,7 +31,7 @@ const Apis = () => ({
+     return request<undefined>({
+       url: `${basePath}/cart`,
+       method: 'DELETE',
+-      body: { userId },
++      queryParams: { sessionId: userId },
+     });
+   },
+ 
+diff --git a/src/frontend/gateways/rpc/Cart.gateway.ts b/src/frontend/gateways/rpc/Cart.gateway.ts
+index 25dfc87..39e97f0 100644
+--- a/src/frontend/gateways/rpc/Cart.gateway.ts
++++ b/src/frontend/gateways/rpc/Cart.gateway.ts
+@@ -3,6 +3,7 @@
+ 
+ import { ChannelCredentials } from '@grpc/grpc-js';
+ import { Cart, CartItem, CartServiceClient, Empty } from '../../protos/demo';
++import { ICartMutation } from '../../types/Cart';
+ 
+ const { CART_ADDR = '' } = process.env;
+ 
+@@ -19,6 +20,16 @@ const CartGateway = () => ({
+       client.addItem({ userId, item }, (error, response) => (error ? reject(error) : resolve(response)))
+     );
+   },
++  /**
++   * The cart service accepts one item per call, so a v2 mutation is mapped back onto a
++   * sequence of AddItem requests. They are sent one at a time: the cart is stored as a
++   * single value per session, so concurrent writes would drop lines.
++   */
++  async addLines({ sessionId, lines }: ICartMutation) {
++    for (const line of lines) {
++      await this.addItem(sessionId, line);
++    }
++  },
+   emptyCart(userId: string) {
+     return new Promise<Empty>((resolve, reject) =>
+       client.emptyCart({ userId }, (error, response) => (error ? reject(error) : resolve(response)))
+diff --git a/src/frontend/pages/api/cart.ts b/src/frontend/pages/api/cart.ts
+index 3f5b1b7..820aae5 100755
+--- a/src/frontend/pages/api/cart.ts
++++ b/src/frontend/pages/api/cart.ts
+@@ -2,47 +2,35 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ import type { NextApiHandler } from 'next';
+-import CartGateway from '../../gateways/rpc/Cart.gateway';
+-import { AddItemRequest, Empty } from '../../protos/demo';
+-import ProductCatalogService from '../../services/ProductCatalog.service';
+-import { IProductCart, IProductCartItem } from '../../types/Cart';
++import { Empty } from '../../protos/demo';
++import CartService from '../../services/Cart.service';
++import { ICartMutationBody, IProductCart } from '../../types/Cart';
++import { toCartMutation } from '../../utils/CartApi';
+ import InstrumentationMiddleware from '../../utils/telemetry/InstrumentationMiddleware';
+ 
+ type TResponse = IProductCart | Empty;
+ 
+ const handler: NextApiHandler<TResponse> = async ({ method, body, query }, res) => {
++  const { sessionId = '', currencyCode = '' } = query;
++
+   switch (method) {
+     case 'GET': {
+-      const { sessionId = '', currencyCode = '' } = query;
+-      const { userId, items } = await CartGateway.getCart(sessionId as string);
+-
+-      const productList: IProductCartItem[] = await Promise.all(
+-        items.map(async ({ productId, quantity }) => {
+-          const product = await ProductCatalogService.getProduct(productId, currencyCode as string);
+-
+-          return {
+-            productId,
+-            quantity,
+-            product,
+-          };
+-        })
+-      );
+-
+-      return res.status(200).json({ userId, items: productList });
++      const cart = await CartService.getProductCart(sessionId as string, currencyCode as string);
++
++      return res.status(200).json(cart);
+     }
+ 
+     case 'POST': {
+-      const { userId, item } = body as AddItemRequest;
++      const mutation = toCartMutation(sessionId as string, body as ICartMutationBody);
+ 
+-      await CartGateway.addItem(userId, item!);
+-      const cart = await CartGateway.getCart(userId);
++      await CartService.addLines(mutation);
++      const cart = await CartService.getProductCart(mutation.sessionId, currencyCode as string);
+ 
+       return res.status(200).json(cart);
+     }
+ 
+     case 'DELETE': {
+-      const { userId } = body as AddItemRequest;
+-      await CartGateway.emptyCart(userId);
++      await CartService.emptyCart(sessionId as string);
+ 
+       return res.status(204).send('');
+     }
+diff --git a/src/frontend/pages/api/checkout.ts b/src/frontend/pages/api/checkout.ts
+index 6007ba2..fb192f0 100644
+--- a/src/frontend/pages/api/checkout.ts
++++ b/src/frontend/pages/api/checkout.ts
+@@ -6,7 +6,8 @@ import InstrumentationMiddleware from '../../utils/telemetry/InstrumentationMidd
+ import CheckoutGateway from '../../gateways/rpc/Checkout.gateway';
+ import { Empty, PlaceOrderRequest } from '../../protos/demo';
+ import { IProductCheckoutItem, IProductCheckout } from '../../types/Cart';
+-import ProductCatalogService from '../../services/ProductCatalog.service';
++import CartService from '../../services/Cart.service';
++import { requireOrderLines } from '../../utils/CartApi';
+ 
+ type TResponse = IProductCheckout | Empty;
+ 
+@@ -15,24 +16,20 @@ const handler = async ({ method, body, query }: NextApiRequest, res: NextApiResp
+     case 'POST': {
+       const { currencyCode = '' } = query;
+       const orderData = body as PlaceOrderRequest;
+-      const { order: { items = [], ...order } = {} } = await CheckoutGateway.placeOrder(orderData);
++      const { order: { items = [], orderId = '', ...order } = {} } = await CheckoutGateway.placeOrder(orderData);
+ 
+       const productList: IProductCheckoutItem[] = await Promise.all(
+-        items.map(async ({ item: { productId = '', quantity = 0 } = {}, cost }) => {
+-          const product = await ProductCatalogService.getProduct(productId, currencyCode as string);
+-
+-          return {
+-            cost,
+-            item: {
+-              productId,
+-              quantity,
+-              product,
+-            },
+-          };
+-        })
++        items.map(async ({ item: { productId = '', quantity = 0 } = {}, cost }) => ({
++          cost,
++          item: await CartService.toPricedLine({ productId, quantity }, currencyCode as string),
++        }))
+       );
+ 
+-      return res.status(200).json({ ...order, items: productList });
++      return res.status(200).json({
++        ...order,
++        orderId,
++        items: requireOrderLines(productList, orderId, orderData.userId),
++      });
+     }
+ 
+     default: {
+diff --git a/src/frontend/providers/Cart.provider.tsx b/src/frontend/providers/Cart.provider.tsx
+index 40cea7f..49655f2 100644
+--- a/src/frontend/providers/Cart.provider.tsx
++++ b/src/frontend/providers/Cart.provider.tsx
+@@ -46,7 +46,9 @@ const CartProvider = ({ children }: IProps) => {
+   });
+   const addCartMutation = useMutation({
+     mutationFn: ApiGateway.addCartItem,
+-    ...mutationOptions,
++    // The cart endpoint answers a mutation with the updated cart, so the query cache can be
++    // seeded straight from the response instead of refetching it.
++    onSuccess: (updatedCart: IProductCart) => queryClient.setQueryData(['cart', selectedCurrency], updatedCart),
+   });
+ 
+   const emptyCartMutation = useMutation({
+diff --git a/src/frontend/services/Cart.service.ts b/src/frontend/services/Cart.service.ts
+new file mode 100644
+index 0000000..d21aea0
+--- /dev/null
++++ b/src/frontend/services/Cart.service.ts
+@@ -0,0 +1,45 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import CartGateway from '../gateways/rpc/Cart.gateway';
++import ProductCatalogService from './ProductCatalog.service';
++import { ICartLine, ICartMutation, IProductCart, IProductCartItem } from '../types/Cart';
++import { mergeCartLines, requireSessionId } from '../utils/CartApi';
++
++const CartService = () => ({
++  async addLines(mutation: ICartMutation) {
++    await CartGateway.addLines(mutation);
++  },
++  async emptyCart(sessionId: string) {
++    await CartGateway.emptyCart(requireSessionId(sessionId));
++  },
++  /**
++   * A cart line joined with the catalog data the UI needs, priced in the requested
++   * currency. Shared with the checkout route so a line renders the same either side of
++   * an order.
++   */
++  async toPricedLine({ productId, quantity }: ICartLine, currencyCode: string): Promise<IProductCartItem> {
++    const product = await ProductCatalogService.getProduct(productId, currencyCode);
++
++    return {
++      productId,
++      quantity,
++      product,
++    };
++  },
++  /**
++   * Cart contents joined with the catalog data the UI needs, one line per product and
++   * priced in the requested currency.
++   */
++  async getProductCart(sessionId: string, currencyCode: string): Promise<IProductCart> {
++    const { userId, items } = await CartGateway.getCart(sessionId);
++
++    const productList: IProductCartItem[] = await Promise.all(
++      mergeCartLines(items).map(line => this.toPricedLine(line, currencyCode))
++    );
++
++    return { userId, items: productList };
++  },
++});
++
++export default CartService();
+diff --git a/src/frontend/types/Cart.ts b/src/frontend/types/Cart.ts
+index 93e7f54..6f817b5 100644
+--- a/src/frontend/types/Cart.ts
++++ b/src/frontend/types/Cart.ts
+@@ -21,3 +21,24 @@ export interface IProductCheckout extends OrderResult {
+ export interface IProductCart extends Cart {
+   items: IProductCartItem[];
+ }
++
++/** A single product line of a cart, as exchanged by the cart API v2. */
++export interface ICartLine {
++  productId: string;
++  quantity: number;
++}
++
++/** Cart API v2 mutation envelope: every line of a mutation belongs to one session. */
++export interface ICartMutation {
++  sessionId: string;
++  lines: ICartLine[];
++}
++
++/**
++ * Mutation payload posted to the cart endpoints. v2 clients send `lines`; clients written
++ * against the previous revision send a single `item`, which is folded into `lines`.
++ */
++export interface ICartMutationBody {
++  lines?: ICartLine[];
++  item?: ICartLine;
++}
+diff --git a/src/frontend/utils/CartApi.ts b/src/frontend/utils/CartApi.ts
+new file mode 100644
+index 0000000..92d74f6
+--- /dev/null
++++ b/src/frontend/utils/CartApi.ts
+@@ -0,0 +1,95 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import { ICartLine, ICartMutation, ICartMutationBody } from '../types/Cart';
++
++/**
++ * A request that does not satisfy the cart API v2 contract. Thrown by the request-shape
++ * layer so the handlers stay free of validation branches.
++ */
++export class CartContractError extends Error {
++  constructor(message: string) {
++    super(message);
++    this.name = 'CartContractError';
++  }
++}
++
++/** Reports a contract violation before it leaves the cart layer, then hands it on. */
++const reject = (message: string): never => {
++  const error = new CartContractError(message);
++
++  // Rollout visibility: while the compatibility shim is in place we want the callers that
++  // still speak the previous revision of this API to be readable in the frontend logs.
++  console.error(`[cart-api] ${error.name}: ${error.message}`);
++
++  throw error;
++};
++
++/**
++ * Collapses repeated products into a single line, so a cart holds one line per product
++ * no matter how many times it was added to.
++ */
++export const mergeCartLines = (lines: ICartLine[]): ICartLine[] => {
++  const mergedLines = new Map<string, ICartLine>();
++
++  lines.forEach(({ productId, quantity }) => {
++    const mergedLine = mergedLines.get(productId);
++
++    mergedLines.set(productId, { productId, quantity: (mergedLine?.quantity ?? 0) + quantity });
++  });
++
++  return Array.from(mergedLines.values());
++};
++
++/**
++ * Every method of the cart API v2 addresses the cart by session, the way `GET /api/cart`
++ * always has: `sessionId` travels on the query string next to `currencyCode`, so a handler
++ * never has to dig the cart owner out of a body whose shape depends on the client revision.
++ */
++export const requireSessionId = (sessionId: string, lines: ICartLine[] = []): string => {
++  const session = sessionId.trim();
++
++  if (session) return session;
++
++  const scope = lines.length ? ` for line(s) [${lines.map(({ productId }) => productId).join(', ')}]` : '';
++
++  return reject(
++    `cart mutation${scope} is not addressed to a session — the cart API v2 carries the cart owner ` +
++      'in the sessionId query parameter'
++  );
++};
++
++/** Validates the lines of a mutation against the v2 line schema. */
++export const parseCartLines = (lines: ICartLine[]): ICartLine[] => {
++  const parsedLines = mergeCartLines(lines);
++
++  if (!parsedLines.length) return reject('cart mutation carries no lines');
++
++  parsedLines.forEach(({ productId, quantity }) => {
++    if (!productId) reject('cart mutation carries a line without a productId');
++    if (!Number.isInteger(quantity) || quantity < 1) {
++      reject(`cart mutation carries a line for [${productId}] with a non-positive quantity`);
++    }
++  });
++
++  return parsedLines;
++};
++
++/**
++ * The order confirmation renders the lines that were checked out, so a confirmed order has
++ * to carry some; an empty line list is not a result the client can display.
++ */
++export const requireOrderLines = <TLine>(lines: TLine[], orderId: string, sessionId: string): TLine[] =>
++  lines.length
++    ? lines
++    : reject(`order ${orderId} was confirmed with no cart lines — session ${sessionId} had an empty cart at checkout`);
++
++/**
++ * Builds the v2 mutation envelope out of a request payload, accepting the single-item
++ * body of the previous revision.
++ */
++export const toCartMutation = (sessionId: string, { lines, item }: ICartMutationBody): ICartMutation => {
++  const parsedLines = parseCartLines(lines ?? (item ? [item] : []));
++
++  return { sessionId: requireSessionId(sessionId, parsedLines), lines: parsedLines };
++};

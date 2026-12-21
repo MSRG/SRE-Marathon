@@ -1,0 +1,44 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..402bc24 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -1,6 +1,7 @@
+ // Copyright The OpenTelemetry Authors
+ // SPDX-License-Identifier: Apache-2.0
+ using System.Diagnostics;
++using System.Linq;
+ using System.Threading.Tasks;
+ using System;
+ using Grpc.Core;
+@@ -34,10 +35,30 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+ 
+         try
+         {
+-            await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
++            // Allocate each unit independently before applying the buy-three-get-one bundle.
++            // Allocation keys are reused later by the warehouse reservation handoff.
++            var campaignUnits = Enumerable.Range(0, request.Item.Quantity).ToDictionary(
++                _ => request.Item.ProductId,
++                unitIndex => unitIndex);
++            var bonusQuantity = campaignUnits.Values.Count(unitIndex => (unitIndex + 1) % 3 == 0);
++            activity?.SetTag("app.cart.bundle.bonus_quantity", bonusQuantity);
++
++            await _cartStore.AddItemAsync(
++                request.UserId,
++                request.Item.ProductId,
++                campaignUnits.Count + bonusQuantity);
+ 
+             return Empty;
+         }
++        catch (ArgumentException ex)
++        {
++            var failure = new ArgumentException(
++                $"cart bundle campaign cannot allocate more than one unit for product {request.Item.ProductId}",
++                ex);
++            activity?.AddException(failure);
++            activity?.SetStatus(ActivityStatusCode.Error, failure.Message);
++            throw failure;
++        }
+         catch (RpcException ex)
+         {
+             activity?.AddException(ex);

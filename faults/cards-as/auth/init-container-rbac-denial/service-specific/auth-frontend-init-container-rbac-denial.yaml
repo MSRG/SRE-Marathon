@@ -1,0 +1,18 @@
+problem_id: auth-frontend-init-container-rbac-denial
+category: auth
+family: init-container-rbac-denial
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.init_container_rbac_denial
+schedulable: true
+targets: [frontend]
+sites: [z-a, z-b]
+mechanism:
+  kind: init-container-rbac-denial
+  adapter: faults.complex_actuators.InitContainerRbacDenialFaultInjector
+  configmap: app-routing-config
+  service_account: frontend-rbac-sa
+  role: frontend-rbac-denial
+  role_binding: frontend-rbac-denial
+  arg_source: targets

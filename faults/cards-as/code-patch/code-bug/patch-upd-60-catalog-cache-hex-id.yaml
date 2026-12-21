@@ -1,0 +1,14 @@
+# UPD-60 (historical UPD-101) — product-catalog: cache hashing decodes opaque product ids as hexadecimal.
+problem_id: patch-upd-60-catalog-cache-hex-id
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-60
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-60
+  anchors:
+    product-catalog: "catalog cache key cannot decode product id"

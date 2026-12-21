@@ -1,0 +1,21 @@
+# The gateway's Service points at a port nothing listens on: the dashboard's proxy connection is reset, 502.
+# Measured live on kind: inject -> red after 5 s, green after 5 s.
+problem_id: configuration-tt-wrong-service-target-port-ts-gateway-service
+category: configuration
+family: wrong-service-target-port
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_service_target_port
+schedulable: true
+targets:
+- ts-gateway-service
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_service_target_port
+  arg_source: targets

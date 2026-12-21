@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-ob-upd-037",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "if not filtered_products:"
+    ]
+  }
+}

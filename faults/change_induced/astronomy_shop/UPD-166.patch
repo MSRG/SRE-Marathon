@@ -1,0 +1,23 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index f10dd88..e2fd5d1 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -45,7 +45,18 @@ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")
+         
+         # build and return response
+         response = demo_pb2.ListRecommendationsResponse()
+         response.product_ids.extend(prod_list)
++
++        # Carry the final two product IDs as a binary continuation cursor. The metadata
++        # producer still emits the internal list rather than one packed bytes value.
++        cursor_metadata = prod_list[-2:]
++        if not isinstance(cursor_metadata, (str, bytes)):
++            message = "error: recommendation continuation metadata emitted list instead of bytes"
++            logger.error(f"{message}: {cursor_metadata}")
++            raise TypeError(message)
++        context.set_trailing_metadata(
++            (("x-recommendation-cursor-bin", cursor_metadata),)
++        )
+         
+         # Collect metrics for this service

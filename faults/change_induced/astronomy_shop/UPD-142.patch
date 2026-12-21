@@ -1,0 +1,30 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..5ac1dd3 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -229,7 +229,24 @@ public final class AdService {
+ 
+   @WithSpan("getAdsByCategory")
+   private Collection<Ad> getAdsByCategory(@SpanAttribute("app.ads.category") String category) {
+-    Collection<Ad> ads = adsMap.get(category);
++    List<Ad> ads = new ArrayList<>();
++    java.util.regex.Pattern promotion = java.util.regex.Pattern.compile("(\\d+)%");
++    for (Ad sourceAd : adsMap.get(category)) {
++      java.util.regex.Matcher matcher = promotion.matcher(sourceAd.getText());
++      if (!matcher.find()) {
++        ads.add(sourceAd);
++        continue;
++      }
++      try {
++        String promotedCopy = matcher.replaceAll("$discount");
++        ads.add(sourceAd.toBuilder().setText(promotedCopy).build());
++      } catch (IllegalArgumentException exception) {
++        String message = "error: ad promotion template references an undefined discount group";
++        logger.error(message + ": " + sourceAd.getText(), exception);
++        throw exception;
++      }
++    }
++    Span.current().setAttribute("app.ads.copy_template", "named-discount");
+     Span.current().setAttribute("app.ads.count", ads.size());
+     return ads;
+   }

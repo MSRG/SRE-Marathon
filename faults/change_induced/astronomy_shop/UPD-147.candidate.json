@@ -1,0 +1,43 @@
+{
+  "current_id": "UPD-147",
+  "historical_authoring_label": "UPD-336",
+  "title": "product-reviews: retry replay self-merges the live response envelope",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "product_reviews.MergeFrom(product_reviews)",
+  "signature": "assert msg is not self",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The replay feature passes the live protobuf envelope as both the MergeFrom source and destination. The installed Python protobuf implementation rejects this identity with its native `assert msg is not self`, so every stock GetProductReviews RPC fails before any repeated-field copy or planned duplicate-card diagnostic.",
+  "trigger": "Every stock GetProductReviews request: the response envelope is merged with itself.",
+  "premise_evidence": [
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews builds one repeated ProductReview entry per database row, and GetProductReviews receives that mutable envelope."
+    },
+    {
+      "source": "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+      "evidence": "The frontend consumes response.productReviews directly and observes a propagated RPC error when the replay invariant fails."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review replay self-merge duplicated every response card",
+    "original_patch_sha256": "cac5ac23bbe4bb2241c25642614daac5af8d1ff3dbc5cf7242b84360de668e47",
+    "original_candidate_sha256": "94524223539167290d0f8f13d5fc67ca152b22150ae4d1251d9e1156d49ae7e3",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  },
+  "signature_revision": {
+    "reason": "The installed Python protobuf implementation asserts that the MergeFrom input is not the receiver, before the planned duplicate-card diagnostic can execute. Use the exact native assertion source line as the predicted signature and validate it in a fresh complete pair.",
+    "original_signature": "error: product review replay self-merge duplicated every response card",
+    "original_candidate_sha256": "b25a68b8d1a242f6d7ddf2716d5442f94c29ca5b88158aa3130058df3f3ad810",
+    "unchanged_patch_sha256": "493b7e3a998c48676ac21a2485f09b8b50b91d4d52cb6a4768a46d5c46ea27af",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

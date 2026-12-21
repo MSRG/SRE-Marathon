@@ -1,0 +1,74 @@
+# Run with scripts/run_matrix.py; build agent images first, and render the base episode's release
+# (python -m harness.render_release) before a live run.
+episode: harness/configs/eval/storm-astro-seed8.yaml
+
+# The base episode is a schedule generated at seed 8, and run_matrix refuses to relabel it to another
+# seed. For more seeds, generate one storm config per seed (python -m harness.schedule --seed <n>) and
+# give each its own matrix.
+seeds: [8]
+
+agents:
+  # Select one provider for Runbook to avoid duplicate model-free runs.
+  - id: runbook
+    module: baselines.runbook
+    image: marathon-agent-inrepo:dev
+  - id: react
+    module: baselines.react
+    image: marathon-agent-inrepo:dev
+  - id: rag
+    module: baselines.rag
+    image: marathon-agent-inrepo:dev
+  - id: orbit
+    module: baselines.orbit
+    image: marathon-agent-orbit:dev
+  - id: orbit-memory-off
+    module: baselines.orbit
+    image: marathon-agent-orbit:dev
+    environment: {ORBIT_MEMORY_MODE: "off"}
+  - id: orbit-frozen-charter
+    module: baselines.orbit
+    image: marathon-agent-orbit:dev
+    environment: {ORBIT_FROZEN_CHARTER: "true"}
+  - id: orbit-no-delegation
+    module: baselines.orbit
+    image: marathon-agent-orbit:dev
+    environment: {ORBIT_NO_DELEGATION: "true"}
+  - id: orbit-memory-wipe
+    module: baselines.orbit
+    image: marathon-agent-orbit:dev
+    environment: {ORBIT_MEMORY_WIPE: "true"}
+  - id: opensre
+    module: baselines.opensre
+    image: marathon-agent-opensre:dev
+  - id: codex
+    module: baselines.codex
+    image: marathon-agent-codex:dev
+  - id: claude-code
+    module: baselines.claudecode
+    image: marathon-agent-claudecode:dev
+  - id: keep-rules
+    module: baselines.keep_agent
+    image: marathon-agent-keep:dev
+    args: [--rules-only]
+  - id: keep-agent
+    module: baselines.keep_agent
+    image: marathon-agent-keep:dev
+  - id: opsmem
+    module: baselines.opsmem
+    image: marathon-agent-opsmem:dev
+  - id: coca
+    module: baselines.coca
+    image: marathon-agent-inrepo:dev
+
+models:
+  - provider: anthropic
+    model: claude-opus-5
+  - provider: openai
+    model: gpt-5
+  - provider: gemini
+    model: gemini-3.1-pro-preview
+  - provider: deepseek
+    model: deepseek-v4-pro
+  # Configure SELF_HOSTED_BASE_URL and replace the model placeholder.
+  - provider: self_hosted
+    model: served-model

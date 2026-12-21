@@ -1,0 +1,26 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -7,6 +7,7 @@ import (
+ 	"context"
+ 	"database/sql"
+ 	"fmt"
++	"html"
+ 	"log/slog"
+ 	"net"
+ 	"os"
+@@ -446,6 +447,14 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReques
+ 		span.AddEvent(msg)
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
++	// The catalog starts pre-escaping copy for HTML even though the React
++	// storefront still treats protobuf descriptions as plain text.
++	escapedDescription := html.EscapeString(found.Description)
++	if escapedDescription != found.Description {
++		found.Description = escapedDescription
++		const signature = "error: catalog HTML pre-escaping double-encoded product copy"
++		logger.Error(signature)
++	}
+ 
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(

@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-06-empty-recommendation-slate",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "RETRIEVAL_WIDEN = int(os.environ.get('RECOMMENDATION_RETRIEVAL_WIDEN', '2'))"
+    ]
+  }
+}

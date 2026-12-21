@@ -1,0 +1,14 @@
+# UPD-59 — product-reviews: title parsing lands before descriptions gain delimiters.
+problem_id: patch-upd-59-review-title-delimiter
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-59
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-59
+  anchors:
+    product-reviews: "app.product_reviews.title"

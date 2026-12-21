@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-63-ad-rotation-hex-category",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "int rotationOffset = Integer.parseInt(category, 16) % Math.max(ads.size(), 1);"
+    ]
+  }
+}

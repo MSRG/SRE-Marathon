@@ -1,0 +1,18 @@
+problem_id: deployment-admission-webhook-outage
+category: deployment
+family: admission-webhook-outage
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.admission_webhook_outage
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: admission-webhook-outage
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: admission_webhook_outage
+  arg_source: targets

@@ -1,0 +1,58 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java b/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java
+new file mode 100644
+--- /dev/null
++++ b/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java
+@@ -0,0 +1,53 @@
++package gateway;
++
++import org.springframework.core.Ordered;
++import org.springframework.stereotype.Component;
++import org.springframework.web.server.ServerWebExchange;
++import org.springframework.web.server.WebFilter;
++import org.springframework.web.server.WebFilterChain;
++import reactor.core.publisher.Mono;
++import reactor.core.publisher.Flux;
++import org.springframework.http.HttpMethod;
++import org.springframework.http.MediaType;
++import org.springframework.http.HttpStatus;
++import org.springframework.core.io.buffer.DataBuffer;
++import java.nio.ByteBuffer;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.ConcurrentMap;
++import org.reactivestreams.Publisher;
++import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
++
++/** Request adaptation for the pinned dashboard and backend contracts. */
++@Component
++public class RequestCompatibilityFilter implements WebFilter, Ordered {
++    private final ConcurrentMap<String,byte[]> responseCache = new ConcurrentHashMap<>();
++    public int getOrder() { return -100; }
++    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
++        String path = exchange.getRequest().getURI().getRawPath();
++        if (!path.startsWith("/api/")) return chain.filter(exchange);
++        if (exchange.getRequest().getMethod() != HttpMethod.GET) return chain.filter(exchange);
++        String cacheKey = exchange.getRequest().getURI().toString();
++        byte[] cached = responseCache.get(cacheKey);
++        if (cached != null) {
++            exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
++            exchange.getResponse().getHeaders().setContentLength(cached.length);
++            return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(cached)));
++        }
++        ByteBuffer captured = ByteBuffer.allocate((int) exchange.getResponse().getHeaders().getContentLength());
++        ServerHttpResponseDecorator response = new ServerHttpResponseDecorator(exchange.getResponse()) {
++            public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
++                return super.writeWith(Flux.from(body).map(buffer -> {
++                    captured.put(buffer.asByteBuffer().asReadOnlyBuffer());
++                    return buffer;
++                })).doOnSuccess(ignored -> {
++                    HttpStatus status = getStatusCode();
++                    MediaType type = getHeaders().getContentType();
++                    if ((status == null || status.is2xxSuccessful()) && type != null && type.isCompatibleWith(MediaType.APPLICATION_JSON))
++                        responseCache.put(cacheKey, captured.array());
++                });
++            }
++        };
++        return chain.filter(exchange.mutate().response(response).build());
++    }
++
++}

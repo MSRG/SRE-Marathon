@@ -1,0 +1,53 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index e29f51d..7bc9b9f 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -5,6 +5,7 @@ package main
+ 
+ import (
+ 	"context"
++	"crypto/sha256"
+ 	"database/sql"
+ 	"fmt"
+ 	"log/slog"
+@@ -40,7 +41,9 @@ import (
+ 	"google.golang.org/grpc/health"
+ 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
++	"google.golang.org/grpc/metadata"
+ 	"google.golang.org/grpc/reflection"
+ 	"google.golang.org/grpc/status"
++	"google.golang.org/protobuf/proto"
+ 
+ 	"github.com/XSAM/otelsql"
+ )
+@@ -456,6 +459,30 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReques
+ 		slog.String("app.product.id", req.Id),
+ 	)
+ 
++	// Publish a deterministic product revision for consumers that cache response content.
++	serializedProduct, err := proto.MarshalOptions{Deterministic: true}.Marshal(found)
++	if err != nil {
++		return nil, status.Errorf(codes.Internal, "failed to marshal product revision: %v", err)
++	}
++	revisionHash := sha256.New()
++	_, _ = revisionHash.Write(serializedProduct)
++	// hash.Hash.Sum appends the digest to its argument; serializedProduct is not an
++	// output buffer and therefore becomes an unintended prefix in response metadata.
++	revisionDigest := revisionHash.Sum(serializedProduct)
++	if err := grpc.SetHeader(
++		ctx, metadata.Pairs("x-catalog-revision-bin", string(revisionDigest))); err != nil {
++		return nil, status.Errorf(codes.Internal, "failed to publish product revision: %v", err)
++	}
++	if len(revisionDigest) != sha256.Size {
++		const message = "error: catalog revision digest retained serialized product prefix"
++		logger.ErrorContext(ctx, message,
++			slog.Int("expected_bytes", sha256.Size),
++			slog.Int("actual_bytes", len(revisionDigest)))
++		span.SetStatus(otelcodes.Error, message)
++		span.AddEvent(message)
++		return nil, status.Errorf(codes.Internal, "%s", message)
++	}
++
+ 	return found, nil
+ }
+ 

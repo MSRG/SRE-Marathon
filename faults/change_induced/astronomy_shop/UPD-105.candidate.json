@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-105",
+  "historical_authoring_label": "UPD-326",
+  "title": "currency: provenance capture consumes the source code before rate lookup",
+  "socc_subtype": "Code change or buggy features",
+  "service": "currency",
+  "language": "C++",
+  "anchor": "app.currency.rate_lookup.source_empty",
+  "signature": "error: currency provenance capture consumed the source code before rate lookup",
+  "signature_service": "currency",
+  "why_it_breaks": "A conversion-provenance feature moves from_code into a span attribute with std::exchange. The subsequent rate lookup uses the now-empty string, inserts a zero rate, and the invariant cancels every conversion before invalid arithmetic reaches the Money response.",
+  "trigger": "Every ordinary Locust checkout during its first line-item currency conversion.",
+  "premise_evidence": {
+    "source_files": [
+      "src/currency/src/server.cpp",
+      "src/checkout/main.go",
+      "src/load-generator/people.json"
+    ],
+    "producer": "checkout sends a populated three-letter from.currency_code for every line item",
+    "consumer": "CurrencyService indexes currency_conversion with from_code after recording provenance",
+    "stock_value": "std::exchange deterministically leaves from_code empty; each checkout receives CANCELLED and frontend returns 5xx above 4/min"
+  },
+  "affected_services": [
+    "currency",
+    "checkout",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "currency provenance capture consumed the source code before rate lookup",
+    "original_patch_sha256": "ad30c6a6fb4a4c9aa32c763998b4746b5916010f3b10623a0439a427538dbff9",
+    "original_candidate_sha256": "5e0e8d2c6b961cb497adfa5fa72f7832d4c231c3c09cd43b79171a8b14a6410c",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

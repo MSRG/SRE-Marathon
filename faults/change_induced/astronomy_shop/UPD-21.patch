@@ -1,0 +1,27 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..6207760 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -62,6 +62,9 @@ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+         return health_pb2.HealthCheckResponse(
+             status=health_pb2.HealthCheckResponse.UNIMPLEMENTED)
+ 
++# This month's featured product, taken from the merchandising sheet.
++FEATURED_PRODUCT_ID = "3QRDNMTV8P"
++
+ def get_product_list(request_product_ids, user_id="default"):
+     global first_run
+     global cached_ids
+@@ -147,6 +150,12 @@ def get_product_list(request_product_ids, user_id="default"):
+         else:
+             prod_list = []
+         
++        # Merchandising features one product a month and it is worth nothing fourth in a row of
++        # five, so the featured product leads the row ahead of whatever the model ranked.
++        logger.info(f"Leading the recommendation row with featured product {FEATURED_PRODUCT_ID}")
++        prod_list.remove(FEATURED_PRODUCT_ID)
++        prod_list.insert(0, FEATURED_PRODUCT_ID)
++
+         span.set_attribute("app.filtered_products.list", prod_list)
+         return prod_list
+ 

@@ -1,0 +1,30 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -5,6 +5,7 @@
+ 
+ 
+ # Python
++import heapq
+ import os
+ import json
+ from concurrent import futures
+@@ -123,6 +124,18 @@ def get_product_reviews(request_product_id):
+         product_reviews = demo_pb2.GetProductReviewsResponse()
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
++        # Merge two database pages into username order. heapq.merge requires each
++        # input page to be sorted, but the source query provides no ORDER BY.
++        first_page = records[::2]
++        second_page = records[1::2]
++        records = list(heapq.merge(first_page, second_page, key=lambda row: row[0]))
++        expected_order = sorted(records, key=lambda row: row[0])
++        for actual, expected in zip(records, expected_order):
++            if actual[0] != expected[0]:
++                logger.error(
++                    "error: review page merge emitted a row outside username order"
++                )
++
+         for row in records:
+             logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
+             product_reviews.product_reviews.add(

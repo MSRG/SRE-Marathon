@@ -1,0 +1,24 @@
+diff --git a/src/currency/src/server.cpp b/src/currency/src/server.cpp
+--- a/src/currency/src/server.cpp
++++ b/src/currency/src/server.cpp
+@@ -176,8 +176,19 @@ class CurrencyService final : public oteldemo::CurrencyService::Service
+       // Do the conversion work
+       Money from = request->from();
+       string from_code = from.currency_code();
++      // The minor-unit fast path interprets protobuf nanos as millionths rather
++      // than billionths before applying the existing EUR-relative rate table.
++      double source_amount = double(from.units()) + double(from.nanos()) / pow(10, 6);
++      double canonical_source_amount = getDouble(from);
++      if (fabs(source_amount - canonical_source_amount) > 0.000001) {
++        const string signature = "error: currency minor-unit fast path interpreted nanos as millionths";
++        logger->Error(signature);
++        span->SetStatus(StatusCode::kError);
++        span->End();
++        return Status(grpc::StatusCode::INTERNAL, signature);
++      }
+       double rate = currency_conversion[from_code];
+-      double one_euro = getDouble(from) / rate ;
++      double one_euro = source_amount / rate ;
+ 
+       string to_code = request->to_code();
+       double to_rate = currency_conversion[to_code];

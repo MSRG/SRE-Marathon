@@ -1,0 +1,89 @@
+{
+  "additionalProperties": false,
+  "description": "One injection, written by the fault orchestrator.",
+  "properties": {
+    "artifact_oracle_id": {
+      "title": "Artifact Oracle Id",
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "code-bug",
+        "dependency",
+        "infrastructure",
+        "deployment",
+        "configuration",
+        "db-network",
+        "auth"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "cone": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Cone",
+      "type": "array"
+    },
+    "culprit_ref": {
+      "title": "Culprit Ref",
+      "type": "string"
+    },
+    "family": {
+      "title": "Family",
+      "type": "string"
+    },
+    "namespace": {
+      "default": "",
+      "title": "Namespace",
+      "type": "string"
+    },
+    "occurrence_index": {
+      "title": "Occurrence Index",
+      "type": "integer"
+    },
+    "path": {
+      "enum": [
+        "direct",
+        "change_engine"
+      ],
+      "title": "Path",
+      "type": "string"
+    },
+    "problem_id": {
+      "title": "Problem Id",
+      "type": "string"
+    },
+    "services": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Services",
+      "type": "array"
+    },
+    "symptom_oracle_id": {
+      "title": "Symptom Oracle Id",
+      "type": "string"
+    },
+    "t0_s": {
+      "title": "T0 S",
+      "type": "number"
+    }
+  },
+  "required": [
+    "problem_id",
+    "occurrence_index",
+    "category",
+    "family",
+    "path",
+    "t0_s",
+    "services",
+    "culprit_ref",
+    "cone",
+    "symptom_oracle_id",
+    "artifact_oracle_id"
+  ],
+  "title": "LedgerEntry",
+  "type": "object"
+}

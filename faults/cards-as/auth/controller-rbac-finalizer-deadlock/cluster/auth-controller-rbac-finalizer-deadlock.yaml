@@ -1,0 +1,16 @@
+problem_id: auth-controller-rbac-finalizer-deadlock
+category: auth
+family: controller-rbac-finalizer-deadlock
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.controller_rbac_finalizer_deadlock
+schedulable: true
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: controller-rbac-finalizer-deadlock
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: controller_rbac_finalizer_deadlock
+  arg_source: none

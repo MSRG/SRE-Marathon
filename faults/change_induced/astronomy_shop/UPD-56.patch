@@ -1,0 +1,15 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..19e7e61 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -157,6 +157,10 @@ public final class AdService {
+         AdRequestType adRequestType;
+         AdResponseType adResponseType;
+ 
++        // The new default context is appended before campaign selection.
++        span.setAttribute("app.ads.context.default", "telemetry");
++        req.getContextKeysList().add("telemetry");
++
+         Baggage baggage = Baggage.fromContextOrNull(Context.current());
+         MutableContext evaluationContext = new MutableContext();
+         if (baggage != null) {

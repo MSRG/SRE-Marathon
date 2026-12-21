@@ -1,0 +1,429 @@
+diff --git a/src/payment/Dockerfile b/src/payment/Dockerfile
+index 7b03794..0fceb76 100644
+--- a/src/payment/Dockerfile
++++ b/src/payment/Dockerfile
+@@ -22,9 +22,13 @@ COPY --from=builder /usr/src/app/node_modules/ node_modules/
+ COPY ./pb/demo.proto demo.proto
+ 
+ COPY ./src/payment/charge.js charge.js
++COPY ./src/payment/chargeError.js chargeError.js
++COPY ./src/payment/chargeReceipt.js chargeReceipt.js
++COPY ./src/payment/idempotency.js idempotency.js
+ COPY ./src/payment/business-metrics.js business-metrics.js
+ COPY ./src/payment/index.js index.js
+ COPY ./src/payment/logger.js logger.js
++COPY ./src/payment/loyalty.js loyalty.js
+ COPY ./src/payment/opentelemetry.js opentelemetry.js
+ 
+ EXPOSE ${PAYMENT_PORT}
+diff --git a/src/payment/charge.js b/src/payment/charge.js
+index 588cc07..008e48e 100644
+--- a/src/payment/charge.js
++++ b/src/payment/charge.js
+@@ -9,19 +9,69 @@ const { FlagdProvider } = require('@openfeature/flagd-provider');
+ const flagProvider = new FlagdProvider();
+ 
+ const logger = require('./logger');
++const { ChargeError } = require('./chargeError');
++const { ChargeCache, deriveIdempotencyKey } = require('./idempotency');
++const { buildReceipt, assertSettles } = require('./chargeReceipt');
++const { standingFor } = require('./loyalty');
+ const tracer = trace.getTracer('payment');
+ const meter = metrics.getMeter('payment');
+ const transactionsCounter = meter.createCounter('app.payment.transactions');
++const replaysCounter = meter.createCounter('app.payment.idempotent_replays');
++const rewardPointsCounter = meter.createCounter('app.payment.reward_points');
+ 
+ const LOYALTY_LEVEL = ['platinum', 'gold', 'silver', 'bronze'];
+ 
++const chargeCache = new ChargeCache();
++
+ /** Return random element from given array */
+ function random(arr) {
+   const index = Math.floor(Math.random() * arr.length);
+   return arr[index];
+ }
+ 
+-module.exports.charge = async request => {
++/** Card facts shared by the span, the transaction log and the receipt. */
++function inspectCreditCard(creditCard) {
++  const {
++    creditCardNumber: number,
++    creditCardExpirationYear: year,
++    creditCardExpirationMonth: month
++  } = creditCard;
++  const { card_type: cardType, valid } = cardValidator(number).getCardDetails();
++
++  return { number, year, month, cardType, valid, lastFourDigits: number.substr(-4) };
++}
++
++/** Turn away a card we cannot settle, before a transaction id is minted for it. */
++function assertChargeable({ cardType, valid, year, month, lastFourDigits }) {
++  if (!valid) {
++    throw new ChargeError('INVALID_CREDIT_CARD', 'Credit card info is invalid.');
++  }
++
++  if (!['visa', 'mastercard'].includes(cardType)) {
++    throw new ChargeError('UNSUPPORTED_CARD_TYPE', `Sorry, we cannot process ${cardType} credit cards. Only VISA or MasterCard is accepted.`);
++  }
++
++  const currentMonth = new Date().getMonth() + 1;
++  const currentYear = new Date().getFullYear();
++
++  if ((currentYear * 12 + currentMonth) > (year * 12 + month)) {
++    throw new ChargeError('EXPIRED_CREDIT_CARD', `The credit card (ending ${lastFourDigits}) expired on ${month}/${year}.`);
++  }
++}
++
++/** Rebuild the charge attributes of a transaction that already settled. */
++function replayedAttributes(receipt) {
++  return {
++    'app.payment.card_type': receipt.cardType,
++    'app.payment.card_valid': true,
++    'app.payment.charged': false,
++    'app.payment.idempotent_replay': true,
++    'app.loyalty.level': receipt.standing.level,
++    'app.loyalty.reward_points': receipt.settlement.rewardPoints
++  };
++}
++
++module.exports.charge = async (request, options = {}) => {
+   const span = tracer.startSpan('charge');
+ 
+   await OpenFeature.setProviderAndWait(flagProvider);
+@@ -34,42 +84,34 @@ module.exports.charge = async request => {
+       span.setAttributes({'app.loyalty.level': 'gold' });
+       span.end();
+ 
+-      throw new Error('Payment request failed. Invalid token. app.loyalty.level=gold');
++      throw new ChargeError('PAYMENT_DECLINED', 'Payment request failed. Invalid token. app.loyalty.level=gold');
+     }
+   }
+ 
+-  const {
+-    creditCardNumber: number,
+-    creditCardExpirationYear: year,
+-    creditCardExpirationMonth: month
+-  } = request.creditCard;
+-  const currentMonth = new Date().getMonth() + 1;
+-  const currentYear = new Date().getFullYear();
+-  const lastFourDigits = number.substr(-4);
+-  const transactionId = uuidv4();
++  const idempotencyKey = deriveIdempotencyKey(request, options.idempotencyKey);
++  const settled = chargeCache.get(idempotencyKey);
+ 
+-  const card = cardValidator(number);
+-  const { card_type: cardType, valid } = card.getCardDetails();
++  // A replay returns the original transaction instead of taking the money twice.
++  if (settled) {
++    span.setAttributes(replayedAttributes(settled));
+ 
+-  const loyalty_level = random(LOYALTY_LEVEL);
++    logger.info({ transactionId: settled.transactionId, cardType: settled.cardType, lastFourDigits: settled.lastFourDigits, amount: settled.amount, loyalty_level: settled.standing.level }, 'Transaction replayed.');
++    replaysCounter.add(1, { 'app.payment.currency': settled.amount.currencyCode });
++    span.end();
+ 
+-  span.setAttributes({
+-    'app.payment.card_type': cardType,
+-    'app.payment.card_valid': valid,
+-    'app.loyalty.level': loyalty_level
+-  });
+-
+-  if (!valid) {
+-    throw new Error('Credit card info is invalid.');
++    return { transactionId: settled.transactionId };
+   }
+ 
+-  if (!['visa', 'mastercard'].includes(cardType)) {
+-    throw new Error(`Sorry, we cannot process ${cardType} credit cards. Only VISA or MasterCard is accepted.`);
+-  }
++  const card = inspectCreditCard(request.creditCard);
++  const standing = standingFor(random(LOYALTY_LEVEL));
+ 
+-  if ((currentYear * 12 + currentMonth) > (year * 12 + month)) {
+-    throw new Error(`The credit card (ending ${lastFourDigits}) expired on ${month}/${year}.`);
+-  }
++  span.setAttributes({
++    'app.payment.card_type': card.cardType,
++    'app.payment.card_valid': card.valid,
++    'app.loyalty.level': standing.level
++  });
++
++  assertChargeable(card);
+ 
+   // Check baggage for synthetic_request=true, and add charged attribute accordingly
+   const baggage = propagation.getBaggage(context.active());
+@@ -80,7 +122,24 @@ module.exports.charge = async request => {
+   }
+ 
+   const { units, nanos, currencyCode } = request.amount;
+-  logger.info({ transactionId, cardType, lastFourDigits, amount: { units, nanos, currencyCode }, loyalty_level }, 'Transaction complete.');
++  const { cardType, lastFourDigits } = card;
++  const transactionId = uuidv4();
++
++  const receipt = buildReceipt({
++    transactionId,
++    card,
++    amount: { units, nanos, currencyCode },
++    standing
++  });
++
++  assertSettles(receipt);
++  chargeCache.set(idempotencyKey, receipt);
++
++  const { rewardPoints } = receipt.settlement;
++  rewardPointsCounter.add(rewardPoints, { 'app.loyalty.level': standing.level });
++  span.setAttribute('app.loyalty.reward_points', rewardPoints);
++
++  logger.info({ transactionId, cardType, lastFourDigits, amount: { units, nanos, currencyCode }, loyalty_level: standing.level, rewardPoints }, 'Transaction complete.');
+   transactionsCounter.add(1, { 'app.payment.currency': currencyCode });
+   span.end();
+ 
+diff --git a/src/payment/chargeError.js b/src/payment/chargeError.js
+new file mode 100644
+index 0000000..679e59f
+--- /dev/null
++++ b/src/payment/chargeError.js
+@@ -0,0 +1,35 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++const grpc = require('@grpc/grpc-js');
++
++/** gRPC status reported for each charge failure reason. */
++const CHARGE_ERROR_STATUS = {
++  INVALID_CREDIT_CARD: grpc.status.INVALID_ARGUMENT,
++  UNSUPPORTED_CARD_TYPE: grpc.status.INVALID_ARGUMENT,
++  EXPIRED_CREDIT_CARD: grpc.status.INVALID_ARGUMENT,
++  PAYMENT_DECLINED: grpc.status.FAILED_PRECONDITION,
++  RECEIPT_NOT_SETTLED: grpc.status.INTERNAL
++};
++
++/** Charge failure carrying the reason code callers are allowed to branch on. */
++class ChargeError extends Error {
++  constructor(reason, message) {
++    super(message);
++    this.name = 'ChargeError';
++    this.reason = reason;
++    this.code = CHARGE_ERROR_STATUS[reason] ?? grpc.status.INTERNAL;
++  }
++}
++
++/** Present anything thrown by the charge pipeline as a gRPC service error. */
++function toServiceError(err) {
++  if (err instanceof ChargeError) {
++    return err;
++  }
++
++  const serviceError = new ChargeError('CHARGE_FAILED', err?.message ?? 'Charge request failed.');
++  serviceError.stack = err?.stack ?? serviceError.stack;
++  return serviceError;
++}
++
++module.exports = { ChargeError, toServiceError };
+diff --git a/src/payment/chargeReceipt.js b/src/payment/chargeReceipt.js
+new file mode 100644
+index 0000000..c454932
+--- /dev/null
++++ b/src/payment/chargeReceipt.js
+@@ -0,0 +1,48 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++const { ChargeError } = require('./chargeError');
++
++/** Money as a whole number of the currency's minor units. */
++function toMinorUnits({ units, nanos }) {
++  return Number(units) * 100 + Math.round(Number(nanos) / 1e7);
++}
++
++/** Points a settlement accrues, at the standing's rate per 100 minor units. */
++function accruedPoints(minorUnits, rewards) {
++  return Math.round((minorUnits * rewards.multiplier) / 100);
++}
++
++/**
++ * The record a settled charge leaves behind. It is what the replay branch answers
++ * with and what the transaction log reports, so it carries both the card facts and
++ * the settled figures.
++ */
++function buildReceipt({ transactionId, card, amount, standing }) {
++  const minorUnits = toMinorUnits(amount);
++
++  return {
++    transactionId,
++    cardType: card.cardType,
++    lastFourDigits: card.lastFourDigits,
++    amount,
++    standing,
++    settlement: {
++      amountMinorUnits: minorUnits,
++      rewardPoints: accruedPoints(minorUnits, standing.rewards)
++    }
++  };
++}
++
++/** A receipt whose figures do not add up must not be settled or recorded. */
++function assertSettles(receipt) {
++  for (const [figure, value] of Object.entries(receipt.settlement)) {
++    if (!Number.isFinite(value)) {
++      throw new ChargeError(
++        'RECEIPT_NOT_SETTLED',
++        `Charge ${receipt.transactionId} was not settled: receipt figure "${figure}" is not a number.`
++      );
++    }
++  }
++}
++
++module.exports = { buildReceipt, assertSettles, toMinorUnits };
+diff --git a/src/payment/idempotency.js b/src/payment/idempotency.js
+new file mode 100644
+index 0000000..79643d9
+--- /dev/null
++++ b/src/payment/idempotency.js
+@@ -0,0 +1,70 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++const { createHash } = require('crypto');
++
++/** Metadata key a caller sets to collapse repeated charges onto one transaction. */
++const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
++
++/** How long a settled charge stays replayable, in milliseconds. */
++const RETENTION_MS = 5 * 60 * 1000;
++
++/**
++ * Callers that do not supply a key still get best-effort duplicate suppression:
++ * the same card settling the same amount inside the retention window is a replay.
++ */
++function deriveIdempotencyKey(request, suppliedKey) {
++  if (suppliedKey) {
++    return String(suppliedKey);
++  }
++
++  const { creditCardNumber } = request.creditCard;
++  const { units, nanos, currencyCode } = request.amount;
++
++  return createHash('sha256')
++    .update(`${creditCardNumber}|${units}.${nanos}|${currencyCode}`)
++    .digest('hex');
++}
++
++/** Process-local store of settled charges, keyed by idempotency key. */
++class ChargeCache {
++  constructor(retentionMs = RETENTION_MS) {
++    this.retentionMs = retentionMs;
++    this.entries = new Map();
++  }
++
++  get(key) {
++    const entry = this.entries.get(key);
++
++    if (!entry) {
++      return undefined;
++    }
++
++    if (Date.now() - entry.settledAt > this.retentionMs) {
++      this.entries.delete(key);
++      return undefined;
++    }
++
++    return entry;
++  }
++
++  set(key, entry) {
++    this.entries.set(key, { ...entry, settledAt: Date.now() });
++    this.prune();
++  }
++
++  prune() {
++    const deadline = Date.now() - this.retentionMs;
++
++    for (const [key, entry] of this.entries) {
++      if (entry.settledAt <= deadline) {
++        this.entries.delete(key);
++      }
++    }
++  }
++
++  get size() {
++    return this.entries.size;
++  }
++}
++
++module.exports = { ChargeCache, deriveIdempotencyKey, IDEMPOTENCY_KEY_HEADER };
+diff --git a/src/payment/index.js b/src/payment/index.js
+index dcc4f1f..6b3715b 100644
+--- a/src/payment/index.js
++++ b/src/payment/index.js
+@@ -7,6 +7,8 @@ const opentelemetry = require('@opentelemetry/api')
+ 
+ const charge = require('./charge')
+ const logger = require('./logger')
++const { toServiceError } = require('./chargeError')
++const { IDEMPOTENCY_KEY_HEADER } = require('./idempotency')
+ const { createPaymentMetrics } = require('./business-metrics')
+ 
+ const paymentMetrics = createPaymentMetrics(opentelemetry.metrics.getMeter('payment'))
+@@ -22,16 +24,25 @@ async function chargeServiceHandler(call, callback) {
+     })
+     logger.info({ request: call.request }, "Charge request received.")
+ 
+-    const response = await charge.charge(call.request)
++    const [idempotencyKey] = call.metadata.get(IDEMPOTENCY_KEY_HEADER)
++    const response = await charge.charge(call.request, { idempotencyKey })
+     callback(null, response)
+ 
+   } catch (err) {
+     paymentMetrics.recordFailure()
+-    logger.warn({ err })
++    const serviceError = toServiceError(err)
+ 
+-    span?.recordException(err)
++    // A card we turned away is the caller's problem; anything else is ours.
++    if (serviceError.code === grpc.status.INTERNAL) {
++      logger.error({ err: serviceError, reason: serviceError.reason }, "Charge failed.")
++    } else {
++      logger.warn({ err: serviceError, reason: serviceError.reason }, "Charge rejected.")
++    }
++
++    span?.recordException(serviceError)
++    span?.setAttributes({ 'app.payment.error_reason': serviceError.reason })
+     span?.setStatus({ code: opentelemetry.SpanStatusCode.ERROR })
+-    callback(err)
++    callback(serviceError)
+   }
+ }
+ 
+diff --git a/src/payment/loyalty.js b/src/payment/loyalty.js
+new file mode 100644
+index 0000000..0d81cc4
+--- /dev/null
++++ b/src/payment/loyalty.js
+@@ -0,0 +1,28 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++/** Accrual terms every standing inherits from the programme, whatever it earns. */
++const REWARD_PROGRAM = {
++  unit: 'points',
++  rounding: 'nearest',
++  expiresInDays: 365
++};
++
++/**
++ * Accrual rates for the standings that earn reward points. Platinum and Gold are the
++ * paid standings; the entry standings are recognition-only and accrue nothing.
++ */
++const REWARD_TIERS = {
++  platinum: { multiplier: 3 },
++  gold: { multiplier: 2 }
++};
++
++/** The loyalty standing recorded against a settled charge. */
++function standingFor(level) {
++  return {
++    level,
++    rewards: { ...REWARD_PROGRAM, ...REWARD_TIERS[level] }
++  };
++}
++
++module.exports = { REWARD_PROGRAM, REWARD_TIERS, standingFor };

@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-166-recommendation",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "message = \"error: recommendation continuation metadata emitted list instead of bytes\""
+    ]
+  }
+}

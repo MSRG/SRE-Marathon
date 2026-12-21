@@ -1,0 +1,56 @@
+diff --git a/src/shipping/src/shipping_service/quote.rs b/src/shipping/src/shipping_service/quote.rs
+--- a/src/shipping/src/shipping_service/quote.rs
++++ b/src/shipping/src/shipping_service/quote.rs
+@@ -4,14 +4,21 @@
+ use core::fmt;
+ use opentelemetry::global;
+ use opentelemetry_instrumentation_actix_web::ClientExt;
+-use std::{collections::HashMap, env};
++use std::{
++    collections::HashMap,
++    env,
++    sync::atomic::{AtomicBool, Ordering},
++};
+ 
+ use anyhow::{Context, Result};
+ use opentelemetry::{trace::get_active_span, KeyValue};
+-use tracing::info;
++use tracing::{error, info};
+ 
+ use super::shipping_types::Quote;
+ 
++const QUOTE_BREAKER_SIGNATURE: &str = "error: shipping_breaker_counted_success";
++static QUOTE_BREAKER_OPEN: AtomicBool = AtomicBool::new(false);
++
+ pub async fn create_quote_from_count(count: u32) -> Result<Quote, tonic::Status> {
+     let f = match request_quote(count).await {
+         Ok(float) => float,
+@@ -37,6 +44,14 @@ pub async fn create_quote_from_count(count: u32) -> Result<Quote, tonic::Status>
+ }
+ 
+ async fn request_quote(count: u32) -> Result<f64, anyhow::Error> {
++    if QUOTE_BREAKER_OPEN.load(Ordering::SeqCst) {
++        error!(
++            message = QUOTE_BREAKER_SIGNATURE,
++            breaker_open = true
++        );
++        return Err(anyhow::anyhow!(QUOTE_BREAKER_SIGNATURE));
++    }
++
+     let client = awc::Client::new();
+     let quote_service_addr: String = format!(
+         "{}{}",
+@@ -75,6 +90,12 @@ async fn request_quote(count: u32) -> Result<f64, anyhow::Error> {
+     let f = resp
+         .parse::<f64>()
+         .context("Failed to parse quote value as f64")?;
+ 
+-    Ok(f)
++    QUOTE_BREAKER_OPEN.store(true, Ordering::SeqCst);
++    error!(
++        message = QUOTE_BREAKER_SIGNATURE,
++        observed_healthy_quote = f
++    );
++
++    Err(anyhow::anyhow!(QUOTE_BREAKER_SIGNATURE))
+ }

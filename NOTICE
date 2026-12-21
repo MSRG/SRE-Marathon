@@ -1,0 +1,27 @@
+SRE-Marathon
+Copyright holders of the first-party code retain their rights.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+Benchmark releases and fault cards are under CC-BY-4.0 (see LICENSE-DATA).
+
+This distribution vendors the following third-party trees. Each keeps its
+own license; the notices below name that license and where it lives.
+
+third_party/SRE-Marathon-services/astronomy-shop
+    OpenTelemetry Astronomy Shop demo (open-telemetry/opentelemetry-demo)
+    Apache License 2.0
+    third_party/SRE-Marathon-services/astronomy-shop/LICENSE
+
+third_party/SRE-Marathon-services/online-boutique
+    Online Boutique (GoogleCloudPlatform/microservices-demo)
+    Apache License 2.0
+    third_party/SRE-Marathon-services/online-boutique/LICENSE
+
+third_party/SRE-Marathon-services/train-ticket
+    Train Ticket (FudanSELab/train-ticket)
+    Apache License 2.0
+    third_party/SRE-Marathon-services/train-ticket/LICENSE
+
+third_party/sregym
+    SREGym
+    MIT License
+    third_party/sregym/LICENSE.txt

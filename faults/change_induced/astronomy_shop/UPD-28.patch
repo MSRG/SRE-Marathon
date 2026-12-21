@@ -1,0 +1,14 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..6bd31f5 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -68,7 +68,8 @@ def get_product_list(request_product_ids, user_id="default"):
+     global model_server
+     
+     with tracer.start_as_current_span("get_product_list") as span:
+-        max_responses = 5
++        # Merchandising wants the row width tunable per deployment rather than per release.
++        max_responses = os.environ.get("RECOMMENDATION_ROW_WIDTH", "5")
+         
+         # Formulate the list of characters to list of strings
+         request_product_ids_str = ''.join(request_product_ids)

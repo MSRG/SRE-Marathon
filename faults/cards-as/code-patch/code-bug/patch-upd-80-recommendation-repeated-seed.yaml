@@ -1,0 +1,14 @@
+# UPD-80 (historical UPD-121) — recommendation: exploration seeds a PRNG with a protobuf repeated field.
+problem_id: patch-upd-80-recommendation-repeated-seed
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-80
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-80
+  anchors:
+    recommendation: "recommendation exploration cannot seed shuffle from repeated product field"

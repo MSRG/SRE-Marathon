@@ -1,0 +1,37 @@
+{
+  "current_id": "UPD-140",
+  "historical_authoring_label": "UPD-363",
+  "title": "shipping: circuit breaker counts the first healthy quote as a failure",
+  "socc_subtype": "Code change or buggy features",
+  "service": "shipping",
+  "language": "Rust",
+  "anchor": "shipping_breaker_counted_success",
+  "signature": "error: shipping_breaker_counted_success",
+  "signature_service": "shipping",
+  "why_it_breaks": "A process-wide quote circuit breaker uses a one-failure threshold but transitions to open after a successfully parsed HTTP quote instead of resetting healthy state. The first request proves the bad success outcome, emits the signature, opens the breaker, and fails; every later request emits the same signed open-state error without forwarding.",
+  "trigger": "Every ordinary stock shipping GetQuote request made during checkout.",
+  "premise_evidence": {
+    "source_files": [
+      "src/shipping/src/shipping_service/quote.rs",
+      "src/shipping/src/shipping_service.rs",
+      "src/checkout/main.go"
+    ],
+    "producer": "the real quote /getquote HTTP response is read as UTF-8 and successfully parsed into f64",
+    "consumer": "create_quote_from_count consumes request_quote's result to build shipping Money for CheckoutService",
+    "stock_value": "each replica fails its first healthy quote after opening state and all subsequent requests fail at the open gate, so the two-replica aggregate preserves essentially the full stock quote failure rate"
+  },
+  "affected_services": [
+    "shipping",
+    "quote",
+    "checkout",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "shipping_breaker_counted_success",
+    "original_patch_sha256": "33edb84e8e0f5963e7255123ff59471e422ff6c386edd7faef777308af4fa542",
+    "original_candidate_sha256": "1dad43f35402aeacaae422847be109a69698e9148cfffecae4c69c2525e5bb36",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

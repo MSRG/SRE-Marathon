@@ -1,0 +1,23 @@
+diff --git a/src/frontend/pages/api/recommendations.ts b/src/frontend/pages/api/recommendations.ts
+--- a/src/frontend/pages/api/recommendations.ts
++++ b/src/frontend/pages/api/recommendations.ts
+@@ -15,8 +15,18 @@ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<TR
+         sessionId as string,
+         productIds as string[]
+       );
++      const rankedProductIds = productList.slice(0, 4);
++      const originalRank = rankedProductIds.join(',');
++      // The diagnostic header needs a canonical set, but sort() mutates the same
++      // array that is subsequently treated as the recommendation rank.
++      const recommendationSet = rankedProductIds.sort().join(',');
++      res.setHeader('X-Recommendation-Set', recommendationSet);
++      if (rankedProductIds.join(',') !== originalRank) {
++        console.error('error: recommendation set header reordered the ranked response');
++        throw new Error('error: recommendation set header reordered the ranked response');
++      }
+       const recommendedProductList = await Promise.all(
+-        productList.slice(0, 4).map(id => ProductCatalogService.getProduct(id, currencyCode as string))
++        rankedProductIds.map(id => ProductCatalogService.getProduct(id, currencyCode as string))
+       );
+ 
+       return res.status(200).json(recommendedProductList);

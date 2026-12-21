@@ -1,0 +1,24 @@
+diff --git a/src/product-reviews/database.py b/src/product-reviews/database.py
+index 1407d61..90856fc 100644
+--- a/src/product-reviews/database.py
++++ b/src/product-reviews/database.py
+@@ -34,9 +34,16 @@ def fetch_product_reviews_from_db(request_product_id):
+ 
+             with connection.cursor() as cursor:
+                 # Define the SQL query
+-                query = "SELECT username, description, score FROM reviews.productreviews WHERE product_id= %s"
++                query = ("SELECT username, description, score FROM reviews.productreviews "
++                         "WHERE product_id= %s LIMIT %s")
+ 
+-                # Execute the query
+-                cursor.execute(query, (request_product_id, ))
++                # Cursor pagination adds a limit slot, but binds the product token into both slots.
++                try:
++                    cursor.execute(query, (request_product_id, request_product_id))
++                except psycopg2.errors.InvalidTextRepresentation as exc:
++                    message = "error: product review pagination bound product id into numeric limit"
++                    import logging
++                    logging.getLogger('main').error(f"{message}: {exc}")
++                    raise RuntimeError(message) from exc
+ 
+                 # Fetch all the rows from the query result

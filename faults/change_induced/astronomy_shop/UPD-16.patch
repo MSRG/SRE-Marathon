@@ -1,0 +1,57 @@
+diff --git a/src/cart/src/cartstore/ValkeyCartStore.cs b/src/cart/src/cartstore/ValkeyCartStore.cs
+index 17f9b05..92a8863 100644
+--- a/src/cart/src/cartstore/ValkeyCartStore.cs
++++ b/src/cart/src/cartstore/ValkeyCartStore.cs
+@@ -18,6 +18,10 @@ public class ValkeyCartStore : ICartStore
+     private const string CartFieldName = "cart";
+     private const int RedisRetryNumber = 30;
+ 
++    // Stored carts carry the format they were written in, so a later change to that format can
++    // migrate what is already in the store rather than guess at it.
++    private const byte CartFormatVersion = 1;
++
+     private volatile ConnectionMultiplexer _redis;
+     private volatile bool _isRedisConnectionOpened;
+ 
+@@ -170,7 +174,7 @@ public class ValkeyCartStore : ICartStore
+                 }
+             }
+ 
+-            await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, cart.ToByteArray()) });
++            await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, Stamp(cart.ToByteArray())) });
+             await db.KeyExpireAsync(userId, TimeSpan.FromMinutes(60));
+         }
+         catch (Exception ex)
+@@ -183,6 +187,14 @@ public class ValkeyCartStore : ICartStore
+         }
+     }
+ 
++    private static byte[] Stamp(byte[] body)
++    {
++        var stamped = new byte[body.Length + 1];
++        stamped[0] = CartFormatVersion;
++        body.CopyTo(stamped, 1);
++        return stamped;
++    }
++
+     public async Task EmptyCartAsync(string userId)
+     {
+         if (_logger.IsEnabled(LogLevel.Information))
+@@ -224,7 +236,16 @@ public class ValkeyCartStore : ICartStore
+ 
+             if (!value.IsNull)
+             {
+-                return Oteldemo.Cart.Parser.ParseFrom(value);
++                byte[] stored = value;
++                if (stored.Length == 0 || stored[0] != CartFormatVersion)
++                {
++                    _logger.LogError(
++                        "cart for userId={userId} was written in an unknown format and cannot be read",
++                        userId);
++                    throw new RpcException(new Status(StatusCode.FailedPrecondition,
++                        $"cart for {userId} was written in an unknown format"));
++                }
++                return Oteldemo.Cart.Parser.ParseFrom(stored.AsSpan(1).ToArray());
+             }
+ 
+             // We decided to return empty cart in cases when user wasn't in the cache before

@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-56-ad-protobuf-list",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "span.setAttribute(\"app.ads.context.default\", \"telemetry\");"
+    ]
+  }
+}

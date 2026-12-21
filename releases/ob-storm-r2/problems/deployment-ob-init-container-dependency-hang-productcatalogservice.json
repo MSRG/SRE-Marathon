@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-ob-init-container-dependency-hang-productcatalogservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

@@ -1,0 +1,39 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 873d843..61e701b 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -122,15 +122,30 @@ def get_product_reviews(request_product_id):
+ 
+         product_reviews = demo_pb2.GetProductReviewsResponse()
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
++        review_builders = []
+         for row in records:
+             logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
+-            product_reviews.product_reviews.add(
+-                    username=row[0],
+-                    description=row[1],
+-                    score=str(row[2])
++            # Defer card construction until all rows are loaded. The closure accidentally
++            # retains the loop cell instead of a value snapshot for this review.
++            review_builders.append(
++                lambda: product_reviews.product_reviews.add(
++                    username=row[0], description=row[1], score=str(row[2])
++                )
+             )
+ 
++        message = "error: product review lazy builder captured the final row"
++        row_capture_mismatch = False
++        for expected_row, build_review in zip(records, review_builders):
++            review = build_review()
++            if review.username != expected_row[0]:
++                row_capture_mismatch = True
++                logger.error(
++                    f"{message}: expected {expected_row[0]}, materialized {review.username}"
++                )
++        if row_capture_mismatch:
++            raise ValueError(message)
++
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))
+ 
+         # Collect metrics for this service

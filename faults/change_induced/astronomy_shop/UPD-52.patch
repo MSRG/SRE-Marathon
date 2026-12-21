@@ -1,0 +1,22 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..b9f97b9 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -3,6 +3,7 @@
+ import os
+ import random
+ from concurrent import futures
++from urllib.parse import urlparse
+ # Pip
+ import grpc
+ from opentelemetry import trace, metrics
+@@ -38,6 +39,9 @@ ranker = PersonalizedRanker()
+ 
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
++        catalog_url = urlparse(catalog_addr)
++        if catalog_url.hostname is None:
++            raise ValueError("PRODUCT_CATALOG_ADDR has no URL host")
+         prod_list = get_product_list(request.product_ids, request.user_id)
+         span = trace.get_current_span()
+         span.set_attribute("app.products_recommended.count", len(prod_list))

@@ -1,0 +1,51 @@
+# Build stage
+FROM docker.io/library/python:3.12-alpine3.22 AS build-venv
+
+RUN apk update && \
+    apk add gcc g++ linux-headers \
+    musl-dev \
+    openblas-dev \
+    lapack-dev \
+    gfortran \
+    cmake \
+    make
+
+COPY ./src/recommendation/requirements-lightweight.txt requirements.txt
+
+RUN python -m venv venv && \
+    venv/bin/pip install --no-cache-dir --upgrade pip && \
+    venv/bin/pip install --no-cache-dir -r requirements.txt
+
+RUN venv/bin/opentelemetry-bootstrap -a install
+
+# Runtime stage
+FROM docker.io/library/python:3.12-alpine3.22
+
+RUN apk add --no-cache \
+    openblas \
+    lapack \
+    libstdc++ \
+    libgomp
+
+COPY --from=build-venv /venv/ /venv/
+
+WORKDIR /app
+
+# Original files
+COPY ./src/recommendation/demo_pb2_grpc.py demo_pb2_grpc.py
+COPY ./src/recommendation/demo_pb2.py demo_pb2.py
+COPY ./src/recommendation/logger.py logger.py
+COPY ./src/recommendation/metrics.py metrics.py
+COPY ./src/recommendation/recommendation_server.py recommendation_server.py
+
+# Two-tower recommender system files
+COPY ./src/recommendation/config.py config.py
+COPY ./src/recommendation/schemas.py schemas.py
+COPY ./src/recommendation/two_tower_model.py two_tower_model.py
+COPY ./src/recommendation/feature_store.py feature_store.py
+COPY ./src/recommendation/vector_db.py vector_db.py
+COPY ./src/recommendation/data_collector.py data_collector.py
+COPY ./src/recommendation/ranking_service.py ranking_service.py
+
+EXPOSE ${RECOMMENDATION_PORT}
+ENTRYPOINT [ "/venv/bin/opentelemetry-instrument", "/venv/bin/python", "recommendation_server.py" ]

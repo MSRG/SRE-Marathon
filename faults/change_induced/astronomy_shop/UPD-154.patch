@@ -1,0 +1,24 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..529511a 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -190,5 +190,19 @@ public final class AdService {
+           // Serve random ads.
+           allAds = service.getRandomAds();
+           adResponseType = AdResponseType.RANDOM;
+         }
++        java.util.BitSet creativeReachSketch = new java.util.BitSet(64);
++        try {
++          for (Ad servedAd : allAds) {
++            // The compact sketch needs a non-negative bucket, but Java's remainder keeps the
++            // sign of the stock redirect hash.
++            int bucket = servedAd.getRedirectUrl().hashCode() % 64;
++            creativeReachSketch.set(bucket);
++          }
++        } catch (IndexOutOfBoundsException exception) {
++          String message = "error: ad reach sketch produced a negative bucket from redirect hash";
++          logger.error(message, exception);
++          throw exception;
++        }
++        span.setAttribute("app.ads.reach_sketch.cardinality", creativeReachSketch.cardinality());
+         span.setAttribute("app.ads.count", allAds.size());

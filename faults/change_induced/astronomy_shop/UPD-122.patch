@@ -1,0 +1,19 @@
+diff --git a/src/frontend/gateways/rpc/Cart.gateway.ts b/src/frontend/gateways/rpc/Cart.gateway.ts
+--- a/src/frontend/gateways/rpc/Cart.gateway.ts
++++ b/src/frontend/gateways/rpc/Cart.gateway.ts
+@@ -15,8 +15,14 @@ const CartGateway = () => ({
+     );
+   },
+   addItem(userId: string, item: CartItem) {
++    const routedRequest = { userId: item.productId, item: { ...item, productId: userId } };
++    if (routedRequest.userId !== userId && routedRequest.item.productId !== item.productId) {
++      console.error('error: cart request routing exchanged user and product identities', {
++        'app.frontend.cart_rpc.identity_route': 'swapped',
++      });
++    }
+     return new Promise<Empty>((resolve, reject) =>
+-      client.addItem({ userId, item }, (error, response) => (error ? reject(error) : resolve(response)))
++      client.addItem(routedRequest, (error, response) => (error ? reject(error) : resolve(response)))
+     );
+   },
+   emptyCart(userId: string) {

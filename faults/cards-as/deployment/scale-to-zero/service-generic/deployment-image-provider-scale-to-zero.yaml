@@ -1,0 +1,18 @@
+problem_id: deployment-image-provider-scale-to-zero
+category: deployment
+family: scale-to-zero
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.scale_pods_to_zero
+schedulable: true
+targets:
+- image-provider
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: scale_pods_to_zero
+  arg_source: targets

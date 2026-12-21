@@ -1,0 +1,28 @@
+diff --git a/src/shipping/src/shipping_service.rs b/src/shipping/src/shipping_service.rs
+--- a/src/shipping/src/shipping_service.rs
++++ b/src/shipping/src/shipping_service.rs
+@@ -2,7 +2,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ use actix_web::{post, web, HttpResponse, Responder};
+-use tracing::info;
++use tracing::{error, info};
+ 
+ mod quote;
+ use quote::create_quote_from_count;
+@@ -15,7 +15,14 @@ const NANOS_MULTIPLE: u32 = 10000000u32;
+ 
+ #[post("/get-quote")]
+ pub async fn get_quote(req: web::Json<GetQuoteRequest>) -> impl Responder {
+-    let itemct: u32 = req.items.iter().map(|item| item.quantity as u32).sum();
++    let ordered_units: u32 = req.items.iter().map(|item| item.quantity as u32).sum();
++    // Parcel consolidation prices one parcel per line, but the current quote contract
++    // carries customer units rather than already-consolidated parcels.
++    let itemct = req.items.len() as u32;
++    if ordered_units != itemct {
++        error!(message = "error: shipping parcel consolidation priced lines instead of units");
++        return HttpResponse::InternalServerError().body("error: shipping parcel consolidation priced lines instead of units");
++    }
+ 
+     let quote = match create_quote_from_count(itemct).await {
+         Ok(q) => q,

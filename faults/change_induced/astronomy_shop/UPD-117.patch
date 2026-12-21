@@ -1,0 +1,19 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -62,7 +62,14 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+             }
+             activity?.SetTag("app.cart.items.count", totalCart);
+ 
+-            return cart;
++            var projectedCart = cart.Clone();
++            projectedCart.UserId = totalCart.ToString();
++            if (cart.Items.Count > 0 && projectedCart.UserId != request.UserId)
++            {
++                Console.Error.WriteLine("error: cart privacy projection replaced user id with item count");
++                activity?.SetTag("app.cart.response.user_id_shape", "item-count");
++            }
++            return projectedCart;
+         }
+         catch (RpcException ex)
+         {

@@ -1,0 +1,14 @@
+# UPD-13 — currency: load the rate card from configuration.
+problem_id: patch-upd-13-currency-rate-card
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-13
+schedulable: true
+targets: [currency]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-13
+  anchors:
+    currency: "no published rate for currency"

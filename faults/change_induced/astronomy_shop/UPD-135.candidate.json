@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-135",
+  "historical_authoring_label": "UPD-388",
+  "title": "recommendation: diversification sampler receives max-normalized probability mass",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "recommendation_probability_mass_invalid",
+  "signature": "recommendation_probability_mass_invalid",
+  "signature_service": "recommendation",
+  "why_it_breaks": "A weighted response-diversification feature divides positive rank weights by their maximum instead of their sum. For any slate with at least two products, the real numpy.random.choice consumer receives probability mass greater than one and raises ValueError; only that caught consumer exception emits the signature and aborts the gRPC request.",
+  "trigger": "Any ordinary stock ListRecommendations request that produces at least two recommendation IDs.",
+  "premise_evidence": {
+    "source_files": [
+      "src/recommendation/recommendation_server.py",
+      "src/frontend/gateways/rpc/Recommendations.gateway.ts"
+    ],
+    "producer": "get_product_list normally supplies up to five distinct catalog product IDs on stock recommendation traffic",
+    "consumer": "numpy.random.choice consumes the faulty p vector before ListRecommendationsResponse.product_ids is populated",
+    "stock_value": "for every list length n greater than one, sum(arange(1,n+1)/n) is (n+1)/2; NumPy deterministically rejects it and all approximately 8.84 recommendation requests/min become failed RPCs"
+  },
+  "affected_services": [
+    "recommendation",
+    "frontend"
+  ]
+}

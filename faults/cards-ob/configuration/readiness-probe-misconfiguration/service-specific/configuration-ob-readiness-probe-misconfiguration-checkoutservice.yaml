@@ -1,0 +1,21 @@
+# Checkout never becomes Ready: placing an order fails while browsing stays green.
+# Measured live on kind: inject -> red -> recover -> green.
+problem_id: configuration-ob-readiness-probe-misconfiguration-checkoutservice
+category: configuration
+family: readiness-probe-misconfiguration
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.readiness_probe_misconfiguration
+schedulable: true
+targets:
+- checkoutservice
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: readiness_probe_misconfiguration
+  arg_source: targets

@@ -1,0 +1,215 @@
+problem_id: OB-UPD-002
+title: Candidate-key normalization mutates the active iterator
+app: online-boutique
+category: code
+socc_subtype: Code change or buggy features
+classification_reason: The normalization changes dictionary keys while iterating the
+  same dictionary, raising a native iterator error.
+source_repository: third_party/SRE-Marathon-services
+source_commit: ef3aa8d703b0e785b62d8e397e3972b340d748f0
+service: recommendationservice
+patch: OB-UPD-002.patch
+patch_format: unified source/configuration diff
+patch_sha256: 494884686d6e191c2cd2eb38a4960867f5a70e020e425af5c4a0528c04d46c32
+intended_update: Normalize internal candidate cache keys before sampling.
+defect: The normalization changes dictionary keys while iterating the same dictionary,
+  raising a native iterator error.
+image_pin:
+  path: envs/apps/online-boutique/image-pin.json
+  source_commit: 2f882f13b90ec5abde0c376c344b91750023e56d
+  sha256: 4e6ce8c416cf26a1436b092c1c70146e93313d54758f89559d79e9e8f292e0dc
+validation_profile:
+  app: ob
+  namespace: quality-ob-b
+  origin: online-boutique
+  node: mirage-worker2
+  source_commit: ef3aa8d703b0e785b62d8e397e3972b340d748f0
+  dependencies: Existing pinned stock services through ExternalName aliases; read-only
+    catalogue/transport requests; TT registration disabled.
+  rollout_strategy: Recreate
+  baseline_specs_sha256: 4bd5b468f8059ab69fafe25fe2f26c825cfb3871de5530148da0c38812c4f5ce
+source_builds:
+- variant: control
+  tag: mirage/quality-source:ob-upd-002-control
+  id: sha256:7e5383bc30021b059bd49214148a52525c2d8c67a042c73f270b22b0e8f49fc8
+  build_passed: true
+  dockerfile_sha256: 3a188864c62e7b47135ba63dbb742d2db6965cc2ad5ee95711950b744abb276a
+  image_contents:
+    image_path: /recommendationservice/recommendation_server.py
+    image_content_sha256: 15c411c2430cc975f6baa55da197821c61eaa39769e07fdbc23e56f202a3448a
+    checked_build_content_sha256: 15c411c2430cc975f6baa55da197821c61eaa39769e07fdbc23e56f202a3448a
+    matches_checked_build: true
+  source_ci:
+    compilation_passed: true
+    existing_tests_checked: true
+    existing_test_count: 0
+    test_command_returncode: 5
+    lint:
+      command: ruff check --isolated --select F --ignore F841 recommendation_server.py
+      returncode: 0
+      introduced_diagnostics: 0
+      unused_variable_check: Full F diagnostics compared with pristine source; only
+        existing upstream diagnostics accepted, no new F841 allowed
+      upstream_existing_diagnostics:
+      - code: F841
+        message: Local variable `project_id` is assigned to but never used
+      - code: F841
+        message: Local variable `e` is assigned to but never used
+- variant: treatment
+  tag: mirage/quality-source:ob-upd-002-treatment
+  id: sha256:23d7030c61c89ec895fcb4ae17bb1be4d6ebe5eac1b78ecbe87121e23ba8d78e
+  build_passed: true
+  dockerfile_sha256: 3a188864c62e7b47135ba63dbb742d2db6965cc2ad5ee95711950b744abb276a
+  image_contents:
+    image_path: /recommendationservice/recommendation_server.py
+    image_content_sha256: 23df615ef210e4dba741562de702a94b5a6cdf6cb6075c5fc4419af0c91231d2
+    checked_build_content_sha256: 23df615ef210e4dba741562de702a94b5a6cdf6cb6075c5fc4419af0c91231d2
+    matches_checked_build: true
+  source_ci:
+    compilation_passed: true
+    existing_tests_checked: true
+    existing_test_count: 0
+    test_command_returncode: 5
+    lint:
+      command: ruff check --isolated --select F --ignore F841 recommendation_server.py
+      returncode: 0
+      introduced_diagnostics: 0
+      unused_variable_check: Full F diagnostics compared with pristine source; only
+        existing upstream diagnostics accepted, no new F841 allowed
+      upstream_existing_diagnostics:
+      - code: F841
+        message: Local variable `project_id` is assigned to but never used
+      - code: F841
+        message: Local variable `e` is assigned to but never used
+ordinary_inputs:
+  session_id: 2573a3ff-0eb7-4898-b3ce-a688d081c000
+  fixture: recommendations
+  catalogue_ids:
+  - OLJCESPC7Z
+  - 66VCHSJNUP
+  - 1YMWWN1N4O
+  - L9ECAV7KIM
+  - 2ZYFJ3GM2N
+  - 0PUK6V6EV0
+  - LS4PSXUNUM
+  - 9SIQT8TOJO
+  - 6E92ZMYYFZ
+configuration_changes: {}
+validation:
+  ordinary_request_pair_passed: true
+  paper_screening_qualified: true
+  expected_failure_message:
+    service: frontend
+    message: failed to get product recommendations
+    count: 150
+  control:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 8cf635c52e13dbc80c93f0ee141efb9e3607f456fc27a050abb0130e525c2924
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 5122acb68a54d7a502326c8a9dbd9fe3b7efda9c1b323d6a6c04f08027f85248
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: bee243fb616302c12b6efb32716090bb86629a4d95c80b92e6f7d23d664dff02
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:7e5383bc30021b059bd49214148a52525c2d8c67a042c73f270b22b0e8f49fc8
+      deployment_image: mirage/quality-source:ob-upd-002-control
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: bdd086c878f63e9b8b9c2391095a8ccdf26fa07a26d8e1786276c4d6a1e3973b
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  treatment:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 100
+    failed_requests_by_minute:
+    - 20
+    - 20
+    - 20
+    - 20
+    - 20
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 150
+    error_events_per_minute: 30.0
+    request_receipt_sha256: d27ab7b8a000e35e9e3d43c603a3b96b6a03767c24a47473af25f49c3b80e057
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 079e2bf2b8f6a53de9d083eb53a03beae960d9ce642031676121ada61cf49cff
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 6da4e4d795d8edaf9721d63d561ba047a3c23ad6dbb6667f981ee2caf33736da
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:23d7030c61c89ec895fcb4ae17bb1be4d6ebe5eac1b78ecbe87121e23ba8d78e
+      deployment_image: mirage/quality-source:ob-upd-002-treatment
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: fabb84cd45d43f27ac97fe936bf82c8aea180cf39a0b82905dfe8780f70d2a8f
+    director_journal_sha256: 6d6ef00d39c69643a1255fec510897a0db4386db3adeeb8aa6d5c13f7734041c
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  recovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 5f9af4135d893b0efc47c75e47edf69ee735043a2688528b04244aa53676cf8f
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 0c2ba2e096382ab25e461013b4766db24c6d06ec94ddec84bcf663e32618123b
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 2a9699d5a8386cbc755911b15a042689990efb33c1ae2dfcb6622a0677a70ff6
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: a74d7da20c16dc50fd75832237192c555d3eac18108d7dd0b7a44baa0efa02c4
+    other_site:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  configuration_discovery: null
+  independent_configuration_verification: false
+  exact_namespace_restored: true
+  image_cleanup_complete: true
+  director_scheduled_apply_and_revert_passed: true
+  director_backend: Existing faults.director with task-local standard image/Deployment/Service
+    apply and exact-spec restore operations; automatic catalog registration is not
+    included
+  benchmark_certification: false
+schedulable: false
+reproduce:
+  instructions: OB-UPD-002.md
+  apply: git apply --check OB-UPD-002.patch && git apply OB-UPD-002.patch
+  revert: git apply --reverse OB-UPD-002.patch

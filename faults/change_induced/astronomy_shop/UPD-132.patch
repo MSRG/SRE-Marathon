@@ -1,0 +1,24 @@
+diff --git a/src/quote/app/routes.php b/src/quote/app/routes.php
+--- a/src/quote/app/routes.php
++++ b/src/quote/app/routes.php
+@@ -56,9 +56,19 @@ return function (App $app) {
+         $jsonObject = $request->getParsedBody();
+ 
+         $data = calculateQuote($jsonObject);
+ 
+-        $payload = json_encode($data);
++        try {
++            $quoteEnvelope = array_merge($data, ['currencyCode' => 'USD']);
++        } catch (\TypeError $cause) {
++            $message = 'error: quote response envelope treated scalar amount as an associative array';
++            $logger->error($message, [
++                'app.quote.response_envelope.input_type' => gettype($data),
++            ]);
++            throw new \RuntimeException($message, 0, $cause);
++        }
++
++        $payload = json_encode($quoteEnvelope);
+         $response->getBody()->write($payload);
+ 
+         $span->addEvent('Quote processed, response sent back', [
+             'app.quote.cost.total' => $data

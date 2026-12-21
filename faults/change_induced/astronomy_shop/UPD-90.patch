@@ -1,0 +1,57 @@
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+index 9854531..91eb604 100644
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -3,10 +3,26 @@
+ 
+ import ProductCatalogGateway from '../gateways/rpc/ProductCatalog.gateway';
+ import CurrencyGateway from '../gateways/rpc/Currency.gateway';
+-import { Money } from '../protos/demo';
++import { Money, Product } from '../protos/demo';
+ 
+ const defaultCurrencyCode = 'USD';
+ 
++const attachStructuredProductData = (product: Product): Product => {
++  try {
++    const priceNanos =
++      BigInt(product.priceUsd?.units ?? 0) * BigInt(1_000_000_000) +
++      BigInt(product.priceUsd?.nanos ?? 0);
++    const structuredData = JSON.stringify({
++      type: 'Product',
++      sku: product.id,
++      priceNanos,
++    });
++    return { ...product, description: `${product.description}\n${structuredData}` };
++  } catch {
++    throw new TypeError('catalog structured data cannot serialize bigint price');
++  }
++};
++
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+     return !!currencyCode && currencyCode !== defaultCurrencyCode
+@@ -20,20 +36,20 @@ const ProductCatalogService = () => ({
+       productList.map(async product => {
+         const priceUsd = await this.getProductPrice(product.priceUsd!, currencyCode);
+ 
+-        return {
++        return attachStructuredProductData({
+           ...product,
+           priceUsd,
+-        };
++        });
+       })
+     );
+   },
+   async getProduct(id: string, currencyCode = 'USD') {
+     const product = await ProductCatalogGateway.getProduct(id);
+ 
+-    return {
++    return attachStructuredProductData({
+       ...product,
+       priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
+-    };
++    });
+   },
+ });
+ 

@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-ob-upd-028",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "scores = {sku: 1.0 / abs(prices[sku] - reference_price) for sku in filtered_products}"
+    ]
+  }
+}

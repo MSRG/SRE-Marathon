@@ -1,0 +1,32 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..741baa2 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -7,6 +7,7 @@
+ # Python
+ import os
+ import json
++import hashlib
+ from concurrent import futures
+ import random
+ 
+@@ -124,9 +125,17 @@ def get_product_reviews(request_product_id):
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
+         for row in records:
+-            logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
++            try:
++                avatar_color = hashlib.sha256(row[0]).hexdigest()[:6]
++            except TypeError as exc:
++                message = "review avatar cannot hash unencoded reviewer handle"
++                logger.error(message)
++                raise TypeError(message) from exc
++
++            display_name = f"{row[0]} [avatar #{avatar_color}]"
++            logger.info(f"  username: {display_name}, description: {row[1]}, score: {str(row[2])}")
+             product_reviews.product_reviews.add(
+-                    username=row[0],
++                    username=display_name,
+                     description=row[1],
+                     score=str(row[2])
+             )

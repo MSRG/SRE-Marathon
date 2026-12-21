@@ -1,0 +1,12 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/resources/application.yml b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+--- a/train-ticket/ts-gateway-service/src/main/resources/application.yml
++++ b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+@@ -194,7 +194,7 @@
+             - Path=/api/v1/travelplanservice/**
+ 
+         - id: travel
+-          uri: lb://${TRAVEL_SERVICE_HOST:ts-travel-service}
++          uri: https://${TRAVEL_SERVICE_HOST:ts-travel-service}:12346
+           predicates:
+             - Path=/api/v1/travelservice/**
+ 

@@ -1,0 +1,229 @@
+diff --git a/src/product-catalog/Dockerfile b/src/product-catalog/Dockerfile
+index d41665d..bb44257 100644
+--- a/src/product-catalog/Dockerfile
++++ b/src/product-catalog/Dockerfile
+@@ -12,9 +12,10 @@ COPY ./src/product-catalog/go.sum go.sum
+ RUN go mod download
+ 
+ COPY ./src/product-catalog/genproto/oteldemo/ genproto/oteldemo/
++COPY ./src/product-catalog/catalog.go catalog.go
+ COPY ./src/product-catalog/main.go main.go
+ 
+-RUN CGO_ENABLED=0 GOOS=linux GO111MODULE=on go build -ldflags "-s -w" -o product-catalog main.go
++RUN CGO_ENABLED=0 GOOS=linux GO111MODULE=on go build -ldflags "-s -w" -o product-catalog .
+ 
+ FROM gcr.io/distroless/static-debian12:nonroot
+ 
+diff --git a/src/product-catalog/README.md b/src/product-catalog/README.md
+index ca4970d..8031150 100644
+--- a/src/product-catalog/README.md
++++ b/src/product-catalog/README.md
+@@ -7,6 +7,21 @@ When this service is run the output should be similar to the following
+ {"message":"starting grpc server at :3550","severity":"info","timestamp":"2022-06-02T23:54:10.191849078Z"}
+ ```
+ 
++## Configuration
++
++| Environment variable | Default | Description |
++|---|---|---|
++| `PRODUCT_CATALOG_PORT` | — | Port the gRPC server listens on |
++| `PRODUCT_CATALOG_PAGE_SIZE` | `100` | Catalog rows read per listing query |
++
++## Storefront listing rule
++
++`catalog.products` is seeded ahead of a product launch, so not every row in the table is a row the
++storefront may sell. A row is *listed* once it is filed under a department the storefront
++navigation shows and it carries a listed price. The rule is applied by every storefront read —
++`ListProducts`, `SearchProducts` and `GetProduct` alike — so that an unlaunched row cannot be
++reached by a direct product link either. An unlisted id is reported as `NOT_FOUND`.
++
+ ## Local Build
+ 
+ To build the service binary, run:
+diff --git a/src/product-catalog/catalog.go b/src/product-catalog/catalog.go
+new file mode 100644
+index 0000000..744834c
+--- /dev/null
++++ b/src/product-catalog/catalog.go
+@@ -0,0 +1,74 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++package main
++
++import (
++	"context"
++	"fmt"
++	"os"
++	"strconv"
++	"sync"
++
++	pb "github.com/opentelemetry/opentelemetry-demo/src/product-catalog/genproto/oteldemo"
++)
++
++// productColumns is the column list shared by every catalog read, in the order
++// the row scanners expect to receive them.
++const productColumns = "p.id, p.name, p.description, p.picture, " +
++	"p.price_currency_code, p.price_units, p.price_nanos, p.categories"
++
++// storefrontDepartments is the list of departments the storefront navigation
++// shows, comma delimited. Keep in sync with the storefront department menu.
++const storefrontDepartments = "accessories,assembly,binoculars,books,flashlights,telescopes,travel"
++
++// listedProductFilter restricts a catalog read to the rows the storefront is
++// allowed to sell. Rows are seeded ahead of a product launch, so the table also
++// holds rows that are filed under a department the storefront does not show yet
++// and rows that do not carry a listed price. Both halves of a pb.Money price
++// count as a price, so a sub-dollar row (units 0, nanos set) still lists.
++//
++// The rule lives in SQL rather than in Go because it has to run before
++// LIMIT/OFFSET: dropping rows from a page after it has been fetched hands back
++// short pages and breaks the paging arithmetic. $1 is storefrontDepartments;
++// callers add their own predicates from $2 onwards.
++const listedProductFilter = "p.categories = ANY(string_to_array($1, ',')) " +
++	"AND (p.price_units > 0 OR p.price_nanos > 0)"
++
++// defaultCatalogPageSize is how many catalog rows one listing query reads when
++// PRODUCT_CATALOG_PAGE_SIZE is not set.
++const defaultCatalogPageSize = 100
++
++// catalogPageSize resolves the listing page size once per process, so that a
++// deployment can trade listing latency against database memory.
++var catalogPageSize = sync.OnceValue(func() int {
++	value, present := os.LookupEnv("PRODUCT_CATALOG_PAGE_SIZE")
++	if !present {
++		return defaultCatalogPageSize
++	}
++
++	size, err := strconv.Atoi(value)
++	if err != nil || size <= 0 {
++		logger.Warn(fmt.Sprintf("Invalid Catalog Page Size: %q, using %d", value, defaultCatalogPageSize))
++		return defaultCatalogPageSize
++	}
++
++	return size
++})
++
++// fetchProductPage reads a single page of listed catalog rows, ordered by
++// product id so that consecutive pages never overlap.
++func fetchProductPage(ctx context.Context, limit, offset int) ([]*pb.Product, error) {
++	rows, err := db.QueryContext(ctx, `
++		SELECT `+productColumns+`
++		FROM catalog.products p
++		WHERE `+listedProductFilter+`
++		ORDER BY p.id
++		LIMIT $2 OFFSET $3
++	`, storefrontDepartments, limit, offset)
++	if err != nil {
++		return nil, fmt.Errorf("failed to query products: %w", err)
++	}
++	defer rows.Close()
++
++	return getProductsFromRows(ctx, rows)
++}
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..8f9af45 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -270,21 +270,23 @@ func loadProductsFromDB(ctx context.Context) ([]*pb.Product, error) {
+ 		return nil, fmt.Errorf("database connection not initialized")
+ 	}
+ 
+-	// Query all products with categories
+-	rows, err := db.QueryContext(ctx, `
+-		SELECT p.id, p.name, p.description, p.picture, 
+-		       p.price_currency_code, p.price_units, p.price_nanos, p.categories
+-		FROM catalog.products p
+-		ORDER BY p.id
+-	`)
+-	if err != nil {
+-		return nil, fmt.Errorf("failed to query products: %w", err)
+-	}
+-	defer rows.Close()
++	// Read the catalog one page at a time so that a growing catalog never has
++	// to be materialized by a single query
++	pageSize := catalogPageSize()
+ 
+-	products, err := getProductsFromRows(ctx, rows)
+-	if err != nil {
+-		return nil, fmt.Errorf("failed to get products from rows: %w", err)
++	var products []*pb.Product
++	for offset := 0; ; offset += pageSize {
++		page, err := fetchProductPage(ctx, pageSize, offset)
++		if err != nil {
++			return nil, fmt.Errorf("failed to read catalog page at offset %d: %w", offset, err)
++		}
++
++		products = append(products, page...)
++
++		// A page shorter than the page size is the last page of the catalog
++		if len(page) < pageSize {
++			break
++		}
+ 	}
+ 
+ 	return products, nil
+@@ -295,15 +297,15 @@ func searchProductsFromDB(ctx context.Context, query string) ([]*pb.Product, err
+ 		return nil, fmt.Errorf("database connection not initialized")
+ 	}
+ 
+-	// Query products matching search query in name or description
++	// Query listed products matching search query in name or description
+ 	searchPattern := "%" + strings.ToLower(query) + "%"
+ 	rows, err := db.QueryContext(ctx, `
+-		SELECT p.id, p.name, p.description, p.picture, 
+-		       p.price_currency_code, p.price_units, p.price_nanos, p.categories
++		SELECT `+productColumns+`
+ 		FROM catalog.products p
+-		WHERE LOWER(p.name) LIKE $1 OR LOWER(p.description) LIKE $1
++		WHERE `+listedProductFilter+`
++		  AND (LOWER(p.name) LIKE $2 OR LOWER(p.description) LIKE $2)
+ 		ORDER BY p.id
+-	`, searchPattern)
++	`, storefrontDepartments, searchPattern)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("failed to query products: %w", err)
+ 	}
+@@ -322,13 +324,15 @@ func getProductFromDB(ctx context.Context, productID string) (*pb.Product, error
+ 		return nil, fmt.Errorf("database connection not initialized")
+ 	}
+ 
+-	// Query single product by ID
++	// Query single listed product by ID. The product page is a storefront
++	// surface too, so a row the storefront does not list must not be reachable
++	// by direct link either
+ 	row := db.QueryRowContext(ctx, `
+-		SELECT p.id, p.name, p.description, p.picture, 
+-		       p.price_currency_code, p.price_units, p.price_nanos, p.categories
++		SELECT `+productColumns+`
+ 		FROM catalog.products p
+-		WHERE p.id = $1
+-	`, productID)
++		WHERE `+listedProductFilter+`
++		  AND p.id = $2
++	`, storefrontDepartments, productID)
+ 
+ 	var id, name, description, picture, currencyCode, categoriesStr string
+ 	var units int64
+@@ -425,6 +429,7 @@ func (p *productCatalog) ListProducts(ctx context.Context, req *pb.Empty) (*pb.L
+ 
+ 	span.SetAttributes(
+ 		attribute.Int("app.products.count", len(products)),
++		attribute.Int("app.catalog.page_size", catalogPageSize()),
+ 	)
+ 	return &pb.ListProductsResponse{Products: products}, nil
+ }
+@@ -448,6 +453,14 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		msg := fmt.Sprintf("Product Not Found: %s", req.Id)
+ 		span.SetStatus(otelcodes.Error, msg)
+ 		span.AddEvent(msg)
++
++		logger.LogAttrs(
++			ctx,
++			slog.LevelError, msg,
++			slog.String("app.product.id", req.Id),
++			slog.String("error", err.Error()),
++		)
++
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 

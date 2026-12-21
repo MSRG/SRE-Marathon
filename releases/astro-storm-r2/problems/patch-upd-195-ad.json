@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-195-ad",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "String signature = \"ad disclosure expansion invalidated the active creative iterator\";"
+    ]
+  }
+}

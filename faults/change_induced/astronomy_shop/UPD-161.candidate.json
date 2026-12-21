@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-161",
+  "historical_authoring_label": "UPD-406",
+  "title": "ad: attribution index compares redirect strings by object identity",
+  "socc_subtype": "Code change or buggy features",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "ad attribution identity index replaced selected creatives with defaults",
+  "signature": "error: ad attribution identity index replaced selected creatives with defaults",
+  "signature_service": "ad",
+  "why_it_breaks": "The producer indexes each selected creative under its redirect String object, while hydration constructs an equal-valued new String. IdentityHashMap ignores value equality, so every lookup misses and materializes a default blank Ad; the concrete empty-redirect invariant now logs and rejects the RPC, yielding multi-layer evidence on every stock request instead of one low-margin silent event.",
+  "trigger": "Every stock targeted or random GetAds request because each selected redirect is looked up through a fresh String object.",
+  "premise_evidence": [
+    {
+      "source": "src/ad/src/main/java/oteldemo/AdService.java",
+      "evidence": "Targeted and random paths produce protobuf Ad objects whose redirectUrl values identify all selected stock creatives."
+    },
+    {
+      "source": "src/frontend/pages/api/data.ts",
+      "evidence": "The product-detail data path consumes the ad RPC and observes its propagated INTERNAL error."
+    }
+  ],
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad attribution identity index replaced selected creatives with defaults",
+    "original_patch_sha256": "bb6e39072886034969418683e51c816b4a48564a0dc3a3af904b397351e87e33",
+    "original_candidate_sha256": "1c6e144a137e2b31a61ff031fb5937d0a52b745a69350c2d8cd456358cfa0065",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

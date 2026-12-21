@@ -1,0 +1,12 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -82,7 +82,7 @@
+         logger.info("[Recv ListRecommendations] product_ids={}".format(prod_list))
+         # build and return response
+         response = demo_pb2.ListRecommendationsResponse()
+-        response.product_ids.extend(prod_list)
++        response.product_ids.extend([p + "/v2" for p in prod_list])
+         return response
+ 
+     def Check(self, request, context):

@@ -1,0 +1,40 @@
+[project]
+name = "sre-marathon"
+version = "0.1.0"
+description = "SRE-Marathon — a continuous, change-driven benchmark for autonomous site reliability agents"
+requires-python = ">=3.12"
+dependencies = [
+    "sregym",
+    "kubernetes>=30.1.0",
+    "pyyaml>=6.0",
+    "pydantic>=2.7",
+    "mcp>=2,<3",
+    "uvicorn>=0.52",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "pre-commit>=3.7",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+sregym = { path = "third_party/sregym", editable = true }
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = ["third_party"]
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "B", "SIM", "I"]
+ignore = ["E501", "B008", "SIM102"]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
+pythonpath = [".", "envs/apps/astronomy-shop"]
+testpaths = ["tests"]

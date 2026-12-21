@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-110",
+  "historical_authoring_label": "UPD-151",
+  "title": "frontend: link hydration replaces the opaque product ID with an API path",
+  "socc_subtype": "Backward code compatibility",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.product_id.shape",
+  "signature": "error: product detail link hydration replaced the opaque product id",
+  "signature_service": "frontend",
+  "why_it_breaks": "A HATEOAS-style response refactor stores the resource link in Product.id instead of adding a separate link field. Cart and recommendation consumers propagate the path where the protobuf contract requires the original opaque ID.",
+  "trigger": "Any stock GET /api/products/{productId} request.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/pages/api/products/[productId]/index.ts",
+      "src/frontend/pages/product/[productId]/index.tsx",
+      "src/frontend/pages/api/cart.ts"
+    ],
+    "producer": "ProductCatalogService.getProduct returns Product.id equal to the requested opaque ID",
+    "consumer": "the detail API overwrites id with a route, while cart and product links consume id as the catalog key",
+    "stock_value": "2ZYFJ3GM2N becomes /api/products/2ZYFJ3GM2N"
+  },
+  "affected_services": [
+    "frontend",
+    "cart",
+    "recommendation"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product detail link hydration replaced the opaque product id",
+    "original_patch_sha256": "84d00cc2157edf6f19ec14f836acfc6ccdb94d86473ae5b7cd32f241593254fb",
+    "original_candidate_sha256": "7d62930a752409442dfa6d42881fe77e3976efec908c36cae6d35cc399fa9654",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,14 @@
+# UPD-82 (historical UPD-123) — product-reviews: histogram indexes numeric buckets with serialized scores.
+problem_id: patch-upd-82-review-histogram-score
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-82
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-82
+  anchors:
+    product-reviews: "review histogram cannot index numeric buckets with serialized score"

@@ -1,0 +1,17 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-126-checkout
+category: code-bug
+scope: code-patch
+sites:
+- z-a
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-126
+schedulable: true
+targets:
+- checkout
+mechanism:
+  kind: code-patch
+  patch_id: UPD-126
+  anchors:
+    checkout: app.checkout.cart_snapshot.item_state

@@ -1,0 +1,13 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -69,6 +69,9 @@
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         max_responses = 5
++        import uuid
++        UUID_TEXT_LENGTH = 8
++        random.seed(uuid.UUID(request.user_id[:UUID_TEXT_LENGTH]).int)
+         # fetch list of products from product catalog stub
+         cat_response = product_catalog_stub.ListProducts(demo_pb2.Empty())
+         product_ids = [x.id for x in cat_response.products]

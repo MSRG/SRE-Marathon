@@ -1,0 +1,43 @@
+diff --git a/src/recommendation/serving/ranker.py b/src/recommendation/serving/ranker.py
+index d9e373a..b0a944e 100644
+--- a/src/recommendation/serving/ranker.py
++++ b/src/recommendation/serving/ranker.py
+@@ -22,7 +22,7 @@ class PersonalizedRanker:
+         self,
+         candidates: List[Tuple[str, float]],
+         context: Dict = None
+-    ) -> List[str]:
++    ) -> List[Dict]:
+         """
+         Re-rank candidates with contextual information.
+         
+@@ -31,11 +31,14 @@ class PersonalizedRanker:
+             context: Additional context (time, location, device, etc.)
+             
+         Returns:
+-            Re-ranked list of product IDs
++            Re-ranked products with their final model confidence
+         """
+         if not context:
+             # No additional context, return as-is
+-            return [product_id for product_id, _ in candidates]
++            return [
++                {"product_id": product_id, "model_confidence": score}
++                for product_id, score in candidates
++            ]
+         
+         # Apply business rules and re-ranking
+         ranked_candidates = []
+@@ -60,7 +63,11 @@ class PersonalizedRanker:
+         # Sort by final score
+         ranked_candidates.sort(key=lambda x: x[1], reverse=True)
+         
+-        return [product_id for product_id, _, _ in ranked_candidates]
++        # Keep the adjusted score so callers can compare ranker versions during the rollout.
++        return [
++            {"product_id": product_id, "model_confidence": score}
++            for product_id, score, _ in ranked_candidates
++        ]
+     
+     def _get_product_category(self, product_id: str) -> str:
+         """Get product category (mock)"""

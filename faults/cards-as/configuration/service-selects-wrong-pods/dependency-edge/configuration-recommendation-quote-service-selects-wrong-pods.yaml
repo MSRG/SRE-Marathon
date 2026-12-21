@@ -1,0 +1,19 @@
+problem_id: configuration-recommendation-quote-service-selects-wrong-pods
+category: configuration
+family: service-selects-wrong-pods
+scope: dependency-edge
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.service_selects_wrong_pods
+schedulable: true
+targets:
+- recommendation
+- quote
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: service_selects_wrong_pods
+  arg_source: targets

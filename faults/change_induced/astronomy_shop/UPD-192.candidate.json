@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-192",
+  "historical_authoring_label": "UPD-391",
+  "title": "ad: creative checksum tags hash only one byte of the copy",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "ad copy checksum consumed only one byte of the creative text",
+  "signature": "error: ad copy checksum consumed only one byte of the creative text",
+  "signature_service": "ad",
+  "why_it_breaks": "The response-tagging feature passes String.hashCode() to CRC32.update(int), whose integer overload consumes only the low eight bits. Every emitted crc32 tag therefore describes one derived byte instead of the UTF-8 creative copy that downstream caches use as the revision identity.",
+  "trigger": "Run any stock targeted, fallback, or non-targeted ad request.",
+  "premise_evidence": "AdService always reaches response construction with one or more checked-in creatives, and the transformed list is passed to the real AdResponse protobuf sink. Recomputing CRC32 over each seeded UTF-8 text disagrees for all seven creatives; one signature per concretely mistagged response record yields about 1.57 events per measured ad RPC, conservatively above the strict L3 rate.",
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad copy checksum consumed only one byte of the creative text",
+    "original_patch_sha256": "fca9b4bfaae4b496b5c1871ef7a4e6f9a5ccc158dd71413562df92b149af9bd8",
+    "original_candidate_sha256": "2f02836937d68cffedc8e4a37349eabda9b3c6971504702301d10f34c6275c4f",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,98 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index bf397ca..7877be6 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -504,21 +504,79 @@ func (cs *checkout) emptyUserCart(ctx context.Context, userID string) error {
+ }
+ 
+ func (cs *checkout) prepOrderItems(ctx context.Context, items []*pb.CartItem, userCurrency string) ([]*pb.OrderItem, error) {
+-	out := make([]*pb.OrderItem, len(items))
+-
+-	for i, item := range items {
+-		product, err := cs.productCatalogSvcClient.GetProduct(ctx, &pb.GetProductRequest{Id: item.GetProductId()})
+-		if err != nil {
+-			return nil, fmt.Errorf("failed to get product #%q", item.GetProductId())
+-		}
+-		price, err := cs.convertCurrency(ctx, product.GetPriceUsd(), userCurrency)
+-		if err != nil {
+-			return nil, fmt.Errorf("failed to convert price of %q to %s", item.GetProductId(), userCurrency)
+-		}
+-		out[i] = &pb.OrderItem{
+-			Item: item,
+-			Cost: price}
++	type enrichmentResult struct {
++		index int
++		item  *pb.OrderItem
++		err   error
++	}
++
++	// Enrich independent cart lines concurrently and preserve their original indexes.
++	// The fan-in waits for producers before it starts receiving from an unbuffered channel.
++	results := make(chan enrichmentResult)
++	readyToSend := make(chan struct{}, len(items))
++	cancelFanIn := make(chan struct{})
++	var workers sync.WaitGroup
++	const message = "error: checkout parallel enrichment waited before draining results"
++
++	for index, cartItem := range items {
++		workers.Add(1)
++		go func(index int, cartItem *pb.CartItem) {
++			defer workers.Done()
++
++			result := enrichmentResult{index: index}
++			product, err := cs.productCatalogSvcClient.GetProduct(
++				ctx, &pb.GetProductRequest{Id: cartItem.GetProductId()})
++			if err != nil {
++				result.err = fmt.Errorf("failed to get product #%q", cartItem.GetProductId())
++			} else {
++				var price *pb.Money
++				price, err = cs.convertCurrency(ctx, product.GetPriceUsd(), userCurrency)
++				if err != nil {
++					result.err = fmt.Errorf(
++						"failed to convert price of %q to %s", cartItem.GetProductId(), userCurrency)
++				} else {
++					result.item = &pb.OrderItem{Item: cartItem, Cost: price}
++				}
++			}
++
++			// This buffered barrier proves the upstream work is complete and this worker
++			// is immediately entering the result send before the coordinator starts timing.
++			readyToSend <- struct{}{}
++			select {
++			case results <- result:
++			case <-cancelFanIn:
++				logger.Error(fmt.Sprintf(
++					"%s: producer for %q remained blocked", message, cartItem.GetProductId()))
++			}
++		}(index, cartItem)
++	}
++
++	for range items {
++		<-readyToSend
++	}
++	workersDone := make(chan struct{})
++	go func() {
++		workers.Wait()
++		close(workersDone)
++	}()
++
++	select {
++	case <-workersDone:
++	case <-time.After(100 * time.Millisecond):
++		logger.Error(fmt.Sprintf("%s: coordinator timed out with %d pending results", message, len(items)))
++		close(cancelFanIn)
++		<-workersDone
++		return nil, fmt.Errorf("%s", message)
+ 	}
++
++	close(results)
++	out := make([]*pb.OrderItem, len(items))
++	for result := range results {
++		if result.err != nil {
++			return nil, result.err
++		}
++		out[result.index] = result.item
++	}
+ 	return out, nil
+ }
+ 

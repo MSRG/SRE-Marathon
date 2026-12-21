@@ -1,0 +1,859 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index d3a5e1f..7f79ae9 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -13,7 +13,6 @@ import (
+ 	"net/http"
+ 	"os"
+ 	"os/signal"
+-	"strconv"
+ 	"sync"
+ 	"syscall"
+ 	"time"
+@@ -369,16 +368,26 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
+ 	}
+ 	span.AddEvent("prepared")
+ 
+-	total := &pb.Money{CurrencyCode: req.UserCurrency,
+-		Units: 0,
+-		Nanos: 0}
+-	total = money.Must(money.Sum(total, prep.shippingCostLocalized))
+-	for _, it := range prep.orderItems {
+-		multPrice := money.MultiplySlow(it.Cost, uint32(it.GetItem().GetQuantity()))
+-		total = money.Must(money.Sum(total, multPrice))
++	totals := summarizeOrderTotals(prep)
++
++	// The card, the confirmation, the receipt and the order record all carry
++	// this one amount, so it is audited here, before any of them sees it.
++	if err = auditOrderTotals(totals, req.UserCurrency); err != nil {
++		logger.LogAttrs(
++			ctx,
++			slog.LevelError, fmt.Sprintf("order total audit failed: %v", err),
++			slog.String("app.order.id", orderID.String()),
++			slog.String("app.user.currency", req.UserCurrency),
++			slog.String("app.order.currency.code", totals.currencyCode),
++			slog.Float64("app.order.items.amount", money.ToFloat(totals.itemSubtotal)),
++			slog.Float64("app.shipping.amount", money.ToFloat(totals.shippingCost)),
++			slog.Float64("app.order.amount", money.ToFloat(totals.grandTotal)),
++			slog.Int("app.order.items.count", len(prep.orderItems)),
++		)
++		return nil, status.Errorf(codes.Internal, "order total audit failed: %v", err)
+ 	}
+ 
+-	txID, err := cs.chargeCard(ctx, total, req.CreditCard)
++	txID, err := cs.chargeCard(ctx, totals.grandTotal, req.CreditCard)
+ 	if err != nil {
+ 		return nil, status.Errorf(codes.Internal, "failed to charge card: %+v", err)
+ 	}
+@@ -408,13 +417,12 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
+ 		Items:              prep.orderItems,
+ 	}
+ 
+-	shippingCostFloat, _ := strconv.ParseFloat(fmt.Sprintf("%d.%02d", prep.shippingCostLocalized.GetUnits(), prep.shippingCostLocalized.GetNanos()/1000000000), 64)
+-	totalPriceFloat, _ := strconv.ParseFloat(fmt.Sprintf("%d.%02d", total.GetUnits(), total.GetNanos()/1000000000), 64)
+-
+ 	span.SetAttributes(
+ 		attribute.String("app.order.id", orderID.String()),
+-		attribute.Float64("app.shipping.amount", shippingCostFloat),
+-		attribute.Float64("app.order.amount", totalPriceFloat),
++		attribute.String("app.order.currency.code", totals.currencyCode),
++		attribute.Float64("app.shipping.amount", money.ToFloat(totals.shippingCost)),
++		attribute.Float64("app.order.items.amount", money.ToFloat(totals.itemSubtotal)),
++		attribute.Float64("app.order.amount", money.ToFloat(totals.grandTotal)),
+ 		attribute.Int("app.order.items.count", len(prep.orderItems)),
+ 		shippingTrackingAttribute,
+ 	)
+@@ -422,8 +430,10 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
+ 		ctx,
+ 		slog.LevelInfo, "order placed",
+ 		slog.String("app.order.id", orderID.String()),
+-		slog.Float64("app.shipping.amount", shippingCostFloat),
+-		slog.Float64("app.order.amount", totalPriceFloat),
++		slog.String("app.order.currency.code", totals.currencyCode),
++		slog.Float64("app.shipping.amount", money.ToFloat(totals.shippingCost)),
++		slog.Float64("app.order.items.amount", money.ToFloat(totals.itemSubtotal)),
++		slog.Float64("app.order.amount", money.ToFloat(totals.grandTotal)),
+ 		slog.Int("app.order.items.count", len(prep.orderItems)),
+ 		slog.String("app.shipping.tracking.id", shippingTrackingID),
+ 	)
+@@ -449,6 +459,84 @@ type orderPrep struct {
+ 	orderItems            []*pb.OrderItem
+ 	cartItems             []*pb.CartItem
+ 	shippingCostLocalized *pb.Money
++	currencyCode          string
++}
++
++// orderLine is one line of an order the way the customer sees it: the ordered
++// item, and what that item costs at the ordered quantity.
++type orderLine struct {
++	item  *pb.OrderItem
++	total *pb.Money
++}
++
++// orderTotals is the currency aware breakdown of an order, reported on the
++// checkout span, the order confirmation and the order log record.
++type orderTotals struct {
++	currencyCode string
++	lines        []orderLine
++	itemSubtotal *pb.Money
++	shippingCost *pb.Money
++	grandTotal   *pb.Money
++}
++
++// summarizeOrderTotals adds up the order items and the localized shipping cost
++// of a prepared order in the settlement currency of that order.
++func summarizeOrderTotals(prep orderPrep) orderTotals {
++	lines := make([]orderLine, 0, len(prep.orderItems))
++	itemSubtotal := &pb.Money{CurrencyCode: prep.currencyCode}
++	for i, it := range prep.orderItems {
++		lineTotal := money.MultiplySlow(it.GetCost(), uint32(it.GetItem().GetQuantity()))
++		lines = append(lines, orderLine{item: it, total: lineTotal})
++		if i == 0 {
++			// money.Sum carries against the units of the amounts it is given,
++			// so the subtotal is folded from the first line rather than from a
++			// zero amount.
++			itemSubtotal = lineTotal
++			continue
++		}
++		itemSubtotal = money.Must(money.Sum(itemSubtotal, lineTotal))
++	}
++
++	return orderTotals{
++		currencyCode: prep.currencyCode,
++		lines:        lines,
++		itemSubtotal: itemSubtotal,
++		shippingCost: prep.shippingCostLocalized,
++		grandTotal:   money.Must(money.Sum(itemSubtotal, prep.shippingCostLocalized)),
++	}
++}
++
++// auditOrderTotals checks a summarized order before anything is charged. The
++// grand total is what reaches the card, the confirmation and the order record,
++// while what the customer agreed to is the line totals and the shipping cost.
++// The two have to be denominated in the currency the customer was quoted in,
++// and they have to add up in the minor unit of that currency, which is the
++// precision an order is billed and disputed in. An order that does not
++// reconcile is rejected rather than settled.
++func auditOrderTotals(totals orderTotals, quotedCurrency string) error {
++	if quoted := money.NormalizeCode(quotedCurrency); quoted != "" && quoted != totals.currencyCode {
++		return fmt.Errorf("order total is denominated in %s but the customer was quoted in %s",
++			totals.currencyCode, quoted)
++	}
++	if code := totals.shippingCost.GetCurrencyCode(); code != totals.currencyCode {
++		return fmt.Errorf("shipping cost is priced in %s but the order settles in %s",
++			code, totals.currencyCode)
++	}
++
++	itemized := money.MinorAmount(totals.shippingCost)
++	for _, line := range totals.lines {
++		if code := line.total.GetCurrencyCode(); code != totals.currencyCode {
++			return fmt.Errorf("line item %q is priced in %s but the order settles in %s",
++				line.item.GetItem().GetProductId(), code, totals.currencyCode)
++		}
++		itemized += money.MinorAmount(line.total)
++	}
++
++	if settled := money.MinorAmount(totals.grandTotal); settled != itemized {
++		return fmt.Errorf("order settles at %d %s minor units but its %d line totals plus shipping add up to %d",
++			settled, totals.currencyCode, len(totals.lines), itemized)
++	}
++	return nil
+ }
+ 
+ func (cs *checkout) prepareOrderItemsAndShippingQuoteFromCart(ctx context.Context, userID, userCurrency string, address *pb.Address) (orderPrep, error) {
+@@ -457,6 +545,11 @@ func (cs *checkout) prepareOrderItemsAndShippingQuoteFromCart(ctx context.Contex
+ 	defer span.End()
+ 
+ 	var out orderPrep
++	// Item prices, the shipping quote and the order total are summed into one
++	// order total, so the settlement currency is resolved once up front and
++	// used for every conversion of this order.
++	out.currencyCode = money.SettlementCurrency(userCurrency)
++
+ 	cartItems, err := cs.getUserCart(ctx, userID)
+ 	if err != nil {
+ 		return out, fmt.Errorf("cart failure: %+v", err)
+@@ -464,7 +557,7 @@ func (cs *checkout) prepareOrderItemsAndShippingQuoteFromCart(ctx context.Contex
+ 	if len(cartItems) == 0 {
+ 		cs.metrics.emptyCartCheckouts.Add(ctx, 1)
+ 	}
+-	orderItems, err := cs.prepOrderItems(ctx, cartItems, userCurrency)
++	orderItems, err := cs.prepOrderItems(ctx, cartItems, out.currencyCode)
+ 	if err != nil {
+ 		return out, fmt.Errorf("failed to prepare order: %+v", err)
+ 	}
+@@ -472,7 +565,7 @@ func (cs *checkout) prepareOrderItemsAndShippingQuoteFromCart(ctx context.Contex
+ 	if err != nil {
+ 		return out, fmt.Errorf("shipping quote failure: %+v", err)
+ 	}
+-	shippingPrice, err := cs.convertCurrency(ctx, shippingUSD, userCurrency)
++	shippingPrice, err := cs.convertCurrency(ctx, shippingUSD, out.currencyCode)
+ 	if err != nil {
+ 		return out, fmt.Errorf("failed to convert shipping cost to currency: %+v", err)
+ 	}
+@@ -485,10 +578,10 @@ func (cs *checkout) prepareOrderItemsAndShippingQuoteFromCart(ctx context.Contex
+ 	for _, ci := range cartItems {
+ 		totalCart += ci.Quantity
+ 	}
+-	shippingCostFloat, _ := strconv.ParseFloat(fmt.Sprintf("%d.%02d", shippingPrice.GetUnits(), shippingPrice.GetNanos()/1000000000), 64)
+ 
+ 	span.SetAttributes(
+-		attribute.Float64("app.shipping.amount", shippingCostFloat),
++		attribute.String("app.order.currency.code", out.currencyCode),
++		attribute.Float64("app.shipping.amount", money.ToFloat(shippingPrice)),
+ 		attribute.Int("app.cart.items.count", int(totalCart)),
+ 		attribute.Int("app.order.items.count", len(orderItems)),
+ 	)
+diff --git a/src/checkout/main_test.go b/src/checkout/main_test.go
+new file mode 100644
+index 0000000..b45acc0
+--- /dev/null
++++ b/src/checkout/main_test.go
+@@ -0,0 +1,83 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++package main
++
++import (
++	"testing"
++
++	pb "github.com/open-telemetry/opentelemetry-demo/src/checkout/genproto/oteldemo"
++)
++
++func testMoney(currencyCode string, units int64, nanos int32) *pb.Money {
++	return &pb.Money{CurrencyCode: currencyCode, Units: units, Nanos: nanos}
++}
++
++// testLine builds one order line: quantity units of a product priced at cost,
++// with the line total the customer is shown for it.
++func testLine(productID string, quantity int32, cost, total *pb.Money) orderLine {
++	return orderLine{
++		item: &pb.OrderItem{
++			Item: &pb.CartItem{ProductId: productID, Quantity: quantity},
++			Cost: cost,
++		},
++		total: total,
++	}
++}
++
++func TestAuditOrderTotals(t *testing.T) {
++	usd := func(units int64, nanos int32) *pb.Money { return testMoney("USD", units, nanos) }
++
++	// One telescope at 101.96 and two lens kits at 21.95, shipped for 8.99.
++	reconciling := orderTotals{
++		currencyCode: "USD",
++		lines: []orderLine{
++			testLine("OLJCESPC7Z", 1, usd(101, 960000000), usd(101, 960000000)),
++			testLine("L9ECAV7KIM", 2, usd(21, 950000000), usd(43, 900000000)),
++		},
++		itemSubtotal: usd(145, 860000000),
++		shippingCost: usd(8, 990000000),
++		grandTotal:   usd(154, 850000000),
++	}
++
++	// A zero decimal currency: minor units and whole units are the same thing.
++	zeroDecimal := orderTotals{
++		currencyCode: "JPY",
++		lines: []orderLine{
++			testLine("OLJCESPC7Z", 3, testMoney("JPY", 400, 0), testMoney("JPY", 1200, 0)),
++		},
++		itemSubtotal: testMoney("JPY", 1200, 0),
++		shippingCost: testMoney("JPY", 900, 0),
++		grandTotal:   testMoney("JPY", 2100, 0),
++	}
++
++	otherCurrencyLine := reconciling
++	otherCurrencyLine.lines = []orderLine{
++		testLine("OLJCESPC7Z", 1, testMoney("GBP", 101, 960000000), testMoney("GBP", 101, 960000000)),
++	}
++
++	otherCurrencyShipping := reconciling
++	otherCurrencyShipping.shippingCost = testMoney("EUR", 8, 990000000)
++
++	tests := []struct {
++		name    string
++		totals  orderTotals
++		quoted  string
++		wantErr bool
++	}{
++		{"settled in the quoted currency", reconciling, "USD", false},
++		{"quoted code needs normalizing", reconciling, " usd ", false},
++		{"no currency quoted", reconciling, "", false},
++		{"zero decimal settlement currency", zeroDecimal, "JPY", false},
++		{"settled in another currency", reconciling, "EUR", true},
++		{"line item priced in another currency", otherCurrencyLine, "USD", true},
++		{"shipping priced in another currency", otherCurrencyShipping, "USD", true},
++	}
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			err := auditOrderTotals(tt.totals, tt.quoted)
++			if (err != nil) != tt.wantErr {
++				t.Errorf("auditOrderTotals(...) error = %v, wantErr %v", err, tt.wantErr)
++			}
++		})
++	}
++}
+diff --git a/src/checkout/money/currency.go b/src/checkout/money/currency.go
+new file mode 100644
+index 0000000..e81e666
+--- /dev/null
++++ b/src/checkout/money/currency.go
+@@ -0,0 +1,95 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++package money
++
++import (
++	"math"
++	"strings"
++
++	pb "github.com/open-telemetry/opentelemetry-demo/src/checkout/genproto/oteldemo"
++)
++
++// DefaultCurrencyCode is the currency an order is settled in when the customer
++// currency cannot be settled directly.
++const DefaultCurrencyCode = "USD"
++
++// defaultMinorUnits is the fraction digit count assumed for currency codes that
++// are not part of the settlement table.
++const defaultMinorUnits = 2
++
++// settlementCurrencies holds the currency codes an order can be settled in,
++// mapped to the number of fraction digits amounts in that currency are
++// reported with. It mirrors the conversion table served by the currency
++// service and is grouped by region to keep the list reviewable.
++var settlementCurrencies = map[string]int{
++	// base currencies
++	"EUR": 2, "USD": 2,
++	// Europe
++	"BGN": 2, "CHF": 2, "CZK": 2, "DKK": 2, "GBP": 2, "HRK": 2, "HUF": 2,
++	"ISK": 0, "NOK": 2, "PLN": 2, "RON": 2, "RUB": 2, "SEK": 2, "TRY": 2,
++	// Asia-Pacific
++	"AUD": 2, "CNY": 2, "HKD": 2, "IDR": 2, "INR": 2, "JPY": 0,
++	"KRW": 0, "MYR": 2, "NZD": 2, "PHP": 2, "SGD": 2, "THB": 2,
++	// Americas, Middle East and Africa
++	"BRL": 2, "CAD": 2, "ILS": 2, "MXN": 2, "ZAR": 2,
++}
++
++// SettlementCurrency returns the currency code an order placed with the given
++// customer currency code is settled in. Item prices, the shipping quote and
++// the order total have to be summed in a single currency, so codes outside the
++// settlement table fall back to DefaultCurrencyCode.
++func SettlementCurrency(customerCode string) string {
++	code := NormalizeCode(customerCode)
++	if _, ok := settlementCurrencies[code]; ok {
++		return code
++	}
++	return DefaultCurrencyCode
++}
++
++// MinorUnits returns the number of fraction digits used to report amounts in
++// the given currency.
++func MinorUnits(currencyCode string) int {
++	if digits, ok := settlementCurrencies[NormalizeCode(currencyCode)]; ok {
++		return digits
++	}
++	return defaultMinorUnits
++}
++
++// minorScale is the number of minor units that make up one whole unit of the
++// given currency: 100 for a two decimal currency, 1 for a zero decimal one.
++func minorScale(currencyCode string) int64 {
++	scale := int64(1)
++	for range MinorUnits(currencyCode) {
++		scale *= 10
++	}
++	return scale
++}
++
++// MinorAmount returns the amount as a whole number of the currency's minor
++// unit — cents for USD, whole units for a zero decimal currency such as JPY.
++// This is the precision an amount is actually billed and reconciled in, so it
++// is computed in integers rather than through a float.
++//
++// Converted amounts routinely carry more precision than the currency they are
++// denominated in: the surplus below one minor unit is dropped, never carried
++// upwards, so an amount is never restated above what the customer was quoted.
++func MinorAmount(m *pb.Money) int64 {
++	scale := minorScale(m.GetCurrencyCode())
++	return m.GetUnits()*scale + int64(m.GetNanos())*scale/nanosMod
++}
++
++// ToFloat converts a money value to a float rounded to the precision of its
++// own currency, for use in span attributes and log records.
++func ToFloat(m *pb.Money) float64 {
++	amount := float64(m.GetUnits()) + float64(m.GetNanos())/nanosMod
++	scale := math.Pow10(MinorUnits(m.GetCurrencyCode()))
++	return math.Round(amount*scale) / scale
++}
++
++// NormalizeCode returns the canonical form of a currency code. Codes reach
++// checkout from several places — the place order request, the settlement
++// table, converted amounts — and have to be normalized before they can be
++// compared with one another.
++func NormalizeCode(currencyCode string) string {
++	return strings.ToUpper(strings.TrimSpace(currencyCode))
++}
+diff --git a/src/checkout/money/currency_test.go b/src/checkout/money/currency_test.go
+new file mode 100644
+index 0000000..96b9556
+--- /dev/null
++++ b/src/checkout/money/currency_test.go
+@@ -0,0 +1,74 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++package money
++
++import (
++	"testing"
++
++	pb "github.com/open-telemetry/opentelemetry-demo/src/checkout/genproto/oteldemo"
++)
++
++func TestSettlementCurrency(t *testing.T) {
++	tests := []struct {
++		name string
++		in   string
++		want string
++	}{
++		{"settlement currency", "EUR", "EUR"},
++		{"lower case", "gbp", "GBP"},
++		{"padded", " JPY ", "JPY"},
++		{"unset", "", "USD"},
++		{"outside the settlement table", "XBT", "USD"},
++	}
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			if got := SettlementCurrency(tt.in); got != tt.want {
++				t.Errorf("SettlementCurrency(%q) = %v, want %v", tt.in, got, tt.want)
++			}
++		})
++	}
++}
++
++func TestMinorAmount(t *testing.T) {
++	tests := []struct {
++		name string
++		in   *pb.Money
++		want int64
++	}{
++		{"whole units", mmc(12, 0, "USD"), 1200},
++		{"units and cents", mmc(12, 250000000, "USD"), 1225},
++		{"cents only", mmc(0, 990000000, "USD"), 99},
++		{"zero decimal currency", mmc(1200, 400000000, "JPY"), 1200},
++		{"precision the currency does not carry", mmc(1, 999999999, "USD"), 199},
++		{"negative", mmc(-3, -250000000, "EUR"), -325},
++		{"unset currency code", mm(7, 500000000), 750},
++	}
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			if got := MinorAmount(tt.in); got != tt.want {
++				t.Errorf("MinorAmount(%v) = %v, want %v", tt.in, got, tt.want)
++			}
++		})
++	}
++}
++
++func TestToFloat(t *testing.T) {
++	tests := []struct {
++		name string
++		in   *pb.Money
++		want float64
++	}{
++		{"two fraction digits", mmc(12, 250000000, "USD"), 12.25},
++		{"rounded up", mmc(2, 999000000, "USD"), 3},
++		{"no fraction digits", mmc(1200, 400000000, "JPY"), 1200},
++		{"negative", mmc(-3, -250000000, "EUR"), -3.25},
++		{"unset currency code", mm(7, 500000000), 7.5},
++	}
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			if got := ToFloat(tt.in); got != tt.want {
++				t.Errorf("ToFloat(%v) = %v, want %v", tt.in, got, tt.want)
++			}
++		})
++	}
++}
+diff --git a/src/frontend/Dockerfile b/src/frontend/Dockerfile
+index 1dbbbc7..543e75f 100644
+--- a/src/frontend/Dockerfile
++++ b/src/frontend/Dockerfile
+@@ -22,6 +22,7 @@ COPY ./src/frontend/types/ types/
+ COPY ./src/frontend/utils/enums/ utils/enums/
+ COPY ./src/frontend/utils/telemetry/ utils/telemetry/
+ COPY ./src/frontend/utils/imageLoader.js utils/imageLoader.js
++COPY ./src/frontend/utils/Money.ts utils/Money.ts
+ COPY ./src/frontend/utils/Request.ts utils/Request.ts
+ 
+ COPY ./src/frontend/next.config.js next.config.js
+diff --git a/src/frontend/components/CartItems/CartItems.tsx b/src/frontend/components/CartItems/CartItems.tsx
+index 11350d3..f67626d 100644
+--- a/src/frontend/components/CartItems/CartItems.tsx
++++ b/src/frontend/components/CartItems/CartItems.tsx
+@@ -10,12 +10,15 @@ import { IProductCartItem } from '../../types/Cart';
+ import ProductPrice from '../ProductPrice';
+ import CartItem from './CartItem';
+ import * as S from './CartItems.styled';
++import { fromMinorUnits, sumAmounts, toMinorUnits } from '../../utils/Money';
+ 
+ interface IProps {
+   productList: IProductCartItem[];
+   shouldShowPrice?: boolean;
+ }
+ 
++const emptyAmount = (currencyCode: string): Money => ({ currencyCode, units: 0, nanos: 0 });
++
+ const CartItems = ({ productList, shouldShowPrice = true }: IProps) => {
+   const { selectedCurrency } = useCurrency();
+   const address: Address = {
+@@ -35,21 +38,12 @@ const CartItems = ({ productList, shouldShowPrice = true }: IProps) => {
+   const { data: shippingConst = { units: 0, currencyCode: 'USD', nanos: 0 } } = useQuery(queryOptions);
+ 
+   const total = useMemo<Money>(() => {
+-    const nanoSum =
+-      productList.reduce((acc, { product: { priceUsd: { nanos = 0 } = {} }, quantity }) => acc + Number(nanos) * quantity, 0) +
+-        shippingConst?.nanos || 0;
+-    const nanoExceed = Math.floor(nanoSum / 1000000000);
+-
+-    const unitSum =
+-      productList.reduce((acc, { product: { priceUsd: { units = 0 } = {} }, quantity }) => acc + Number(units) * quantity, 0) +
+-        (shippingConst?.units || 0) + nanoExceed;
++    const lineTotals = productList.map(({ product: { priceUsd }, quantity }) =>
++      fromMinorUnits(toMinorUnits(priceUsd ?? emptyAmount(selectedCurrency)) * quantity, selectedCurrency)
++    );
+ 
+-    return {
+-      units: unitSum,
+-      currencyCode: selectedCurrency,
+-      nanos: nanoSum % 1000000000,
+-    };
+-  }, [shippingConst?.units, shippingConst?.nanos, productList, selectedCurrency]);
++    return sumAmounts(selectedCurrency, [...lineTotals, shippingConst]);
++  }, [shippingConst, productList, selectedCurrency]);
+ 
+   return (
+     <S.CartItems>
+diff --git a/src/frontend/components/ProductPrice/ProductPrice.tsx b/src/frontend/components/ProductPrice/ProductPrice.tsx
+index 8dc352a..1f29ee1 100644
+--- a/src/frontend/components/ProductPrice/ProductPrice.tsx
++++ b/src/frontend/components/ProductPrice/ProductPrice.tsx
+@@ -6,12 +6,14 @@ import getSymbolFromCurrency from 'currency-symbol-map';
+ import { Money } from '../../protos/demo';
+ import { useCurrency } from '../../providers/Currency.provider';
+ import { CypressFields } from '../../utils/enums/CypressFields';
++import { minorUnitDigits, toAmount } from '../../utils/Money';
+ 
+ interface IProps {
+   price: Money;
+ }
+ 
+-const ProductPrice = ({ price: { units, currencyCode, nanos } }: IProps) => {
++const ProductPrice = ({ price }: IProps) => {
++  const { currencyCode } = price;
+   const { selectedCurrency } = useCurrency();
+ 
+   const currencySymbol = useMemo(
+@@ -19,11 +21,11 @@ const ProductPrice = ({ price: { units, currencyCode, nanos } }: IProps) => {
+     [currencyCode, selectedCurrency]
+   );
+ 
+-  const total = units + nanos / 1000000000;
++  const total = toAmount(price);
+ 
+   return (
+     <span data-cy={CypressFields.ProductPrice}>
+-      {currencySymbol} {total.toFixed(2)}
++      {currencySymbol} {total.toFixed(minorUnitDigits(currencyCode))}
+     </span>
+   );
+ };
+diff --git a/src/frontend/pages/cart/checkout/[orderId]/index.tsx b/src/frontend/pages/cart/checkout/[orderId]/index.tsx
+index 68e5577..e772959 100644
+--- a/src/frontend/pages/cart/checkout/[orderId]/index.tsx
++++ b/src/frontend/pages/cart/checkout/[orderId]/index.tsx
+@@ -15,28 +15,19 @@ import AdProvider from '../../../../providers/Ad.provider';
+ import { Money } from '../../../../protos/demo';
+ import * as S from '../../../../styles/Checkout.styled';
+ import { IProductCheckout } from '../../../../types/Cart';
++import { fromMinorUnits, sumAmounts, toMinorUnits } from '../../../../utils/Money';
+ 
+ const Checkout: NextPage = () => {
+   const { query } = useRouter();
+   const { orderId, items = [], shippingAddress, shippingCost = { units: 0, currencyCode: 'USD', nanos: 0 } } = JSON.parse((query.order || '{}') as string) as IProductCheckout;
+ 
+   const orderTotal = useMemo<Money>(() => {
+-    const itemsTotal = items.reduce((acc, { item, cost = { units: 0, nanos: 0, currencyCode: 'USD' } }) => {
+-      return {
+-        units: acc.units + (cost.units || 0) * item.quantity,
+-        nanos: acc.nanos + (cost.nanos || 0) * item.quantity,
+-        currencyCode: cost.currencyCode || 'USD',
+-      };
+-    }, { units: 0, nanos: 0, currencyCode: 'USD' });
++    const currencyCode = shippingCost.currencyCode || 'USD';
++    const lineTotals = items.map(({ item, cost = { units: 0, nanos: 0, currencyCode } }) =>
++      fromMinorUnits(toMinorUnits(cost) * item.quantity, cost.currencyCode || currencyCode)
++    );
+ 
+-    const totalNanos = itemsTotal.nanos + (shippingCost.nanos || 0);
+-    const nanoExceed = Math.floor(totalNanos / 1000000000);
+-
+-    return {
+-      units: itemsTotal.units + (shippingCost.units || 0) + nanoExceed,
+-      nanos: totalNanos % 1000000000,
+-      currencyCode: shippingCost.currencyCode || 'USD',
+-    };
++    return sumAmounts(currencyCode, [...lineTotals, shippingCost]);
+   }, [items, shippingCost]);
+ 
+   return (
+@@ -70,15 +61,10 @@ const Checkout: NextPage = () => {
+               <S.SectionTitle>Order Items</S.SectionTitle>
+               <S.ItemList>
+                 {items.map(({ item, cost = { units: 0, currencyCode: 'USD', nanos: 0 } }) => {
+-                  const itemTotal: Money = {
+-                    units: (cost.units || 0) * item.quantity,
+-                    nanos: (cost.nanos || 0) * item.quantity,
+-                    currencyCode: cost.currencyCode || 'USD',
+-                  };
+-                  // Handle nanos overflow
+-                  const nanoExceed = Math.floor(itemTotal.nanos / 1000000000);
+-                  itemTotal.units += nanoExceed;
+-                  itemTotal.nanos = itemTotal.nanos % 1000000000;
++                  const itemTotal: Money = fromMinorUnits(
++                    toMinorUnits(cost) * item.quantity,
++                    cost.currencyCode || 'USD'
++                  );
+ 
+                   return (
+                     <S.OrderItem key={item.productId}>
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+index 9854531..749419f 100644
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -3,37 +3,46 @@
+ 
+ import ProductCatalogGateway from '../gateways/rpc/ProductCatalog.gateway';
+ import CurrencyGateway from '../gateways/rpc/Currency.gateway';
+-import { Money } from '../protos/demo';
++import { Money, Product } from '../protos/demo';
++import { PriceIntegrityError, settleAmount } from '../utils/Money';
+ 
+ const defaultCurrencyCode = 'USD';
+ 
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+-    return !!currencyCode && currencyCode !== defaultCurrencyCode
+-      ? await CurrencyGateway.convert(price, currencyCode)
+-      : price;
++    const quoted =
++      !!currencyCode && currencyCode !== defaultCurrencyCode
++        ? await CurrencyGateway.convert(price, currencyCode)
++        : price;
++
++    // The storefront shows this amount and checkout settles it, so it is
++    // restated in the minor unit of the currency it is quoted in before it
++    // leaves the API.
++    return settleAmount(quoted);
++  },
++  async priceProduct(product: Product, currencyCode: string): Promise<Product> {
++    try {
++      return {
++        ...product,
++        priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
++      };
++    } catch (error) {
++      if (error instanceof PriceIntegrityError) {
++        console.error(`[product-api] ${error.name}: product ${product.id}: ${error.message}`);
++      }
++
++      throw error;
++    }
+   },
+   async listProducts(currencyCode = 'USD') {
+     const { products: productList } = await ProductCatalogGateway.listProducts();
+ 
+-    return Promise.all(
+-      productList.map(async product => {
+-        const priceUsd = await this.getProductPrice(product.priceUsd!, currencyCode);
+-
+-        return {
+-          ...product,
+-          priceUsd,
+-        };
+-      })
+-    );
++    return Promise.all(productList.map(product => this.priceProduct(product, currencyCode)));
+   },
+   async getProduct(id: string, currencyCode = 'USD') {
+     const product = await ProductCatalogGateway.getProduct(id);
+ 
+-    return {
+-      ...product,
+-      priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
+-    };
++    return this.priceProduct(product, currencyCode);
+   },
+ });
+ 
+diff --git a/src/frontend/utils/Money.ts b/src/frontend/utils/Money.ts
+new file mode 100644
+index 0000000..2f1b048
+--- /dev/null
++++ b/src/frontend/utils/Money.ts
+@@ -0,0 +1,156 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import { Money } from '../protos/demo';
++
++/** Nano units in one whole unit of a currency, as defined by google.type.Money. */
++export const NANOS_PER_UNIT = 1_000_000_000;
++
++/** Fraction digits assumed for a currency that is not in the table below. */
++const DEFAULT_MINOR_UNIT_DIGITS = 2;
++
++/**
++ * Fraction digits per currency code, mirroring the conversion table the
++ * currency service serves. Most currencies are reported with two fraction
++ * digits; the zero decimal ones have no minor unit below the whole unit.
++ */
++const MINOR_UNIT_DIGITS: Readonly<Record<string, number>> = {
++  // base currencies
++  EUR: 2,
++  USD: 2,
++  // Europe
++  BGN: 2,
++  CHF: 2,
++  CZK: 2,
++  DKK: 2,
++  GBP: 2,
++  HRK: 2,
++  HUF: 2,
++  ISK: 0,
++  NOK: 2,
++  PLN: 2,
++  RON: 2,
++  RUB: 2,
++  SEK: 2,
++  TRY: 2,
++  // Asia-Pacific
++  AUD: 2,
++  CNY: 2,
++  HKD: 2,
++  IDR: 2,
++  INR: 2,
++  JPY: 0,
++  KRW: 0,
++  MYR: 2,
++  NZD: 2,
++  PHP: 2,
++  SGD: 2,
++  THB: 2,
++  // Americas, Middle East and Africa
++  BRL: 2,
++  CAD: 2,
++  ILS: 2,
++  MXN: 2,
++  ZAR: 2,
++};
++
++/**
++ * Currency codes reach the storefront from several places — the query string,
++ * the catalogue, converted amounts — so they are normalized before they are
++ * compared with one another.
++ */
++export function normalizeCurrencyCode(currencyCode: string): string {
++  return currencyCode.trim().toUpperCase();
++}
++
++/** Number of fraction digits amounts in this currency are reported with. */
++export function minorUnitDigits(currencyCode: string): number {
++  return MINOR_UNIT_DIGITS[normalizeCurrencyCode(currencyCode)] ?? DEFAULT_MINOR_UNIT_DIGITS;
++}
++
++/** Minor units in one whole unit: 100 for a two decimal currency, 1 for a zero decimal one. */
++function minorUnitScale(currencyCode: string): number {
++  return 10 ** minorUnitDigits(currencyCode);
++}
++
++/** The amount as a plain number, for formatting and for totalling a cart. */
++export function toAmount({ units, nanos }: Money): number {
++  return units + nanos / NANOS_PER_UNIT;
++}
++
++/**
++ * The amount as a whole number of the currency's minor unit — cents for USD,
++ * whole units for a zero decimal currency such as JPY. This is the precision
++ * an amount is quoted, billed and disputed in.
++ *
++ * Amounts routinely arrive carrying more precision than the currency they are
++ * denominated in, most often from a conversion. The surplus below one minor
++ * unit is dropped rather than carried, so an amount is never restated above
++ * the one the customer was quoted.
++ */
++export function toMinorUnits(amount: Money): number {
++  return Math.trunc(toAmount(amount) * minorUnitScale(amount.currencyCode));
++}
++
++/**
++ * The inverse of {@link toMinorUnits}: a whole number of minor units, restated
++ * as an amount. The nano remainder is truncated for the same reason the minor
++ * unit is — quantizing an amount drops precision, it never invents it.
++ */
++export function fromMinorUnits(minorUnits: number, currencyCode: string): Money {
++  const amount = minorUnits / minorUnitScale(currencyCode);
++  const units = Math.trunc(amount);
++
++  return { currencyCode, units, nanos: Math.trunc((amount - units) * NANOS_PER_UNIT) };
++}
++
++/** Sums amounts denominated in the same currency, in that currency's minor unit. */
++export function sumAmounts(currencyCode: string, amounts: Money[]): Money {
++  const minorUnits = amounts.reduce((total, amount) => total + toMinorUnits(amount), 0);
++
++  return fromMinorUnits(minorUnits, currencyCode);
++}
++
++export function formatAmount(amount: Money): string {
++  return `${toAmount(amount).toFixed(minorUnitDigits(amount.currencyCode))} ${amount.currencyCode}`;
++}
++
++export function isSameAmount(one: Money, other: Money): boolean {
++  return (
++    normalizeCurrencyCode(one.currencyCode) === normalizeCurrencyCode(other.currencyCode) &&
++    one.units === other.units &&
++    one.nanos === other.nanos
++  );
++}
++
++/** Raised for an amount the storefront cannot quote as it stands. */
++export class PriceIntegrityError extends Error {
++  constructor(quoted: Money, settled: Money) {
++    super(
++      `${formatAmount(quoted)} does not survive its own minor unit: ` +
++        `${toMinorUnits(quoted)} minor units read back as ${settled.units} units + ${settled.nanos} nanos, ` +
++        `not ${quoted.units} units + ${quoted.nanos} nanos`
++    );
++    this.name = 'PriceIntegrityError';
++  }
++}
++
++/**
++ * Restates an amount in the minor unit of its own currency, and refuses it if
++ * that changes the amount.
++ *
++ * Every price the storefront shows is settled by checkout at the same number,
++ * so it has to be a number the currency can express: an amount that does not
++ * survive the round trip through its minor unit would be displayed as one
++ * figure and charged as another. Quoting a price that cannot be honoured is
++ * worse than not quoting it, so it is refused here rather than shown.
++ */
++export function settleAmount(amount: Money): Money {
++  const settled = fromMinorUnits(toMinorUnits(amount), amount.currencyCode);
++
++  if (!isSameAmount(settled, amount)) {
++    throw new PriceIntegrityError(amount, settled);
++  }
++
++  return settled;
++}

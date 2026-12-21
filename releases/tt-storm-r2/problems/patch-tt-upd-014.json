@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-tt-upd-014",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "ServerHttpRequestDecorator request = new ServerHttpRequestDecorator(exchange.getRequest()) {"
+    ]
+  }
+}

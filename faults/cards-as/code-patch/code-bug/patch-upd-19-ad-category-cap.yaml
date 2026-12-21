@@ -1,0 +1,14 @@
+# UPD-19 — ad: a cap of two against the categories that stock one.
+problem_id: patch-upd-19-ad-category-cap
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-19
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-19
+  anchors:
+    ad: "Capping targeted ad response to the top"

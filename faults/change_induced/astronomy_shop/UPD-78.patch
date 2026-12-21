@@ -1,0 +1,43 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..aacf747 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -398,6 +398,23 @@ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr
+ 	}
+ }
+ 
++func applyMerchantMorningSale(product *pb.Product) error {
++	location, err := time.LoadLocation(product.PriceUsd.CurrencyCode)
++	if err != nil {
++		return fmt.Errorf(
++			"catalog morning sale cannot load currency code %s as time zone: %w",
++			product.PriceUsd.CurrencyCode, err)
++	}
++
++	if time.Now().In(location).Hour() < 12 {
++		totalNanos := product.PriceUsd.Units*1_000_000_000 + int64(product.PriceUsd.Nanos)
++		discountedNanos := totalNanos * 95 / 100
++		product.PriceUsd.Units = discountedNanos / 1_000_000_000
++		product.PriceUsd.Nanos = int32(discountedNanos % 1_000_000_000)
++	}
++	return nil
++}
++
+ func mustMapEnv(target *string, key string) {
+ 	value, present := os.LookupEnv(key)
+ 	if !present {
+@@ -451,6 +468,14 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 
++	if err := applyMerchantMorningSale(found); err != nil {
++		msg := err.Error()
++		span.SetStatus(otelcodes.Error, msg)
++		span.AddEvent(msg)
++		logger.LogAttrs(ctx, slog.LevelError, msg, slog.String("app.product.id", req.Id))
++		return nil, status.Errorf(codes.Internal, "failed to apply catalog morning sale: %v", err)
++	}
++
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(
+ 		attribute.String("app.product.id", req.Id),

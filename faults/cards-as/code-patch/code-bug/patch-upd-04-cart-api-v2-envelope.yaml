@@ -1,0 +1,14 @@
+# UPD-04 — frontend: cart API v2 request envelope.
+problem_id: patch-upd-04-cart-api-v2-envelope
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-04
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-04
+  anchors:
+    frontend: "CartContractError"

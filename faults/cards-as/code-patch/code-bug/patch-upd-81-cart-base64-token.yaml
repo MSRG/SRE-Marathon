@@ -1,0 +1,14 @@
+# UPD-81 (historical UPD-122) — cart: campaign decodes an opaque product token as unpadded Base64.
+problem_id: patch-upd-81-cart-base64-token
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-81
+schedulable: true
+targets: [cart]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-81
+  anchors:
+    cart: "cart campaign cannot decode unpadded product token"

@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-150",
+  "historical_authoring_label": "UPD-191",
+  "title": "product-reviews: score-order correlation compares five cards with one baseline",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "app.product_reviews.score_order_correlation",
+  "signature": "error: product review score correlation has mismatched series lengths",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The ranking experiment builds the real five-score series but leaves display_order_baseline as one request-level value. statistics.correlation requires equal-length series and raises after the response cards have been populated.",
+  "trigger": "Any stock reviewed product; seeded products return five cards.",
+  "premise_evidence": [
+    {
+      "source": "src/postgresql/init.sql",
+      "evidence": "Seeded reviewed products each have five score-bearing rows."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews materializes those rows into ProductReview messages in one request batch."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review score correlation has mismatched series lengths",
+    "original_patch_sha256": "c2f07062c0bd94d0731d8d6aa921e9ca6afda92dedb9960e3f048b66c8e5d0fe",
+    "original_candidate_sha256": "7358d59e810278e0108eb3fdbd63c3b83645a1d55e3fe97a2b9f222c84034f30",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

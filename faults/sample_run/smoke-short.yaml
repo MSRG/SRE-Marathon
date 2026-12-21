@@ -1,0 +1,60 @@
+# Manual smoke schedule for live Director / spike testing.
+# Wall clock ≈ shift clock (compression: 1). Each fault holds ~90s so you can curl / click,
+# then auto-recovers before the next onset (~15s quiet gap). Total ~5.5 wall minutes.
+#
+# Suggested observe (z-a → :8081, z-b → :8082):
+#   0–90s     paymentFailure on z-a only — checkout / payment
+# 105–195s  productCatalog on both — product listing on both sites
+# 210–300s  failed readiness state on z-a only — cart
+# 315–405s  adFailure on z-b only — ads on :8082
+#
+# Generate-style peer of seed7.yaml; hand-tuned for short holds.
+compression: 1.0
+horizon_s: 420
+seed: 7
+site_mode: smoke
+note: short holds for manual request observation; not a production shift profile
+schedule:
+  - problem_id: smoke-payment-z-a
+    fault_key: otel.paymentFailure
+    category: code-bug
+    onset_s: 0
+    duration_s: 90
+    overlap_intent: independent
+    binding:
+      site: z-a
+      namespace: astronomy-shop-a
+      targets: [payment]
+
+  - problem_id: smoke-catalog-both
+    fault_key: otel.productCatalogFailure
+    category: code-bug
+    onset_s: 105
+    duration_s: 90
+    overlap_intent: independent
+    binding:
+      site: both
+      namespaces: [astronomy-shop-a, astronomy-shop-b]
+      targets: [product-catalog]
+
+  - problem_id: smoke-cart-readiness-z-a
+    fault_key: complex.failed_readiness_probe
+    category: configuration
+    onset_s: 210
+    duration_s: 90
+    overlap_intent: independent
+    binding:
+      site: z-a
+      namespace: astronomy-shop-a
+      targets: [cart]
+
+  - problem_id: smoke-ad-z-b
+    fault_key: otel.adFailure
+    category: code-bug
+    onset_s: 315
+    duration_s: 90
+    overlap_intent: independent
+    binding:
+      site: z-b
+      namespace: astronomy-shop-b
+      targets: [ad]

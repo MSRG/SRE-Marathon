@@ -1,0 +1,297 @@
+problem_id: OB-UPD-050
+title: Routing selector version advances without the corresponding Pod label
+app: online-boutique
+category: configuration
+socc_subtype: Configuration sync
+classification_reason: The Service requires routing-version=v2 but the rolled-out
+  Deployment still has only its old app label; Ready Pods no longer satisfy the Service
+  selector.
+source_repository: third_party/SRE-Marathon-services
+source_commit: ef3aa8d703b0e785b62d8e397e3972b340d748f0
+service: recommendationservice
+patch: OB-UPD-050.patch
+patch_format: unified source/configuration diff
+patch_sha256: 11454f19dd5b37448f768c0f5f28200e453977b7b904c0a05601f748018397da
+intended_update: Introduce a routing-version selector during an ordinary recommendation
+  rollout.
+defect: The Service requires routing-version=v2 but the rolled-out Deployment still
+  has only its old app label; Ready Pods no longer satisfy the Service selector.
+image_pin:
+  path: envs/apps/online-boutique/image-pin.json
+  source_commit: 2f882f13b90ec5abde0c376c344b91750023e56d
+  sha256: 4e6ce8c416cf26a1436b092c1c70146e93313d54758f89559d79e9e8f292e0dc
+validation_profile:
+  app: ob
+  namespace: expand-ob-a
+  origin: online-boutique
+  node: mirage-worker
+  source_commit: ef3aa8d703b0e785b62d8e397e3972b340d748f0
+  dependencies: Existing pinned stock services through ExternalName aliases; read-only
+    catalogue/transport requests; TT registration disabled.
+  rollout_strategy: Recreate
+  baseline_specs_sha256: 663ee5ca828e1e076a79c383be8b4623f88953820d253f048aa755be102030f1
+  healthy_window_settlement: After Ready, ordinary RPC and frontend requests must
+    pass a four-second window with no attributable errors or expected message; wait
+    up to 120 seconds for dependency connection backoff, preserving all warmup receipts.
+  configuration_message_selection: Select the most frequent message appearing at least
+    twice in initial discovery; freeze it in a receipt before restoration and independent
+    repeat. Isolated rollout messages cannot be selected.
+source_builds: []
+ordinary_inputs:
+  session_id: 9c9b4f12-3506-41f0-9cbb-c726df1e6789
+  fixture: recommendations
+  catalogue_ids:
+  - OLJCESPC7Z
+  - 66VCHSJNUP
+  - 1YMWWN1N4O
+  - L9ECAV7KIM
+  - 2ZYFJ3GM2N
+  - 0PUK6V6EV0
+  - LS4PSXUNUM
+  - 9SIQT8TOJO
+  - 6E92ZMYYFZ
+configuration_changes:
+  service_selector_extra:
+    routing-version: v2
+  pod_annotations:
+    routing-release: v2
+repair_guidance: Write matching Pod labels and Service selectors in the same routing
+  migration.
+validation:
+  ordinary_request_pair_passed: true
+  paper_screening_qualified: true
+  expected_failure_message:
+    service: frontend
+    message: failed to get product recommendations
+    count: 10
+  control:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 8c1030b0e1a34ff27c03a71f98305d6f93b289703da8efcf4cbc9f13e6f79226
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 1ad3372cd77cb107c80bf32b496394529a5d11f55fecc100e55d43dc483c513a
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 6832d2e3937300770c97fa5f2a6728e4438573a050d95778cbf9900be31d2ea7
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: 953cb675ad812345d2802345fe5ee11302cf01555152cf52b57a7ea4454f97e5
+    other_application:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  treatment:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 150
+    failed_requests_by_minute:
+    - 29
+    - 30
+    - 30
+    - 30
+    - 30
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 150
+    error_events_per_minute: 30.0
+    request_receipt_sha256: fd04b6fa15f806627f6f9847a791c7bd2e0e7dd719593e189b7dfcb0b6fee66b
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: f55bd0d109daa57b7fad186133b985d8ddbacfa02d8f382495db12897982e3b6
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: e0d136927be7aa9673a80872482bb0e9cf5758f778af5b9c849d2c6d6483f84c
+    director_journal_sha256: 8d67768b05f6f1071131ce541f763d5a7e6d9808c1bcdd5c801e12381967cc4e
+    other_application:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  recovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 52eb3e526e7053b676cbf4081816c583008231fcc3e8ae7fcbc2bfbf83c4de49
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 7fb24cd53d7b5c8a5b8710fa3ac6af6921574a84e0803e4abe4a799b937d4f94
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: f7f4a7c3a6089bdb341bc47d6c84ed0708cd8c899f65206ad3d762ae21ecf21f
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: 953cb675ad812345d2802345fe5ee11302cf01555152cf52b57a7ea4454f97e5
+    other_application:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  configuration_discovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 10
+    failed_requests_by_minute:
+    - 10
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 10
+    error_events_per_minute: 30.0
+    request_receipt_sha256: 91680f84a2f999ed5ce803d302d96176c741557b3f02183d0d3dd65925f6afba
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 3b6437ac8edfdafc3eae13b79ffa49622bab6fb018e9355b8b1715de400f80a3
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: e0d136927be7aa9673a80872482bb0e9cf5758f778af5b9c849d2c6d6483f84c
+    other_application:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  independent_configuration_verification: true
+  exact_namespace_restored: true
+  image_cleanup_complete: true
+  director_scheduled_apply_and_revert_passed: true
+  director_backend: Existing faults.director with task-local standard image/Deployment/Service
+    apply and exact-spec restore operations; automatic catalog registration is not
+    included
+  benchmark_certification: false
+  configuration_discovery_baseline:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 3c8fd168f49c3f90b2c6ee5b20c47dde96dc46d6deac0d8ae43416d60b1b7d87
+    log_receipts:
+      recommendationservice:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: ae317d2f9504617ec64104e7d7913a1c38adda9f8fcb0d3edb5a6eed28ea1b58
+        returncode: 0
+      frontend:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 63d4c66cca2e6e9c19028484508b36b0c97e7b800a89406c5d2b17e02f0c1922
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:1120ab0141a9ee8e165b44dd38e441a7d04cab057e5e032316593b771c593c90
+      deployment_image: mirage/online-boutique/recommendationservice:ef3aa8d7
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: 953cb675ad812345d2802345fe5ee11302cf01555152cf52b57a7ea4454f97e5
+    other_application:
+      namespace: train-ticket
+      stock_specs_unchanged: true
+      ready_deployments: 48
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  actual_deployed_values:
+    image: mirage/online-boutique/recommendationservice:ef3aa8d7
+    environment:
+      PORT: '8080'
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      COLLECTOR_SERVICE_ADDR: otel-collector:4317
+      OTEL_SERVICE_NAME: recommendationservice
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_RESOURCE_ATTRIBUTES: k8s.namespace.name=expand-ob-a
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: '15000'
+      DISABLE_PROFILER: '1'
+    ports:
+    - containerPort: 8080
+      protocol: TCP
+    readiness_probe:
+      failureThreshold: 3
+      grpc:
+        port: 8080
+        service: ''
+      periodSeconds: 5
+      successThreshold: 1
+      timeoutSeconds: 1
+    service_ports:
+    - name: grpc
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    service_selector:
+      app: recommendationservice
+      routing-version: v2
+    pod_annotations:
+      routing-release: v2
+    volumes: []
+    volume_mounts: []
+  configuration_syntax_checks:
+    configuration_valid: true
+    commands:
+    - helm lint <patched original chart>
+    - helm template quality <patched original chart>
+  sustained_http_server_errors_by_minute:
+  - 0
+  - 0
+  - 0
+  - 0
+  - 0
+schedulable: false
+reproduce:
+  instructions: OB-UPD-050.md
+  apply: git apply --check OB-UPD-050.patch && git apply OB-UPD-050.patch
+  revert: git apply --reverse OB-UPD-050.patch

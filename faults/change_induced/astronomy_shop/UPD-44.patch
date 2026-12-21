@@ -1,0 +1,38 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..458e9ed 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -25,12 +25,17 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         _featureFlagHelper = featureFlagService;
+     }
+ 
++    private static string GetDefaultRegion() =>
++        Environment.GetEnvironmentVariable("CART_DEFAULT_REGION")
++        ?? throw new InvalidOperationException("CART_DEFAULT_REGION is not configured");
++
+     public override async Task<Empty> AddItem(AddItemRequest request, ServerCallContext context)
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
+         activity?.SetTag("app.product.id", request.Item.ProductId);
+         activity?.SetTag("app.product.quantity", request.Item.Quantity);
++        activity?.SetTag("app.cart.region", GetDefaultRegion());
+ 
+         try
+         {
+@@ -50,6 +55,7 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
++        activity?.SetTag("app.cart.region", GetDefaultRegion());
+         activity?.AddEvent(new("Fetch cart"));
+ 
+         try
+@@ -76,6 +82,7 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
++        activity?.SetTag("app.cart.region", GetDefaultRegion());
+         activity?.AddEvent(new("Empty cart"));
+ 
+         try

@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-ob-slow-dependency-paymentservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

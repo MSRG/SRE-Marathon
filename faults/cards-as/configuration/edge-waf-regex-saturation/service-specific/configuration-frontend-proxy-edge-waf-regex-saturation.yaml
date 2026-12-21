@@ -1,0 +1,19 @@
+problem_id: configuration-frontend-proxy-edge-waf-regex-saturation
+category: configuration
+family: edge-waf-regex-saturation
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.edge_waf_regex_saturation
+schedulable: true
+targets:
+- frontend-proxy
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: deployment-plus-crafted-traffic
+  adapter: faults.complex_actuators.EdgeWafRegexSaturationFaultInjector
+  deployment: frontend-proxy
+  traffic_job: marathon-edge-waf-traffic
+  arg_source: targets

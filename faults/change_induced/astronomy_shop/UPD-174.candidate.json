@@ -1,0 +1,27 @@
+{
+  "current_id": "UPD-174",
+  "historical_authoring_label": "UPD-215",
+  "title": "frontend: receipt line reconciliation lands before checkout emits stable line IDs",
+  "socc_subtype": "Backward code compatibility",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "checkout receipt reconciliation lost line identifiers",
+  "signature": "error: checkout receipt reconciliation lost line identifiers",
+  "signature_service": "frontend",
+  "why_it_breaks": "The receipt assembler keys and deduplicates returned lines by the new lineId, but the current OrderItem schema has no lineId and every key collapses to the empty fallback.",
+  "trigger": "Run a stock single- or multi-item checkout and let the frontend decorate the returned order lines.",
+  "premise_evidence": "src/frontend/pages/api/checkout.ts already reconciles returned OrderItems with catalog products; src/frontend/protos/demo.ts confirms OrderItem currently exposes only item and cost.",
+  "affected_services": [
+    "frontend",
+    "checkout",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "checkout receipt reconciliation lost line identifiers",
+    "original_patch_sha256": "91ab6017ba3a7e13ddde0e4e42a410210b090b3b69a559545224160ac81f9c91",
+    "original_candidate_sha256": "fd24fea4e41b4091ba41c662a324f6ba946e7bf4574d4f341eb6cdd433565612",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

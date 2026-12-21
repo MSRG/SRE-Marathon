@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-shipping-slow-dependency",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

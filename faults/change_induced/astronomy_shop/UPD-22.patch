@@ -1,0 +1,24 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..9446009 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -443,7 +443,18 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.Internal, msg)
+ 	}
+ 
+-	found, err := getProductFromDB(ctx, req.Id)
++	// The printed inserts and the links the old storefront handed out spell product ids in
++	// lower case, and Postgres matches them exactly. Normalise before the lookup rather than
++	// turning every one of those links into a 404.
++	normalizedID := strings.ToLower(req.Id)
++	logger.LogAttrs(
++		ctx,
++		slog.LevelDebug, "Matching product id case-insensitively",
++		slog.String("requested", req.Id),
++		slog.String("normalized", normalizedID),
++	)
++
++	found, err := getProductFromDB(ctx, normalizedID)
+ 	if err != nil {
+ 		msg := fmt.Sprintf("Product Not Found: %s", req.Id)
+ 		span.SetStatus(otelcodes.Error, msg)

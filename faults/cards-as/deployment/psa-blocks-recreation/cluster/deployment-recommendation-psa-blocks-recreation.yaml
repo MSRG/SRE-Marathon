@@ -1,0 +1,18 @@
+problem_id: deployment-recommendation-psa-blocks-recreation
+category: deployment
+family: psa-blocks-recreation
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.psa_blocks_recreation
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: psa_blocks_recreation
+  arg_source: targets

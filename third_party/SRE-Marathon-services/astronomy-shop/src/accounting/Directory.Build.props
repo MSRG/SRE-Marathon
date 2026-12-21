@@ -1,0 +1,16 @@
+<Project>
+    <PropertyGroup>
+        <NuGetAudit>true</NuGetAudit>
+        <NuGetAuditMode>all</NuGetAuditMode>
+        <NuGetAuditLevel>low</NuGetAuditLevel>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)'=='Release'">
+        <AnalysisMode>Minimum</AnalysisMode>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <!-- Advisories are published against pinned packages after a release ships, so treating
+             them as errors makes a reproducible build of a fixed commit fail on a clock rather
+             than on the code. They stay visible as warnings. -->
+        <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    </PropertyGroup>
+</Project>

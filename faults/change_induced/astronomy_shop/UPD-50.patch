@@ -1,0 +1,44 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..f6ed24e 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -25,12 +25,23 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         _featureFlagHelper = featureFlagService;
+     }
+ 
++    private static string GetValkeyHost()
++    {
++        var address = Environment.GetEnvironmentVariable("VALKEY_ADDR") ?? "";
++        if (!address.StartsWith("redis://", StringComparison.Ordinal))
++        {
++            throw new InvalidOperationException("VALKEY_ADDR has no redis URI scheme");
++        }
++        return new Uri(address).Host;
++    }
++
+     public override async Task<Empty> AddItem(AddItemRequest request, ServerCallContext context)
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
+         activity?.SetTag("app.product.id", request.Item.ProductId);
+         activity?.SetTag("app.product.quantity", request.Item.Quantity);
++        activity?.SetTag("app.cart.valkey.host", GetValkeyHost());
+ 
+         try
+         {
+@@ -50,6 +61,7 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
++        activity?.SetTag("app.cart.valkey.host", GetValkeyHost());
+         activity?.AddEvent(new("Fetch cart"));
+ 
+         try
+@@ -76,6 +88,7 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
++        activity?.SetTag("app.cart.valkey.host", GetValkeyHost());
+         activity?.AddEvent(new("Empty cart"));
+ 
+         try

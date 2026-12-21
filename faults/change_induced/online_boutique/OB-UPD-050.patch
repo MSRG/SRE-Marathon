@@ -1,0 +1,28 @@
+diff --git a/online-boutique/helm-chart/templates/recommendationservice.yaml b/online-boutique/helm-chart/templates/recommendationservice.yaml
+--- a/online-boutique/helm-chart/templates/recommendationservice.yaml
++++ b/online-boutique/helm-chart/templates/recommendationservice.yaml
+@@ -40,6 +40,8 @@
+       app: {{ .Values.recommendationService.name }}
+   template:
+     metadata:
++      annotations:
++        routing-release: v2
+       labels:
+         app: {{ .Values.recommendationService.name }}
+     spec:
+@@ -64,6 +66,7 @@
+           type: {{ .Values.seccompProfile.type }}
+         {{- end }}
+       {{- end }}
++      # Roll out the routing release, but its Pod label was not migrated.
+       containers:
+       - name: server
+         securityContext:
+@@ -112,6 +115,7 @@
+   type: ClusterIP
+   selector:
+     app: {{ .Values.recommendationService.name }}
++    routing-version: v2
+   ports:
+   - name: grpc
+     port: 8080

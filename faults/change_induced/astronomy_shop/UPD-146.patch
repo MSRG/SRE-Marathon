@@ -1,0 +1,32 @@
+diff --git a/src/product-reviews/database.py b/src/product-reviews/database.py
+index e194e72..e620cd8 100644
+--- a/src/product-reviews/database.py
++++ b/src/product-reviews/database.py
+@@ -4,5 +4,6 @@
+ 
+ # Python
++import logging
+ import os
+ import simplejson as json
+ 
+@@ -35,10 +36,18 @@ def fetch_product_reviews_from_db(request_product_id):
+ 
+             with connection.cursor() as cursor:
+                 # Define the SQL query
+-                query = "SELECT username, description, score FROM reviews.productreviews WHERE product_id= %s"
++                query = (
++                    "SELECT DISTINCT ON (username) username, description, score "
++                    "FROM reviews.productreviews WHERE product_id= %s ORDER BY score DESC"
++                )
+ 
+                 # Execute the query
+-                cursor.execute(query, (request_product_id, ))
++                try:
++                    cursor.execute(query, (request_product_id, ))
++                except psycopg2.errors.InvalidColumnReference as exc:
++                    message = "error: product review author rollup ordered before distinct key"
++                    logging.getLogger("main").error(f"{message}: {exc}")
++                    raise RuntimeError(message) from exc
+ 
+                 # Fetch all the rows from the query result
+                 records = cursor.fetchall()

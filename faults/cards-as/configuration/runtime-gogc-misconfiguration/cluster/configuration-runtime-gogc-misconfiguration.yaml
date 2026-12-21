@@ -1,0 +1,18 @@
+problem_id: configuration-runtime-gogc-misconfiguration
+category: configuration
+family: runtime-gogc-misconfiguration
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.runtime_gogc_misconfiguration
+schedulable: true
+targets:
+- checkout
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: runtime-gogc-misconfiguration
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: runtime_gogc_misconfiguration
+  arg_source: targets

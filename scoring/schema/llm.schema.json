@@ -1,0 +1,90 @@
+{
+  "additionalProperties": false,
+  "description": "One model call, metered at call time by the proxy.",
+  "properties": {
+    "dollars": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Dollars"
+    },
+    "latency_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latency S"
+    },
+    "metering": {
+      "anyOf": [
+        {
+          "enum": [
+            "upstream",
+            "stub",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Metering"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model"
+    },
+    "phase": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Phase"
+    },
+    "tokens_in": {
+      "title": "Tokens In",
+      "type": "integer"
+    },
+    "tokens_out": {
+      "title": "Tokens Out",
+      "type": "integer"
+    },
+    "ts_s": {
+      "title": "Ts S",
+      "type": "number"
+    }
+  },
+  "required": [
+    "ts_s",
+    "tokens_in",
+    "tokens_out",
+    "dollars"
+  ],
+  "title": "LlmCall",
+  "type": "object"
+}

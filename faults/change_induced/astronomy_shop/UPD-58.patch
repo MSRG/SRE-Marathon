@@ -1,0 +1,15 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+index ed389af..cfb887e 100644
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -18,6 +18,10 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+ 
+     let httpStatus = 200;
+     try {
++      // The framework migration exposes request headers through the Fetch Headers interface.
++      const webHeaders = request.headers as unknown as { get(name: string): string | null };
++      const userAgent = webHeaders.get('user-agent') ?? '';
++      span.setAttribute('http.request.user_agent', userAgent);
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

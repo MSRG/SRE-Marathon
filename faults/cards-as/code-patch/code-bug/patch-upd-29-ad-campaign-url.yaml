@@ -1,0 +1,14 @@
+# UPD-29 — ad: a campaign id read from a URL scheme that has not shipped.
+problem_id: patch-upd-29-ad-campaign-url
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-29
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-29
+  anchors:
+    ad: "app.ads.campaign"

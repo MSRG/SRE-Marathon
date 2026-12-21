@@ -1,0 +1,32 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..776a84b 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -2,6 +2,7 @@
+ # Python
+ import os
+ import random
++import numpy as np
+ from concurrent import futures
+ # Pip
+ import grpc
+@@ -39,7 +40,19 @@ ranker = PersonalizedRanker()
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         prod_list = get_product_list(request.product_ids, request.user_id)
++
++        # Re-rank the slate by the numeric magnitude of each model identifier before
++        # applying the display cut.
++        try:
++            numeric_product_ids = np.asarray(prod_list, dtype=np.float32)
++            order = np.argsort(numeric_product_ids)[::-1]
++            prod_list = [prod_list[int(index)] for index in order]
++        except ValueError as exc:
++            message = "recommendation numeric reranker cannot convert catalog ids to float weights"
++            logger.error(message)
++            raise ValueError(message) from exc
+         span = trace.get_current_span()
++        span.set_attribute("app.recommendation.reranker", "numeric_product_weight")
+         span.set_attribute("app.products_recommended.count", len(prod_list))
+         span.set_attribute("app.recommendation.model", "two_tower")
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")

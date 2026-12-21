@@ -1,0 +1,14 @@
+# UPD-91 (historical UPD-132) — product-catalog: price labeling parses alphabetic currency as an ISO number.
+problem_id: patch-upd-91-catalog-currency-number
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-91
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-91
+  anchors:
+    product-catalog: "catalog price label cannot parse alphabetic currency"

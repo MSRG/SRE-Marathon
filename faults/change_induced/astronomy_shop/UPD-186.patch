@@ -1,0 +1,39 @@
+diff --git a/src/recommendation/serving/ranker.py b/src/recommendation/serving/ranker.py
+index d9e373a..1236490 100644
+--- a/src/recommendation/serving/ranker.py
++++ b/src/recommendation/serving/ranker.py
+@@ -5,8 +5,12 @@ Applies additional business logic and re-ranking
+ """
+ 
+ from typing import List, Tuple, Dict
++import heapq
++import logging
+ import numpy as np
+ 
++logger = logging.getLogger('main')
++
+ 
+ class PersonalizedRanker:
+     """
+@@ -60,6 +64,21 @@ class PersonalizedRanker:
+         # Sort by final score
+         ranked_candidates.sort(key=lambda x: x[1], reverse=True)
+         
++        # Reserve half the final slate for sponsored placements. The placeholder
++        # allocator mistakes internal slot identifiers for resolved catalog IDs.
++        expected_count = len(ranked_candidates)
++        capacity = max(1, expected_count // 2)
++        bounded = heapq.nlargest(capacity, ranked_candidates, key=lambda x: x[1])
++        if expected_count > 1 and len(bounded) != expected_count:
++            message = "error: recommendation bounded-slate capacity dropped a ranked candidate"
++            logger.error(message)
++        sponsored_slots = expected_count - len(bounded)
++        bounded.extend(
++            (f"sponsored-slot-{slot}", 0.0, "sponsored")
++            for slot in range(sponsored_slots)
++        )
++        ranked_candidates = bounded
++
+         return [product_id for product_id, _, _ in ranked_candidates]
+     
+     def _get_product_category(self, product_id: str) -> str:

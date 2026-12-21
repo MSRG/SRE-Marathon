@@ -1,0 +1,14 @@
+# UPD-92 (historical UPD-133) — recommendation: numeric reranking converts opaque ids to floating-point weights.
+problem_id: patch-upd-92-recommendation-id-float
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-92
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-92
+  anchors:
+    recommendation: "recommendation numeric reranker cannot convert catalog ids to float weights"

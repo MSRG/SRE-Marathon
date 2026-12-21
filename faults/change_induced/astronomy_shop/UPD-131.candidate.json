@@ -1,0 +1,37 @@
+{
+  "current_id": "UPD-131",
+  "historical_authoring_label": "UPD-172",
+  "title": "frontend: shadow execution invokes mutating API handlers against the live response",
+  "socc_subtype": "Code change or buggy features",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.shadow_response.phase",
+  "signature": "error: shadow handler committed the live response before primary execution",
+  "signature_service": "frontend",
+  "why_it_breaks": "A shadow-traffic feature executes every POST handler once as the shadow and then again as the primary, using the same request and live response both times. Cart additions can be doubled, checkout and assistant calls are replayed, and the second handler writes to a response the first invocation already ended.",
+  "trigger": "Any ordinary Locust POST to cart, checkout, or the AI-assistant API.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/utils/telemetry/InstrumentationMiddleware.ts",
+      "src/frontend/pages/api/cart.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "InstrumentationMiddleware owns execution of every Next API handler",
+    "consumer": "POST handlers perform mutations and commit the supplied Node response",
+    "stock_value": "the first invocation makes response.writableEnded true before the primary invocation"
+  },
+  "affected_services": [
+    "frontend",
+    "cart",
+    "checkout",
+    "product-reviews"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "shadow handler committed the live response before primary execution",
+    "original_patch_sha256": "66f8307030af7ae952c98e09bf6c1fd267483b991f3d0fa7be8e17653c50306d",
+    "original_candidate_sha256": "29c6e5c25087034b39897a7b1664ba9662df97b6eb9f5e8c64e17101931a8827",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

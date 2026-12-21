@@ -1,0 +1,14 @@
+# UPD-72 (historical UPD-113) — product-catalog: response cloning feeds protobuf text to a JSON decoder.
+problem_id: patch-upd-72-catalog-protobuf-json
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-72
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-72
+  anchors:
+    product-catalog: "catalog response clone cannot decode protobuf text as JSON"

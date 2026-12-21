@@ -1,0 +1,18 @@
+problem_id: configuration-product-catalog-wrong-service-target-port
+category: configuration
+family: wrong-service-target-port
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_service_target_port
+schedulable: true
+targets:
+- product-catalog
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_service_target_port
+  arg_source: targets

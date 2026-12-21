@@ -1,0 +1,54 @@
+diff --git a/src/shipping/src/shipping_service.rs b/src/shipping/src/shipping_service.rs
+index 2273e4d..3bb5e87 100644
+--- a/src/shipping/src/shipping_service.rs
++++ b/src/shipping/src/shipping_service.rs
+@@ -2,7 +2,8 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ use actix_web::{post, web, HttpResponse, Responder};
+-use tracing::info;
++use std::cell::RefCell;
++use tracing::{error, info};
+ 
+ mod quote;
+ use quote::create_quote_from_count;
+@@ -26,13 +27,33 @@ pub async fn get_quote(req: web::Json<GetQuoteRequest>) -> impl Responder {
+         }
+     };
+ 
+-    let reply = GetQuoteResponse {
+-        cost_usd: Some(Money {
+-            currency_code: "USD".into(),
+-            units: quote.dollars,
+-            nanos: quote.cents * NANOS_MULTIPLE,
+-        }),
++    // Normalize an internal lowercase denomination before copying the Money into the
++    // JSON response. The mutable normalization lease is retained during that snapshot.
++    let response_cost = RefCell::new(Money {
++        currency_code: "usd".into(),
++        units: quote.dollars,
++        nanos: quote.cents * NANOS_MULTIPLE,
++    });
++    let mut normalization = response_cost.borrow_mut();
++    normalization.currency_code.make_ascii_uppercase();
++
++    let serialized_cost = match response_cost.try_borrow() {
++        Ok(cost) => Money {
++            currency_code: cost.currency_code.clone(),
++            units: cost.units,
++            nanos: cost.nanos,
++        },
++        Err(borrow_error) => {
++            const message: &str = "error: shipping quote snapshot overlapped normalization borrow";
++            error!(error = %borrow_error, message = message);
++            return HttpResponse::InternalServerError().body(message);
++        }
+     };
++    drop(normalization);
++
++    let reply = GetQuoteResponse {
++        cost_usd: Some(serialized_cost),
++    };
+ 
+     info!(
+         name = "SendingQuoteValue",

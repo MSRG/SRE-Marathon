@@ -1,0 +1,18 @@
+problem_id: configuration-frontend-wrong-dns-policy
+category: configuration
+family: wrong-dns-policy
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_dns_policy
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_dns_policy
+  arg_source: targets

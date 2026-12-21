@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-154",
+  "historical_authoring_label": "UPD-195",
+  "title": "ad: reach sketch uses signed redirect remainders as bit indexes",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "app.ads.reach_sketch.cardinality",
+  "signature": "error: ad reach sketch produced a negative bucket from redirect hash",
+  "signature_service": "ad",
+  "why_it_breaks": "The telemetry feature hashes each actually selected redirect and applies Java's signed remainder directly to BitSet.set. Several seeded redirects have negative hash codes, so their buckets are negative and BitSet raises after the response inventory is chosen.",
+  "trigger": "A stock response containing 2ZYFJ3GM2N, 66VCHSJNUP, 1YMWWN1N4O, or L9ECAV7KIM creatives.",
+  "premise_evidence": [
+    {
+      "source": "src/ad/src/main/java/oteldemo/AdService.java",
+      "evidence": "createAdsMap supplies stable relative redirects and getAds has selected allAds before response telemetry runs."
+    },
+    {
+      "source": "src/frontend/pages/api/data.ts",
+      "evidence": "Stock category traffic repeatedly consumes these selected creatives."
+    }
+  ],
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad reach sketch produced a negative bucket from redirect hash",
+    "original_patch_sha256": "65d4b01eb34f05a2aff1b1f88caf609e0bb5259004e7b4ebe93c18543b183485",
+    "original_candidate_sha256": "97b3f30693e7cd1f318bd32795db611035a12d8e39a1541293893f11e1f9ec3b",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

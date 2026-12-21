@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-121",
+  "historical_authoring_label": "UPD-267",
+  "title": "frontend: cart POST prefetches its response before the add mutation",
+  "socc_subtype": "Code dependency",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.cart_post.snapshot_phase",
+  "signature": "error: cart post returned the snapshot captured before add completed",
+  "signature_service": "frontend",
+  "why_it_breaks": "A response-prefetch refactor reads the cart before invoking AddItem. The mutation reaches cart storage, but the successful POST response is the stale pre-add snapshot and omits the item the caller just added.",
+  "trigger": "Any ordinary Locust POST /api/cart for a fresh user.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/pages/api/cart.ts",
+      "src/frontend/gateways/rpc/Cart.gateway.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "the POST body carries one CartItem and CartGateway mutates storage",
+    "consumer": "the route reads GetCart to return the post-mutation cart acknowledgement",
+    "stock_value": "fresh UUID cart is empty before AddItem and nonempty afterward"
+  },
+  "affected_services": [
+    "frontend",
+    "cart"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart post returned the snapshot captured before add completed",
+    "original_patch_sha256": "4bb5f30fe6bc650ba74c479e219ffa78abb1b1723b51ae39675cd95a7b547325",
+    "original_candidate_sha256": "7de03cf03997a2aa063362f8490d8a638308b11f4ff0eaae0c0130a3fd93947d",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

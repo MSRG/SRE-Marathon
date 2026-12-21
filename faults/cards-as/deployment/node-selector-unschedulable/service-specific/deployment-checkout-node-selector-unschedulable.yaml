@@ -1,0 +1,15 @@
+problem_id: deployment-checkout-node-selector-unschedulable
+category: deployment
+family: node-selector-unschedulable
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.node_selector_unschedulable
+schedulable: true
+targets: [checkout]
+sites: [z-a, z-b]
+mechanism:
+  kind: node-selector-unschedulable
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: node_selector_unschedulable
+  arg_source: targets

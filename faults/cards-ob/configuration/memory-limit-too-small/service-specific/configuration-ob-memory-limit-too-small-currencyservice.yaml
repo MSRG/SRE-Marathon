@@ -1,0 +1,21 @@
+# The currency service's memory limit is cut to 10Mi: the home page cannot convert prices.
+# Measured live on kind: inject -> red -> recover -> green.
+problem_id: configuration-ob-memory-limit-too-small-currencyservice
+category: configuration
+family: memory-limit-too-small
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.memory_limit_too_small
+schedulable: true
+targets:
+- currencyservice
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: memory_limit_too_small
+  arg_source: targets

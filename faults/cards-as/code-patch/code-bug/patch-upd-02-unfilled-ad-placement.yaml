@@ -1,0 +1,14 @@
+# UPD-02 — unfilled ad placement.
+problem_id: patch-upd-02-unfilled-ad-placement
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-02
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-02
+  anchors:
+    ad: unfilled ad placement

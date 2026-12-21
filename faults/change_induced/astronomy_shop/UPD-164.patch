@@ -1,0 +1,38 @@
+diff --git a/src/currency/src/server.cpp b/src/currency/src/server.cpp
+index b3c0de1..86c8e94 100644
+--- a/src/currency/src/server.cpp
++++ b/src/currency/src/server.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include <cstdlib>
+ #include <iostream>
++#include <sstream>
+ #include <math.h>
+ #include <demo.grpc.pb.h>
+ #include <grpc/health/v1/health.grpc.pb.h>
+@@ -194,8 +195,24 @@ class CurrencyService final : public oteldemo::CurrencyService::Service
+ 
+       double final = one_euro * to_rate;
+       getUnitsAndNanos(*response, final);
+-      response->set_currency_code(to_code);
+ 
++      // Reuse one formatter for an audit label and the customer-facing ISO code.
++      // Its first phase is never cleared, so the response inherits the audit prefix.
++      thread_local std::ostringstream conversion_formatter;
++      conversion_formatter << from_code << "->" << to_code;
++      span->SetAttribute("app.currency.conversion.audit", conversion_formatter.str());
++      conversion_formatter << to_code;
++      const std::string formatted_to_code = conversion_formatter.str();
++      response->set_currency_code(formatted_to_code);
++      if (formatted_to_code != to_code) {
++        const std::string message = "error: currency formatter state leaked into response code";
++        logger->Error(message + ": expected " + to_code + ", got " + formatted_to_code);
++        span->AddEvent(message);
++        span->SetStatus(StatusCode::kError);
++        span->End();
++        return Status(grpc::StatusCode::INTERNAL, message);
++      }
++
+       span->SetAttribute("app.currency.conversion.from", from_code);
+       span->SetAttribute("app.currency.conversion.to", to_code);
+ 

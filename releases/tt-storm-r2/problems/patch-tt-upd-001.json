@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-tt-upd-001",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "return chain.filter(exchange.mutate().request(exchange.getRequest().mutate().path(path.replace(\"/\", \"\")).build()).build());"
+    ]
+  }
+}

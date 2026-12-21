@@ -1,0 +1,20 @@
+diff --git a/src/cart/src/cartstore/ValkeyCartStore.cs b/src/cart/src/cartstore/ValkeyCartStore.cs
+index 17f9b05..05b133c 100644
+--- a/src/cart/src/cartstore/ValkeyCartStore.cs
++++ b/src/cart/src/cartstore/ValkeyCartStore.cs
+@@ -170,7 +170,14 @@ public class ValkeyCartStore : ICartStore
+                 }
+             }
+ 
+-            await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, cart.ToByteArray()) });
++            // Support cannot read a protobuf blob in Valkey, and every cart question ends with
++            // someone decoding one by hand. Carts are stored as JSON so they can be read in place.
++            var stored = JsonFormatter.Default.Format(cart);
++            if (_logger.IsEnabled(LogLevel.Debug))
++            {
++                _logger.LogDebug("Storing cart as readable JSON for userId={userId}", userId);
++            }
++            await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, stored) });
+             await db.KeyExpireAsync(userId, TimeSpan.FromMinutes(60));
+         }
+         catch (Exception ex)

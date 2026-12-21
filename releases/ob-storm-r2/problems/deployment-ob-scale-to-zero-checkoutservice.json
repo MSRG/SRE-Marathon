@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-ob-scale-to-zero-checkoutservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

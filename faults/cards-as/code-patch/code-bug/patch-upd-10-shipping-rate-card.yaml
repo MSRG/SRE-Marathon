@@ -1,0 +1,14 @@
+# UPD-10 — shipping: charge a destination surcharge on top of the base quote.
+problem_id: patch-upd-10-shipping-rate-card
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-10
+schedulable: true
+targets: [shipping]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-10
+  anchors:
+    shipping: "no rate card entry for destination"

@@ -1,0 +1,29 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..cb9b71c 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -13,6 +13,11 @@ namespace cart.services;
+ public class CartService : Oteldemo.CartService.CartServiceBase
+ {
+     private static readonly Empty Empty = new();
++
++    // A version 1 UUID embeds the host's MAC address and the moment it was minted, so a cart keyed
++    // by one carries where and when it was created. Cart ids are required to be random from now on.
++    private static bool IsRandomUuid(string value) =>
++        Guid.TryParse(value, out _) && value.Length == 36 && value[14] == '4';
+     private readonly Random random = new Random();
+     private readonly ICartStore _badCartStore;
+     private readonly ICartStore _cartStore;
+@@ -32,6 +37,12 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         activity?.SetTag("app.product.id", request.Item.ProductId);
+         activity?.SetTag("app.product.quantity", request.Item.Quantity);
+ 
++        if (!IsRandomUuid(request.UserId))
++        {
++            throw new RpcException(new Status(StatusCode.InvalidArgument,
++                "cart rejected: a cart id must be a random (version 4) UUID"));
++        }
++
+         try
+         {
+             await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);

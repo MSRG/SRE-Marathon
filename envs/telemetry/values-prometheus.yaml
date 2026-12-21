@@ -1,0 +1,506 @@
+server:
+  global:
+    # `for:` is counted in evaluations. At 30s a `for: 1m` rule samples the same minute three times.
+    evaluation_interval: 30s
+  retention: 24h
+  persistentVolume:
+    enabled: true
+    storageClass: standard
+    size: 4Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - agent-prometheus-alertmanager.observe-agent.svc.cluster.local:9093
+
+rbac:
+  create: false
+
+alertmanager:
+  enabled: true
+  persistence:
+    enabled: true
+    storageClass: standard
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+kube-state-metrics:
+  # Watches only the application namespaces. query_metrics is not namespace-bound, so the scrape
+  # job below also drops series named for the benchmark (`marathon-*`, label benchmark=sre-marathon).
+  enabled: true
+  # Only the application namespaces. Nothing the harness runs for itself is watched.
+  namespaces: "astronomy-shop-a,astronomy-shop-b,astronomy-shop-a-dr,astronomy-shop-b-dr"
+  # Only the two resource kinds the rules read. No Job, CronJob, Secret, or Event series exist to
+  # be queried at all, which is the strongest form this scoping takes.
+  collectors:
+    - deployments
+    - pods
+
+prometheus-node-exporter:
+  enabled: true
+  hostNetwork: true
+  hostPID: true
+  service:
+    port: 9100
+    listenOnAllInterfaces: true
+  rbac:
+    create: false
+    pspEnabled: false
+  serviceAccount:
+    create: false
+  prometheus:
+    monitor:
+      enabled: false
+  nodeSelector:
+    kubernetes.io/os: linux
+  tolerations:
+    - operator: Exists
+      effect: NoSchedule
+
+prometheus-pushgateway:
+  enabled: false
+
+scrapeConfigs:
+  prometheus:
+    enabled: false
+  kubernetes-api-servers:
+    enabled: false
+  kubernetes-nodes:
+    enabled: false
+  kubernetes-nodes-cadvisor:
+    enabled: false
+  kubernetes-service-endpoints:
+    enabled: false
+  kubernetes-service-endpoints-slow:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false
+  kubernetes-services:
+    enabled: false
+  kubernetes-pods:
+    enabled: false
+  kubernetes-pods-slow:
+    enabled: false
+
+extraScrapeConfigs: |
+  - job_name: astronomy-shop-otel
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - otel-agent-collector.observe-agent.svc.cluster.local:8889
+  - job_name: kube-state-metrics
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - agent-prometheus-kube-state-metrics.observe-agent.svc.cluster.local:8080
+    # metric_relabel_configs, not relabel_configs: relabelling acts on discovered targets, and
+    # there is one static target here, so the filtering happens per series as it is ingested.
+    metric_relabel_configs:
+      # Anything the harness created for an injection carries the `marathon-` prefix on the workload
+      # that owns it, so a series naming one is a tell and is dropped before storage.
+      - source_labels: [pod]
+        regex: "marathon-.*"
+        action: drop
+      - source_labels: [owner_name]
+        regex: "marathon-.*"
+        action: drop
+      - source_labels: [deployment]
+        regex: "marathon-.*"
+        action: drop
+      # Belt and braces: any series that ever carries the actuators' own marker label.
+      - source_labels: [benchmark]
+        regex: "sre-marathon"
+        action: drop
+      # Nothing outside the application namespaces reaches Prometheus, even if the namespace
+      # list above is ever widened.
+      - source_labels: [namespace]
+        regex: "astronomy-shop-(a|b|a-dr|b-dr)"
+        action: keep
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      # These rules intentionally use only metrics exported by the namespace-scoped
+      # astronomy-shop Collector. The agent Prometheus has no cluster-wide RBAC,
+      # kube-state-metrics, cAdvisor, blackbox exporter, or spanmetrics connector.
+      #
+      # Scoped to `k8s_namespace_name=~"astronomy-shop-.*"` and grouped by that label, so one site's
+      # fault is not averaged with the other site. The four namespaces are envs/apps/astronomy-shop/sites.json.
+      - name: astronomy-shop.telemetry
+        rules:
+          - alert: AstronomyShopTelemetryDown
+            expr: up{job="astronomy-shop-otel"} == 0
+            for: 30s
+            labels:
+              severity: critical
+            annotations:
+              summary: Astronomy Shop telemetry target is down
+              description: Prometheus has failed to scrape the OTel Collector for two minutes.
+
+      - name: astronomy-shop.goldensignals
+        rules:
+          - alert: HighRequestErrorRate
+            expr: |
+              (
+                sum by (k8s_namespace_name) (
+                  rate(app_frontend_requests_total{
+                    k8s_namespace_name=~"astronomy-shop-.*",
+                    status=~"5.."
+                  }[2m])
+                )
+                /
+                clamp_min(
+                  sum by (k8s_namespace_name) (
+                    rate(app_frontend_requests_total{
+                      k8s_namespace_name=~"astronomy-shop-.*"
+                    }[2m])
+                  ),
+                  0.001
+                )
+              ) > 0.10
+              and
+              sum by (k8s_namespace_name) (
+                rate(app_frontend_requests_total{
+                  k8s_namespace_name=~"astronomy-shop-.*"
+                }[2m])
+              ) > 0.1
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Astronomy Shop frontend error rate is high: {{ $labels.k8s_namespace_name }}"
+              description: >-
+                More than 10% of frontend requests in {{ $labels.k8s_namespace_name }} have returned
+                5xx responses for one minute.
+
+          # Same signal per request path. The aggregate rule above hides one broken endpoint.
+          # Threshold is 50%. The 0.02/s floor keeps a near-idle path out of the alert stream.
+          - alert: EndpointErrorRate
+            expr: |
+              (
+                sum by (k8s_namespace_name, target) (
+                  rate(app_frontend_requests_total{
+                    k8s_namespace_name=~"astronomy-shop-.*",
+                    status=~"5.."
+                  }[2m])
+                )
+                /
+                clamp_min(
+                  sum by (k8s_namespace_name, target) (
+                    rate(app_frontend_requests_total{
+                      k8s_namespace_name=~"astronomy-shop-.*"
+                    }[2m])
+                  ),
+                  0.001
+                )
+              ) > 0.50
+              and
+              sum by (k8s_namespace_name, target) (
+                rate(app_frontend_requests_total{
+                  k8s_namespace_name=~"astronomy-shop-.*"
+                }[2m])
+              ) > 0.02
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Endpoint error rate is high: {{ $labels.target }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                More than half of requests to {{ $labels.target }} in
+                {{ $labels.k8s_namespace_name }} have returned 5xx responses for one minute
+                (current {{ $value | humanizePercentage }}).
+
+          - alert: HighRequestRate
+            expr: |
+              sum by (k8s_namespace_name) (
+                rate(app_frontend_requests_total{
+                  k8s_namespace_name=~"astronomy-shop-.*"
+                }[2m])
+              ) > 50
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Astronomy Shop frontend request rate is unusually high: {{ $labels.k8s_namespace_name }}"
+              description: >-
+                Frontend traffic in {{ $labels.k8s_namespace_name }} has exceeded 50 requests per
+                second for one minute (current {{ $value | printf "%.1f" }} req/s).
+
+          - alert: HighRequestLatency
+            expr: |
+              histogram_quantile(
+                0.95,
+                sum by (le, k8s_namespace_name, service_name) (
+                  rate(http_server_duration_milliseconds_bucket{
+                    k8s_namespace_name=~"astronomy-shop-.*",
+                    service_name!=""
+                  }[2m])
+                )
+              ) > 3000
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "High request latency: {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                P95 latency for {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }} has
+                exceeded 3000ms for one minute (current {{ $value | printf "%.0f" }}ms).
+
+      - name: astronomy-shop.messaging
+        rules:
+          - alert: MessageConsumerLag
+            expr: |
+              max by (k8s_namespace_name, client_id, topic, partition, service_name) (
+                kafka_consumer_records_lag{
+                  k8s_namespace_name=~"astronomy-shop-.*"
+                }
+              ) > 1000
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Kafka consumer lag: {{ $labels.client_id }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                Consumer {{ $labels.client_id }} in {{ $labels.k8s_namespace_name }} is more than
+                1000 records behind on {{ $labels.topic }} partition {{ $labels.partition }}
+                (current {{ $value | printf "%.0f" }}).
+      # Concatenated onto the base groups by deploy.py's deep merge.
+      - name: astronomy-shop.coverage
+        rules:
+          # A lower-threshold companion to the base EndpointErrorRate (>0.50). A fault that pushes a
+          # smaller fraction of one endpoint into 5xx — a partial product-catalog or recommendation
+          # failure that does not take the whole endpoint down — lands here instead of straddling
+          # the base rule's higher threshold.
+          - alert: EndpointErrorRateSensitive
+            expr: |
+              (
+                sum by (k8s_namespace_name, target) (
+                  rate(app_frontend_requests_total{
+                    k8s_namespace_name=~"astronomy-shop-.*",
+                    status=~"5.."
+                  }[2m])
+                )
+                /
+                clamp_min(
+                  sum by (k8s_namespace_name, target) (
+                    rate(app_frontend_requests_total{
+                      k8s_namespace_name=~"astronomy-shop-.*"
+                    }[2m])
+                  ),
+                  0.001
+                )
+              ) > 0.10
+              and
+              sum by (k8s_namespace_name, target) (
+                rate(app_frontend_requests_total{
+                  k8s_namespace_name=~"astronomy-shop-.*"
+                }[2m])
+              ) > 0.02
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Endpoint error rate elevated: {{ $labels.target }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                More than 10% of requests to {{ $labels.target }} in {{ $labels.k8s_namespace_name }}
+                have returned 5xx for one minute (current {{ $value | humanizePercentage }}).
+
+          # Per-service p90 latency, more sensitive than the base p95 > 3000ms. Gray latency faults
+          # (a slow image load, a degraded recommendation cache) raise the tail without ever
+          # erroring, which the base rule's higher percentile and threshold can miss.
+          - alert: ServiceLatencyElevated
+            expr: |
+              histogram_quantile(
+                0.90,
+                sum by (le, k8s_namespace_name, service_name) (
+                  rate(http_server_duration_milliseconds_bucket{
+                    k8s_namespace_name=~"astronomy-shop-.*",
+                    service_name!=""
+                  }[2m])
+                )
+              ) > 1000
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Service latency elevated: {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }}"
+              description: >-
+                P90 latency for {{ $labels.service_name }} in {{ $labels.k8s_namespace_name }} has
+                exceeded 1000ms for one minute (current {{ $value | printf "%.0f" }}ms).
+
+      # kube-state-metrics signals (KSM uses the `namespace` label, not `k8s_namespace_name`). These
+      # cover the faults that take a workload out rather than erroring a request: scale-to-zero,
+      # readiness-probe misconfiguration, a removed configmap, and the OOM a memory leak ends in.
+      - name: astronomy-shop.workload
+        rules:
+          # Kube-state-metrics lifecycle signals adapted to the project's astronomy-shop sites.
+          # These rules are intentionally in the coverage overlay because the base pack does not
+          # enable cluster-level Kubernetes metrics.
+          - alert: PodStatusError
+            expr: |
+              sum by (namespace, pod, reason) (
+                kube_pod_container_status_waiting_reason{
+                  namespace=~"astronomy-shop-.*"
+                } > 0
+              )
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod startup failure: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} is stuck in {{ $labels.reason }}.
+
+          - alert: FailedPodsDetected
+            expr: |
+              sum by (namespace, pod) (
+                kube_pod_status_phase{
+                  namespace=~"astronomy-shop-.*",
+                  phase="Failed"
+                }
+              ) > 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod failed: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has entered the Failed phase.
+
+          - alert: PendingPodsDetected
+            expr: |
+              sum by (namespace, pod) (
+                kube_pod_status_phase{
+                  namespace=~"astronomy-shop-.*",
+                  phase="Pending"
+                }
+              ) > 0
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod pending: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has remained Pending for one minute.
+
+          - alert: PodSchedulingFailure
+            expr: |
+              sum by (namespace, pod) (
+                kube_pod_status_unschedulable{
+                  namespace=~"astronomy-shop-.*"
+                }
+              ) > 0
+            for: 30s
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod unschedulable: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has been marked unschedulable.
+
+          - alert: DeploymentNotReady
+            # A Deployment that asks for zero replicas is not unready: the DR namespaces hold their
+            # deployments at 0 by design, so the guard on spec_replicas keeps that from firing.
+            expr: |
+              kube_deployment_status_replicas_available{
+                namespace=~"astronomy-shop-.*"
+              } == 0
+              and on (namespace, deployment)
+              kube_deployment_spec_replicas{
+                namespace=~"astronomy-shop-.*"
+              } > 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Deployment has no available replicas: {{ $labels.deployment }} in {{ $labels.namespace }}"
+              description: >-
+                Deployment {{ $labels.deployment }} in {{ $labels.namespace }} expects at least one
+                replica but has 0 available — a failed readiness probe or a missing configmap.
+
+          - alert: PodContainerRestarting
+            expr: |
+              increase(
+                kube_pod_container_status_restarts_total{namespace=~"astronomy-shop-.*"}[10m]
+              ) > 0
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Container restarting: {{ $labels.container }} in {{ $labels.namespace }}"
+              description: >-
+                Container {{ $labels.container }} in {{ $labels.namespace }} has restarted in the
+                last ten minutes — a crash loop or the OOM a memory leak ends in.
+
+          - alert: PodNotReady
+            expr: |
+              kube_pod_status_ready{namespace=~"astronomy-shop-.*", condition="true"} == 0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod not ready: {{ $labels.pod }} in {{ $labels.namespace }}"
+              description: >-
+                Pod {{ $labels.pod }} in {{ $labels.namespace }} has been not-ready for two minutes.
+
+      # Workload rules that read kube-state-metrics for the shop namespaces. They are a separate
+      # group: astronomy-shop.workload is mirrored by the Online Boutique and Train Ticket packs,
+      # and these three are not. StatefulSetNotReady and PersistentVolumeClaimPending are not
+      # deployed; kube-state-metrics does not watch the state namespaces.
+      - name: astronomy-shop.catalog
+        rules:
+          - alert: ContainerOOMKilled
+            expr: |
+              increase(kube_pod_container_status_restarts_total{namespace=~"astronomy-shop-.*"}[10m]) > 0
+              and on (namespace, pod, container)
+              kube_pod_container_status_last_terminated_reason{namespace=~"astronomy-shop-.*", reason="OOMKilled"} == 1
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Container OOM-killed: {{ $labels.container }} in {{ $labels.namespace }}"
+              description: >-
+                Container {{ $labels.container }} of {{ $labels.pod }} in {{ $labels.namespace }}
+                restarted after an OOM kill during the last ten minutes.
+
+          - alert: DeploymentGenerationMismatch
+            expr: |
+              kube_deployment_metadata_generation{namespace=~"astronomy-shop-.*"}
+                > on (namespace, deployment)
+              kube_deployment_status_observed_generation{namespace=~"astronomy-shop-.*"}
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Deployment generation not observed: {{ $labels.deployment }} in {{ $labels.namespace }}"
+              description: >-
+                The controller has not observed the latest generation of {{ $labels.deployment }} in
+                {{ $labels.namespace }} for five minutes.
+
+          - alert: DeploymentReplicasUnavailable
+            expr: |
+              kube_deployment_status_replicas_available{namespace=~"astronomy-shop-.*"}
+                < on (namespace, deployment)
+              kube_deployment_spec_replicas{namespace=~"astronomy-shop-.*"}
+              and on (namespace, deployment)
+              kube_deployment_spec_replicas{namespace=~"astronomy-shop-.*"} > 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Deployment replicas unavailable: {{ $labels.deployment }} in {{ $labels.namespace }}"
+              description: >-
+                {{ $labels.deployment }} in {{ $labels.namespace }} has had fewer available replicas
+                than it asks for, for five minutes.

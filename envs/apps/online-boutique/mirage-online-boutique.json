@@ -1,0 +1,77 @@
+{
+  "Name": "MIRAGE Online Boutique",
+  "Namespace": "online-boutique-a",
+  "Desc": "The pinned deployment profile with selectable site bindings for Online Boutique (GoogleCloudPlatform/microservices-demo), Track E's first second application.",
+  "Supported Operations": [
+    "Browse the product catalog",
+    "View a product with recommendations and ads",
+    "Add items to the cart",
+    "Set the display currency",
+    "Check out with shipping quote, payment, and order confirmation email"
+  ],
+  "Helm Config": {
+    "release_name": "online-boutique",
+    "chart_path": "online-boutique/helm-chart",
+    "namespace": "online-boutique-a",
+    "remote_chart": true,
+    "version": "0.10.6"
+  },
+  "Deployment Profile": {
+    "app": "online-boutique",
+    "capabilities": [
+      "kubectl"
+    ],
+    "chart_app_version": "v0.10.6",
+    "image_source": "SRE-Marathon-services online-boutique/ — see CHART_PIN.md and image-pin.json",
+    "zone": "z-a",
+    "services": [
+      "adservice",
+      "cartservice",
+      "checkoutservice",
+      "currencyservice",
+      "emailservice",
+      "frontend",
+      "loadgenerator",
+      "paymentservice",
+      "productcatalogservice",
+      "recommendationservice",
+      "shippingservice"
+    ],
+    "values": [
+      "values-kind.yaml"
+    ],
+    "role_map": {
+      "public-entrypoint": [],
+      "frontend-service": [
+        "frontend"
+      ],
+      "checkout-path-service": [
+        "cartservice",
+        "checkoutservice",
+        "currencyservice",
+        "emailservice",
+        "paymentservice",
+        "shippingservice"
+      ],
+      "catalog-service": [
+        "productcatalogservice",
+        "recommendationservice"
+      ],
+      "db-backed-service": [],
+      "queue": [],
+      "stream-processor": [],
+      "store": [],
+      "cache": [
+        "redis-cart"
+      ],
+      "feature-flag-service": [],
+      "workload-driver": [
+        "loadgenerator"
+      ]
+    },
+    "sites": {
+      "z-a": "online-boutique-a",
+      "z-b": "online-boutique-b"
+    }
+  }
+}

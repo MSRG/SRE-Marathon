@@ -1,0 +1,18 @@
+problem_id: db-network-cluster-dns-nxdomain
+category: db-network
+family: cluster-dns-nxdomain
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.cluster_dns_nxdomain
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: cluster_dns_nxdomain
+  arg_source: targets

@@ -1,0 +1,23 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -382,10 +382,18 @@ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr
+ 		for i, cat := range categories {
+ 			categories[i] = strings.TrimSpace(cat)
+ 		}
+ 	}
+ 
++	compactedDescription := strings.Join(strings.Fields(description), "")
++	if strings.Contains(description, " ") && !strings.Contains(compactedDescription, " ") {
++		logger.Error(
++			"error: catalog copy compactor removed every word boundary",
++			slog.String("app.catalog.description.spacing", "removed"),
++		)
++	}
++
+ 	return &pb.Product{
+ 		Id:          id,
+ 		Name:        name,
+-		Description: description,
++		Description: compactedDescription,
+ 		Picture:     picture,

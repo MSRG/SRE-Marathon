@@ -1,0 +1,18 @@
+problem_id: db-network-recommendation-network-policy-isolation
+category: db-network
+family: network-policy-isolation
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.network_policy_isolation
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: network_policy_isolation
+  arg_source: targets

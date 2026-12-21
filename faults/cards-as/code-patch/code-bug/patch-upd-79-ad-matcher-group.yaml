@@ -1,0 +1,14 @@
+# UPD-79 (historical UPD-120) — ad: promotion-copy extraction reads a matcher group before matching.
+problem_id: patch-upd-79-ad-matcher-group
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-79
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-79
+  anchors:
+    ad: "ad promotion badge cannot read discount before matching copy"

@@ -1,0 +1,41 @@
+diff --git a/src/shipping/src/shipping_service.rs b/src/shipping/src/shipping_service.rs
+--- a/src/shipping/src/shipping_service.rs
++++ b/src/shipping/src/shipping_service.rs
+@@ -1,8 +1,9 @@
+ // Copyright The OpenTelemetry Authors
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ use actix_web::{post, web, HttpResponse, Responder};
+-use tracing::info;
++use std::collections::HashMap;
++use tracing::{error, info};
+ 
+ mod quote;
+ use quote::create_quote_from_count;
+@@ -25,11 +26,25 @@ pub async fn get_quote(req: web::Json<GetQuoteRequest>) -> impl Responder {
+             return HttpResponse::InternalServerError().body(format!("Failed to get quote: {}", e));
+         }
+     };
++    let denominations = HashMap::from([
++        ("dollars", quote.dollars),
++        ("cents", quote.cents as u64),
++    ]);
++    let nanos = match denominations.get("nanos") {
++        Some(value) => *value as u32,
++        None => {
++            error!(
++                message = "shipping denomination projection could not find its nanos component",
++                evidence = "app.shipping.quote_projection.missing_nanos"
++            );
++            return HttpResponse::InternalServerError().finish();
++        }
++    };
+ 
+     let reply = GetQuoteResponse {
+         cost_usd: Some(Money {
+             currency_code: "USD".into(),
+             units: quote.dollars,
+-            nanos: quote.cents * NANOS_MULTIPLE,
++            nanos,
+         }),
+     };

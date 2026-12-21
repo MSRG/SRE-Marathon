@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-151",
+  "historical_authoring_label": "UPD-337",
+  "title": "product-reviews: text normalizer passes token lists to str.translate",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "whitespace_tokens = {ord(\" \"): [\" \"]}",
+  "signature": "error: product review text normalizer passed token list to translation table",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The response cards are fully populated, but the tokenizer-to-normalizer adapter stores a list as the replacement for the space code point. str.translate only accepts an integer, None, or string mapping value, so the first ordinary multiword description raises TypeError and the handler logs and propagates the failure.",
+  "trigger": "Every stock GetProductReviews request because every seeded description contains a space.",
+  "premise_evidence": [
+    {
+      "source": "src/postgresql/init.sql",
+      "evidence": "All seeded review descriptions are ordinary multiword prose containing whitespace."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews copies each database description into a protobuf card before response metrics and return."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend",
+    "postgresql"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review text normalizer passed token list to translation table",
+    "original_patch_sha256": "2d192648e6e00611375779ea6520bf7b610185eaa024758579066a8b26d1c76c",
+    "original_candidate_sha256": "d77e9e66414e922b161cb91919da3d26cb076e83df2af2d9492511a87f56b1db",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

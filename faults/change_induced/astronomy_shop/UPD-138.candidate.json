@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-138",
+  "historical_authoring_label": "UPD-251",
+  "title": "recommendation: byte-oriented privacy aliases land before the ranker migration",
+  "socc_subtype": "Backward code compatibility",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "app.recommendation.identity_transport",
+  "signature": "error: recommendation privacy alias emitted bytes before ranker migration",
+  "signature_service": "recommendation",
+  "why_it_breaks": "ModelServer changes retrieved IDs from str to ASCII bytes for the privacy transport. PersonalizedRanker still builds string category names from product_id slices, so its string-plus-bytes operation raises before the slate returns.",
+  "trigger": "Any stock recommendation request that retrieves one or more catalog products.",
+  "premise_evidence": [
+    {
+      "source": "src/recommendation/serving/model_server.py",
+      "evidence": "get_recommendations is the producer boundary that extracts item IDs from VectorStore results."
+    },
+    {
+      "source": "src/recommendation/serving/ranker.py",
+      "evidence": "PersonalizedRanker._get_product_category concatenates a string prefix with a product_id slice and therefore consumes str IDs."
+    }
+  ],
+  "affected_services": [
+    "recommendation",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation privacy alias emitted bytes before ranker migration",
+    "original_patch_sha256": "b2a700eddd01596826d5cec1e11288c754a79dc0c6f72450b6547da0d5a3d7b8",
+    "original_candidate_sha256": "9d56a84ef8f529467b0c150eaea7f6f94bb1818b64d2af9e8713094e6e59dd63",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-194",
+  "historical_authoring_label": "UPD-310",
+  "title": "ad: frequency cap initializes unseen creatives at the limit",
+  "socc_subtype": "Code change or buggy features",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "ad frequency cap initialized unseen creatives at the limit",
+  "signature": "error: ad frequency cap initialized unseen creatives at the limit",
+  "signature_service": "ad",
+  "why_it_breaks": "The frequency-cap projection defaults every unseen creative to MAX_ADS_TO_SERVE impressions instead of zero, removes the entire nonempty slate, and trips the empty-eligibility invariant, rejecting every Ad RPC.",
+  "trigger": "Run any stock targeted, fallback, or non-targeted ad request.",
+  "premise_evidence": "getAds converges all inventory immediately before response construction and already exposes a maximum-delivery constant, making a frequency-cap eligibility stage concrete; the empty snapshot deterministically exercises the incorrect default.",
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad frequency cap initialized unseen creatives at the limit",
+    "original_patch_sha256": "7930b4f6cba099a7429404fb0ff50cdbdb8b0cd5812930e66cec0a11f38d0bd0",
+    "original_candidate_sha256": "5e3c9534f1cf02cb3f65881f9f4c5a9bd588b812528f67677aa53479c6305d18",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-181-email",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "signature = \"error: email newline canonicalizer replaced an unchanged body with nil\""
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "current_id": "UPD-170",
+  "historical_authoring_label": "UPD-408",
+  "title": "product-catalog: revision digest retains the serialized product prefix",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-catalog",
+  "language": "Go",
+  "anchor": "catalog revision digest retained serialized product prefix",
+  "signature": "error: catalog revision digest retained serialized product prefix",
+  "signature_service": "product-catalog",
+  "why_it_breaks": "GetProduct now publishes a deterministic SHA-256 content revision in binary gRPC metadata for cache consumers. Go hash.Hash.Sum appends the digest to the byte slice argument, so passing the serialized Product yields product-bytes-plus-digest instead of 32 bytes. After the malformed value reaches the response metadata sink, the length invariant logs the concrete corruption and returns INTERNAL before the Product body is consumed.",
+  "trigger": "Every stock product detail, cart prefetch, recommendation hydration, and checkout catalog lookup calls GetProduct with an existing product.",
+  "premise_evidence": [
+    {
+      "source": "src/product-catalog/main.go",
+      "evidence": "GetProduct loads a populated protobuf Product and returns it to multiple stock callers over gRPC."
+    },
+    {
+      "source": "src/frontend/services/ProductCatalog.service.ts",
+      "evidence": "Frontend detail, cart, and recommendation paths consume ProductCatalogGateway.getProduct results and cache or serialize their content."
+    },
+    {
+      "source": "src/checkout/main.go",
+      "evidence": "prepOrderItems calls GetProduct for every persisted cart line before currency conversion and order assembly."
+    }
+  ],
+  "affected_services": [
+    "product-catalog",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "catalog revision digest retained serialized product prefix",
+    "original_patch_sha256": "f336fb10fff0c2f77fbd1e2f7c08340a028753917deeafef458e79a7640f3185",
+    "original_candidate_sha256": "f6aef33287b4989ff00cbdc46cca070cf75579dbe0d096878bf877953604846b",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

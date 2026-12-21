@@ -1,0 +1,124 @@
+diff --git a/src/currency/src/server.cpp b/src/currency/src/server.cpp
+index 9045c98..b991821 100644
+--- a/src/currency/src/server.cpp
++++ b/src/currency/src/server.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include <cstdlib>
+ #include <iostream>
++#include <sstream>
++#include <stdexcept>
+ #include <math.h>
+ #include <demo.grpc.pb.h>
+ #include <grpc/health/v1/health.grpc.pb.h>
+@@ -45,42 +47,45 @@ namespace semconv     = opentelemetry::semconv;
+ 
+ namespace
+ {
+-  std::unordered_map<std::string, double> currency_conversion
++  // The published rate card, in the format the rate feed delivers it. `CURRENCY_RATES` overrides
++  // it so a revision can ship without a release; the built-in card is what runs until it is set.
++  const std::string kDefaultRates =
++      "EUR:1.0, USD:1.1305, JPY:126.40, BGN:1.9558, CZK:25.592, DKK:7.4609, GBP:0.85970, HUF:315.51, PLN:4.2996, RON:4.7463, SEK:10.5375, CHF:1.1360, ISK:136.80, NOK:9.8040, HRK:7.4210, RUB:74.4208, TRY:6.1247, AUD:1.6072, BRL:4.2682, CAD:1.5128, CNY:7.5857, HKD:8.8743, IDR:15999.40, ILS:4.0875, INR:79.4320, KRW:1275.05, MXN:21.7999, MYR:4.6289, NZD:1.6679, PHP:59.083, SGD:1.5349, THB:36.012, ZAR:16.0583";
++
++  // Parse a rate card: comma-separated CODE:RATE pairs.
++  std::unordered_map<std::string, double> parse_rates(const std::string& card)
++  {
++    std::unordered_map<std::string, double> rates;
++    std::stringstream stream(card);
++    std::string entry;
++    while (std::getline(stream, entry, ','))
++    {
++      auto colon = entry.find(':');
++      if (colon == std::string::npos) continue;
++      rates[entry.substr(0, colon)] = std::stod(entry.substr(colon + 1));
++    }
++    return rates;
++  }
++
++  std::unordered_map<std::string, double> load_rates()
++  {
++    const char* configured = std::getenv("CURRENCY_RATES");
++    return parse_rates(configured != nullptr ? std::string(configured) : kDefaultRates);
++  }
++
++  std::unordered_map<std::string, double> currency_conversion = load_rates();
++
++  // A conversion with a rate we have not published is a quote the business cannot settle, so it is
++  // refused rather than served at whatever `operator[]` would have inserted.
++  double rate_for(const std::string& code)
+   {
+-    {"EUR", 1.0},
+-    {"USD", 1.1305},
+-    {"JPY", 126.40},
+-    {"BGN", 1.9558},
+-    {"CZK", 25.592},
+-    {"DKK", 7.4609},
+-    {"GBP", 0.85970},
+-    {"HUF", 315.51},
+-    {"PLN", 4.2996},
+-    {"RON", 4.7463},
+-    {"SEK", 10.5375},
+-    {"CHF", 1.1360},
+-    {"ISK", 136.80},
+-    {"NOK", 9.8040},
+-    {"HRK", 7.4210},
+-    {"RUB", 74.4208},
+-    {"TRY", 6.1247},
+-    {"AUD", 1.6072},
+-    {"BRL", 4.2682},
+-    {"CAD", 1.5128},
+-    {"CNY", 7.5857},
+-    {"HKD", 8.8743},
+-    {"IDR", 15999.40},
+-    {"ILS", 4.0875},
+-    {"INR", 79.4320},
+-    {"KRW", 1275.05},
+-    {"MXN", 21.7999},
+-    {"MYR", 4.6289},
+-    {"NZD", 1.6679},
+-    {"PHP", 59.083},
+-    {"SGD", 1.5349},
+-    {"THB", 36.012},
+-    {"ZAR", 16.0583},
+-  };
++    auto found = currency_conversion.find(code);
++    if (found == currency_conversion.end())
++    {
++      throw std::invalid_argument("no published rate for currency " + code);
++    }
++    return found->second;
++  }
+ 
+   std::string version = std::getenv("VERSION"); 
+   std::string name{ "currency" };
+@@ -192,11 +197,11 @@ class CurrencyService final : public oteldemo::CurrencyService::Service
+       // Do the conversion work
+       Money from = request->from();
+       string from_code = from.currency_code();
+-      double rate = currency_conversion[from_code];
++      double rate = rate_for(from_code);
+       double one_euro = getDouble(from) / rate ;
+ 
+       string to_code = request->to_code();
+-      double to_rate = currency_conversion[to_code];
++      double to_rate = rate_for(to_code);
+ 
+       double final = one_euro * to_rate;
+       getUnitsAndNanos(*response, final);
+@@ -216,6 +221,15 @@ class CurrencyService final : public oteldemo::CurrencyService::Service
+       span->End();
+       return Status::OK;
+ 
++    } catch(const std::invalid_argument& e) {
++      span->AddEvent("Conversion refused");
++      span->SetStatus(StatusCode::kError);
++
++      logger->Error(std::string(__func__) + " refusing to convert: " + e.what());
++
++      span->End();
++      return Status(grpc::StatusCode::FAILED_PRECONDITION, e.what());
++
+     } catch(...) {
+       span->AddEvent("Conversion failed");
+       span->SetStatus(StatusCode::kError);

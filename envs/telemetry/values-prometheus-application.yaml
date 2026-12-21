@@ -1,0 +1,142 @@
+# Optional application/state alert layer. Enable only after spanmetrics, business metrics,
+# Kafka exporter/JMX metrics, and Valkey exporter metrics are present.
+#
+# deploy.py merges these jobs by job_name with the selected lower-layer scrape configs.
+extraScrapeConfigs: |
+  - job_name: kafka-exporter-a
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - kafka-kafka-exporter.astronomy-state-a.svc.cluster.local:9404
+        labels:
+          namespace: astronomy-state-a
+          mirage_site: z-a
+  - job_name: kafka-exporter-b
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - kafka-kafka-exporter.astronomy-state-b.svc.cluster.local:9404
+        labels:
+          namespace: astronomy-state-b
+          mirage_site: z-b
+  - job_name: kafka-jmx-a
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - kafka-broker-owner-0.kafka-kafka-brokers.astronomy-state-a.svc.cluster.local:9404
+          - kafka-broker-dr-1.kafka-kafka-brokers.astronomy-state-a.svc.cluster.local:9404
+        labels:
+          namespace: astronomy-state-a
+          mirage_site: z-a
+  - job_name: kafka-jmx-b
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - kafka-broker-owner-0.kafka-kafka-brokers.astronomy-state-b.svc.cluster.local:9404
+          - kafka-broker-dr-1.kafka-kafka-brokers.astronomy-state-b.svc.cluster.local:9404
+        labels:
+          namespace: astronomy-state-b
+          mirage_site: z-b
+  - job_name: valkey-a
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - valkey-owner.astronomy-state-a.svc.cluster.local:9121
+          - valkey-dr.astronomy-state-a.svc.cluster.local:9121
+        labels:
+          namespace: astronomy-state-a
+          mirage_site: z-a
+  - job_name: valkey-b
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - valkey-owner.astronomy-state-b.svc.cluster.local:9121
+          - valkey-dr.astronomy-state-b.svc.cluster.local:9121
+        labels:
+          namespace: astronomy-state-b
+          mirage_site: z-b
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: astronomy-shop.application
+        rules:
+          - alert: RPCClientErrorRateHigh
+            expr: sum by (k8s_namespace_name,service_name,span_name) (rate(traces_span_metrics_calls_total{k8s_namespace_name=~"astronomy-shop-.*",span_kind="SPAN_KIND_CLIENT",status_code="STATUS_CODE_ERROR"}[5m])) / clamp_min(sum by (k8s_namespace_name,service_name,span_name) (rate(traces_span_metrics_calls_total{k8s_namespace_name=~"astronomy-shop-.*",span_kind="SPAN_KIND_CLIENT"}[5m])), 0.001) > 0.10 and sum by (k8s_namespace_name,service_name,span_name) (rate(traces_span_metrics_calls_total{k8s_namespace_name=~"astronomy-shop-.*",span_kind="SPAN_KIND_CLIENT"}[5m])) > 0.02
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "RPC client error rate is high", description: "More than 10% of outbound RPC calls fail."}
+          - alert: RPCClientLatencyHigh
+            expr: histogram_quantile(0.95, sum by (le,k8s_namespace_name,service_name,span_name) (rate(traces_span_metrics_duration_milliseconds_bucket{k8s_namespace_name=~"astronomy-shop-.*",span_kind="SPAN_KIND_CLIENT"}[5m]))) > 2000 and sum by (k8s_namespace_name,service_name,span_name) (rate(traces_span_metrics_calls_total{k8s_namespace_name=~"astronomy-shop-.*",span_kind="SPAN_KIND_CLIENT"}[5m])) > 0.02
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "RPC client latency is high", description: "Outbound RPC P95 latency exceeds two seconds."}
+          - alert: CheckoutSuccessRateLow
+            expr: sum by (k8s_namespace_name) (rate(app_checkout_success_total[5m])) / clamp_min(sum by (k8s_namespace_name) (rate(app_checkout_attempts_total[5m])), 0.001) < 0.90 and sum by (k8s_namespace_name) (rate(app_checkout_attempts_total[5m])) > 0.02
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Checkout success rate is low", description: "Fewer than 90% of checkout attempts succeed."}
+          - alert: PaymentFailureRateHigh
+            expr: sum by (k8s_namespace_name) (rate(app_payment_failures_total[5m])) / clamp_min(sum by (k8s_namespace_name) (rate(app_payment_attempts_total[5m])), 0.001) > 0.10 and sum by (k8s_namespace_name) (rate(app_payment_attempts_total[5m])) > 0.02
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Payment failure rate is high", description: "More than 10% of payment attempts fail."}
+          - alert: EmptyCartCheckoutDetected
+            expr: sum by (k8s_namespace_name) (increase(app_empty_cart_checkout_total[10m])) > 0
+            for: 1m
+            labels: {severity: critical}
+            annotations: {summary: "Empty-cart checkout detected", description: "At least one checkout attempted to process an empty cart."}
+      - name: astronomy-shop.kafka
+        rules:
+          - alert: KafkaBrokerDown
+            expr: kafka_brokers{namespace=~"astronomy-state-.*"} < 2
+            for: 2m
+            labels: {severity: critical}
+            annotations: {summary: "Kafka broker is down", description: "The exporter reports no available Kafka broker."}
+          - alert: KafkaConsumerGroupLagHigh
+            expr: sum by (namespace,consumergroup,topic) (kafka_consumergroup_lag{namespace=~"astronomy-state-.*"}) > 5000
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Kafka consumer group lag is high", description: "Aggregated consumer group lag exceeds 5000 records."}
+          - alert: KafkaConsumerLagIncreasing
+            expr: deriv((sum by (namespace,consumergroup,topic) (kafka_consumergroup_lag{namespace=~"astronomy-state-.*"}))[10m:1m]) > 10
+            for: 10m
+            labels: {severity: warning}
+            annotations: {summary: "Kafka consumer lag is increasing", description: "Consumer lag is growing by more than ten records per second."}
+          - alert: KafkaProduceErrorRateHigh
+            expr: sum by (namespace) (rate(kafka_server_brokertopicmetrics_failedproducerequests_total{namespace=~"astronomy-state-.*"}[5m])) / clamp_min(sum by (namespace) (rate(kafka_server_brokertopicmetrics_totalproducerequests_total{namespace=~"astronomy-state-.*"}[5m])), 0.001) > 0.05 and sum by (namespace) (rate(kafka_server_brokertopicmetrics_totalproducerequests_total{namespace=~"astronomy-state-.*"}[5m])) > 0.02
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Kafka produce error rate is high", description: "More than 5% of Kafka produce attempts fail."}
+          - alert: KafkaConsumeErrorRateHigh
+            expr: sum by (namespace) (rate(kafka_server_brokertopicmetrics_failedfetchrequests_total{namespace=~"astronomy-state-.*"}[5m])) / clamp_min(sum by (namespace) (rate(kafka_server_brokertopicmetrics_totalfetchrequests_total{namespace=~"astronomy-state-.*"}[5m])), 0.001) > 0.05 and sum by (namespace) (rate(kafka_server_brokertopicmetrics_totalfetchrequests_total{namespace=~"astronomy-state-.*"}[5m])) > 0.02
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Kafka consume errors detected", description: "More than 5% of broker fetch requests fail."}
+      - name: astronomy-shop.valkey
+        rules:
+          - alert: ValkeyDown
+            expr: redis_up{namespace=~"astronomy-state-.*"} == 0
+            for: 2m
+            labels: {severity: critical}
+            annotations: {summary: "Valkey is down", description: "The Valkey exporter cannot reach the server."}
+          - alert: ValkeyMemoryUsageHigh
+            expr: redis_memory_used_bytes{namespace=~"astronomy-state-.*"} / clamp_min(redis_memory_max_bytes{namespace=~"astronomy-state-.*"}, 1) > 0.90 and on (namespace,instance) redis_memory_max_bytes{namespace=~"astronomy-state-.*"} > 0
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Valkey memory usage is high", description: "Valkey uses more than 90% of maxmemory."}
+          - alert: ValkeyEvictionsHigh
+            expr: sum by (namespace,instance) (rate(redis_evicted_keys_total{namespace=~"astronomy-state-.*"}[5m])) > 1
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Valkey key evictions are high", description: "Valkey evicts more than one key per second."}
+          - alert: ValkeyRejectedConnections
+            expr: sum by (namespace,instance) (increase(redis_rejected_connections_total{namespace=~"astronomy-state-.*"}[5m])) > 0
+            for: 1m
+            labels: {severity: critical}
+            annotations: {summary: "Valkey connections rejected", description: "Valkey rejected one or more connections."}
+          - alert: ValkeyBlockedClients
+            expr: redis_blocked_clients{namespace=~"astronomy-state-.*"} > 5
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "Valkey has blocked clients", description: "More than five Valkey clients are blocked."}

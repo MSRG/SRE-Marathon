@@ -1,0 +1,14 @@
+# UPD-78 (historical UPD-119) — product-catalog: morning sale loads the currency code as a time zone.
+problem_id: patch-upd-78-catalog-currency-timezone
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-78
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-78
+  anchors:
+    product-catalog: "catalog morning sale cannot load currency code"

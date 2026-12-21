@@ -1,0 +1,45 @@
+{
+  "current_id": "UPD-130",
+  "historical_authoring_label": "UPD-304",
+  "title": "checkout: enrichment index writes its first product into a nil map",
+  "socc_subtype": "Code change or buggy features",
+  "service": "checkout",
+  "language": "Go",
+  "anchor": "app.checkout.enrichment_index.state",
+  "signature": "panic: assignment to entry in nil map",
+  "signature_service": "checkout",
+  "why_it_breaks": "A product-keyed enrichment refactor declares the result map but omits make. After the first catalog lookup and currency conversion, assigning the enriched order item to the nil map panics the checkout handler and forces an Internal failure or process restart.",
+  "trigger": "Every ordinary Locust checkout, whose setup always adds at least one cart item.",
+  "premise_evidence": {
+    "source_files": [
+      "src/checkout/main.go",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "checkout_single adds one item and checkout_multi adds two to four before PlaceOrder",
+    "consumer": "prepOrderItems inserts each enriched item into the new product-keyed map",
+    "stock_value": "the first insertion observes a nil map, emits the invariant, and panics on every checkout; restart/5xx satisfies the hard gate"
+  },
+  "affected_services": [
+    "checkout",
+    "frontend",
+    "cart",
+    "product-catalog",
+    "currency"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "checkout enrichment index was nil before its first product insert",
+    "original_patch_sha256": "62b78d86b4833a172a4b36fe1d4ea125bebf80b1c7368e47a9ae09bbca17006a",
+    "original_candidate_sha256": "48345904259058d3c0cc7174bb29f5c1917494a9cfee57c024a2a848fbcdc841",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  },
+  "signature_revision": {
+    "reason": "Observed treatment panics terminate before the asynchronous OTLP invariant body is exported. Predict the native nil-map panic in checkout instead; the functional payload, restart limb, fixed windows, and logging calls are unchanged.",
+    "original_signature": "error: checkout enrichment index was nil before its first product insert",
+    "original_candidate_sha256": "b20761047dc7082c6a989468b34a73da36cf6770c3f552b77a2764e32fbee7cf",
+    "patch_sha256_unchanged": "6516029180ee8974058a26e2af40df6ba6332f5b042b487d0f923bd98227408e",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

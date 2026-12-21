@@ -1,0 +1,14 @@
+# UPD-35 — frontend: a route version read before the routes have one.
+problem_id: patch-upd-35-route-version
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-35
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-35
+  anchors:
+    frontend: "http.route.version"

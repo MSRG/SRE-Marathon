@@ -1,0 +1,33 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..e31d0ff 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -1,5 +1,6 @@
+ #!/usr/bin/python
+ # Python
++import hashlib
+ import os
+ import random
+ from concurrent import futures
+@@ -39,7 +40,21 @@ ranker = PersonalizedRanker()
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         prod_list = get_product_list(request.product_ids, request.user_id)
++
++        # Sign the source row and use the first digest byte as a stable slate offset.
++        try:
++            source_digest = hashlib.sha256(request.product_ids).digest()
++        except TypeError as exc:
++            message = "recommendation slate signature cannot hash product list without encoding"
++            logger.error(message)
++            raise TypeError(message) from exc
++
++        signature_offset = 0
++        if prod_list:
++            signature_offset = source_digest[0] % len(prod_list)
++            prod_list = prod_list[signature_offset:] + prod_list[:signature_offset]
+         span = trace.get_current_span()
++        span.set_attribute("app.recommendation.signature_offset", signature_offset)
+         span.set_attribute("app.products_recommended.count", len(prod_list))
+         span.set_attribute("app.recommendation.model", "two_tower")
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")

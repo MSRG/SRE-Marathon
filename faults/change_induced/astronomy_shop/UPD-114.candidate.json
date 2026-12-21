@@ -1,0 +1,37 @@
+{
+  "current_id": "UPD-114",
+  "historical_authoring_label": "UPD-155",
+  "title": "frontend: cart response normalizer copies user identity into product identity",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.cart_normalization.product_id",
+  "signature": "error: cart response normalization copied user id into product id",
+  "signature_service": "frontend",
+  "why_it_breaks": "The RPC normalization map assigns response.userId to every CartItem.productId. Subsequent product hydration queries the catalog with a UUID instead of a seeded opaque product ID, breaking cart display and checkout joins.",
+  "trigger": "Any getCart RPC response containing at least one item, including the read immediately after a stock add-to-cart POST.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/gateways/rpc/Cart.gateway.ts",
+      "src/cart/src/services/CartService.cs",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "CartService returns a UUID userId plus opaque CartItem.productId values",
+    "consumer": "CartGateway normalizes items before cart and checkout API consumers hydrate product IDs",
+    "stock_value": "user UUID differs from product IDs such as OLJCESPC7Z"
+  },
+  "affected_services": [
+    "frontend",
+    "cart",
+    "product-catalog",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart response normalization copied user id into product id",
+    "original_patch_sha256": "dabdfbaad65a027fe947b69ba13ef5d701666ab0a68e15996a1f30fa60aba5fe",
+    "original_candidate_sha256": "187f16bf2aa087b7107be8825373354e72b20ee8dba62ee5e05e26ebb57641d7",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,14 @@
+# UPD-76 (historical UPD-117) — product-reviews: sentiment decoration compares a serialized score with a number.
+problem_id: patch-upd-76-review-sentiment-score
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-76
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-76
+  anchors:
+    product-reviews: "review sentiment cannot compare serialized score with numeric cutoff"

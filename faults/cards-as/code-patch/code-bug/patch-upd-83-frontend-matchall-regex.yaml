@@ -1,0 +1,14 @@
+# UPD-83 (historical UPD-124) — frontend: description highlighting uses matchAll with a non-global regex.
+problem_id: patch-upd-83-frontend-matchall-regex
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-83
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-83
+  anchors:
+    frontend: "catalog description highlighter cannot scan with a non-global matcher"

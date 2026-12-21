@@ -1,0 +1,101 @@
+diff --git a/src/recommendation/Dockerfile b/src/recommendation/Dockerfile
+index 4b049d3..1aa6696 100644
+--- a/src/recommendation/Dockerfile
++++ b/src/recommendation/Dockerfile
+@@ -23,6 +23,11 @@ WORKDIR /app
+ COPY ./src/recommendation /app
+ ENV PYTHONPATH=/app/src:$PYTHONPATH
+ 
++# Rotation window. RECOMMENDATION_ROTATION_SLOTS is how many candidates the window holds before a
++# slate is cut from it; RECOMMENDATION_CATEGORY_QUOTA caps how many of those one category may take.
++ENV RECOMMENDATION_ROTATION_SLOTS=12
++ENV RECOMMENDATION_CATEGORY_QUOTA=2
++
+ 
+ COPY ./src/recommendation/demo_pb2_grpc.py demo_pb2_grpc.py
+ COPY ./src/recommendation/demo_pb2.py demo_pb2.py
+diff --git a/src/recommendation/serving/ranker.py b/src/recommendation/serving/ranker.py
+index d9e373a..c8552cc 100644
+--- a/src/recommendation/serving/ranker.py
++++ b/src/recommendation/serving/ranker.py
+@@ -4,19 +4,38 @@ Personalized Ranking Module
+ Applies additional business logic and re-ranking
+ """
+ 
+-from typing import List, Tuple, Dict
++import logging
++import os
++from typing import Dict, List, Tuple
++
+ import numpy as np
+ 
++# The service attaches its OpenTelemetry log handler to the 'main' logger, so a module
++# logger would reach stdout only and never the OTLP pipeline -- half the telemetry, and
++# silently so.
++logger = logging.getLogger('main')
++
++# How many candidates the rotation window holds. A request serves `slate` items out of this window
++# and advances the offset, so that a user refreshing the page sees different products instead of
++# the same top of the ranking every time. Sized for the retrieval pool the cache-backed retriever
++# produced.
++ROTATION_SLOTS = int(os.environ.get('RECOMMENDATION_ROTATION_SLOTS', '12'))
++
++# At most this many items from any one category may enter the window, so a single category cannot
++# fill the whole slate.
++CATEGORY_QUOTA = int(os.environ.get('RECOMMENDATION_CATEGORY_QUOTA', '2'))
++
+ 
+ class PersonalizedRanker:
+     """
+     Applies personalized ranking on top of candidate retrieval.
+     Can incorporate additional features and business rules.
+     """
+-    
++
+     def __init__(self):
+         """Initialize ranker"""
+         self.context_features = {}
++        self._rotation_offset = 0
+     
+     def rank_with_context(
+         self,
+@@ -59,8 +78,37 @@ class PersonalizedRanker:
+         
+         # Sort by final score
+         ranked_candidates.sort(key=lambda x: x[1], reverse=True)
+-        
+-        return [product_id for product_id, _, _ in ranked_candidates]
++
++        return self._rotate(self._apply_category_quota(ranked_candidates))
++
++    def _apply_category_quota(self, ranked_candidates: List[Tuple[str, float, str]]) -> List[str]:
++        """Keep at most CATEGORY_QUOTA items per category, highest scoring first."""
++        seen: Dict[str, int] = {}
++        kept = []
++        for product_id, _, category in ranked_candidates:
++            if seen.get(category, 0) >= CATEGORY_QUOTA:
++                continue
++            seen[category] = seen.get(category, 0) + 1
++            kept.append(product_id)
++        return kept
++
++    def _rotate(self, candidates: List[str]) -> List[str]:
++        """Serve a rotating window over the candidates so repeat views differ.
++
++        The window is ROTATION_SLOTS wide. A pool smaller than the window cannot be rotated -- every
++        offset returns the same items in the same order -- so that is reported rather than silently
++        serving a fixed slate.
++        """
++        if len(candidates) < ROTATION_SLOTS:
++            logger.error(
++                "candidate pool too small to rotate: %d candidates against %d rotation slots; "
++                "serving the unrotated ranking",
++                len(candidates), ROTATION_SLOTS,
++            )
++            return candidates
++        window = candidates[:ROTATION_SLOTS]
++        self._rotation_offset = (self._rotation_offset + 1) % ROTATION_SLOTS
++        return window[self._rotation_offset:] + window[:self._rotation_offset]
+     
+     def _get_product_category(self, product_id: str) -> str:
+         """Get product category (mock)"""

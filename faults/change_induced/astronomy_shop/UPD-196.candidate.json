@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-196",
+  "historical_authoring_label": "UPD-383",
+  "title": "product-reviews: paged merge assumes each database page is pre-sorted",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "review page merge emitted a row outside username order",
+  "signature": "error: review page merge emitted a row outside username order",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The response refactor feeds two unsorted slices into heapq.merge, whose contract requires every input iterable to already be sorted by the same key. The merged rows are returned in a non-lexical order, and each concretely displaced review emits the invariant signature.",
+  "trigger": "Run the stock get_product_reviews task for seeded products whose insertion-ordered usernames are not independently sorted in the two pages.",
+  "premise_evidence": "fetch_product_reviews_from_db issues SELECT without ORDER BY, init.sql seeds five deliberately non-lexical usernames per product, and get_product_reviews appends records to the protobuf response in iteration order. Fixture evaluation yields multiple displaced rows for most stock product IDs, putting natural error events above the strict L3 rate.",
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "review page merge emitted a row outside username order",
+    "original_patch_sha256": "ed0b5f4ffd4195b51430b7318c4a23abed695931c20292f85c426a1c4ffd5b82",
+    "original_candidate_sha256": "9ab1982032ad8baf624d5a048a75f7cae0c4fabb2cd657673e63f761451f52a5",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

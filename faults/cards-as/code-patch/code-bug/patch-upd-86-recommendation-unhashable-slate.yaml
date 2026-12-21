@@ -1,0 +1,14 @@
+# UPD-86 (historical UPD-127) — recommendation: slate caching uses a protobuf repeated list as a dictionary key.
+problem_id: patch-upd-86-recommendation-unhashable-slate
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-86
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-86
+  anchors:
+    recommendation: "recommendation slate cache cannot hash repeated product field"

@@ -1,0 +1,17 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-102-product-catalog
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-102
+schedulable: true
+targets:
+- product-catalog
+mechanism:
+  kind: code-patch
+  patch_id: UPD-102
+  anchors:
+    product-catalog: app.catalog.price_projection
+sites:
+- z-a

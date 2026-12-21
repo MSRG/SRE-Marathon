@@ -1,0 +1,29 @@
+diff --git a/src/frontend/pages/api/products/[productId]/index.ts b/src/frontend/pages/api/products/[productId]/index.ts
+--- a/src/frontend/pages/api/products/[productId]/index.ts
++++ b/src/frontend/pages/api/products/[productId]/index.ts
+@@ -1,6 +1,7 @@
+ // Copyright The OpenTelemetry Authors
+ // SPDX-License-Identifier: Apache-2.0
+ 
++import { createHash } from 'crypto';
+ import type { NextApiRequest, NextApiResponse } from 'next';
+ import InstrumentationMiddleware from '../../../../utils/telemetry/InstrumentationMiddleware';
+ import { Empty, Product } from '../../../../protos/demo';
+@@ -12,6 +13,17 @@ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<TR
+       const { productId = '', currencyCode = '' } = query;
+       const product = await ProductCatalogService.getProduct(productId as string, currencyCode as string);
+ 
++      // Canonical response digests sort the top-level fields, but an array
++      // replacer also filters every nested object with that same allow-list.
++      const canonicalKeys = Object.keys(product).sort();
++      const digestSource = JSON.stringify(product, canonicalKeys);
++      const contentDigest = createHash('sha256').update(digestSource).digest('base64');
++      res.setHeader('Content-Digest', `sha-256=:${contentDigest}:`);
++      if (product.priceUsd && !digestSource.includes('"currencyCode"')) {
++        console.error('error: frontend product digest omitted nested price fields');
++        throw new Error('error: frontend product digest omitted nested price fields');
++      }
++
+       return res.status(200).json(product);
+     }
+ 

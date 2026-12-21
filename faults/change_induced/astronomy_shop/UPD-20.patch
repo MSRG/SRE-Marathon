@@ -1,0 +1,22 @@
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+index 9854531..5c8f3a9 100644
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -9,9 +9,14 @@ const defaultCurrencyCode = 'USD';
+ 
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+-    return !!currencyCode && currencyCode !== defaultCurrencyCode
+-      ? await CurrencyGateway.convert(price, currencyCode)
+-      : price;
++    // Pricing has to name a currency. Falling through to the default hid pages
++    // that were priced in one currency and labelled with another, so a caller
++    // that does not name one is now an error rather than a silent default.
++    if (!currencyCode) {
++      throw new Error('UnpricedCurrency: a product price must name a currency');
++    }
++
++    return currencyCode !== defaultCurrencyCode ? await CurrencyGateway.convert(price, currencyCode) : price;
+   },
+   async listProducts(currencyCode = 'USD') {
+     const { products: productList } = await ProductCatalogGateway.listProducts();

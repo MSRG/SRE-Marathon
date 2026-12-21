@@ -1,0 +1,6 @@
+{
+  "problem_id": "configuration-ob-liveness-probe-misconfiguration-cartservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

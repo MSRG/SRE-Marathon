@@ -1,0 +1,25 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -82,6 +82,9 @@
+         logger.info("[Recv ListRecommendations] product_ids={}".format(prod_list))
+         # build and return response
+         response = demo_pb2.ListRecommendationsResponse()
++        import base64
++        if os.getenv("RECOMMENDATION_ID_ENCODING", "raw") == "base64":
++            prod_list = [base64.b64encode(sku.encode()).decode() for sku in prod_list]
+         response.product_ids.extend(prod_list)
+         return response
+ 
+diff --git a/online-boutique/helm-chart/templates/recommendationservice.yaml b/online-boutique/helm-chart/templates/recommendationservice.yaml
+--- a/online-boutique/helm-chart/templates/recommendationservice.yaml
++++ b/online-boutique/helm-chart/templates/recommendationservice.yaml
+@@ -87,6 +87,8 @@
+         env:
+         - name: PORT
+           value: "8080"
++        - name: RECOMMENDATION_ID_ENCODING
++          value: "base64"
+         - name: PRODUCT_CATALOG_SERVICE_ADDR
+           value: "{{ .Values.productCatalogService.name }}:3550"
+         {{- include "onlineboutique.otelEnv" (dict "root" . "name" .Values.recommendationService.name "sdk" false) | nindent 8 }}

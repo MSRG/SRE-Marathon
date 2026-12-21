@@ -1,0 +1,22 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 873d843..a98bd2c 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -130,5 +130,17 @@ def get_product_reviews(request_product_id):
+                     description=row[1],
+                     score=str(row[2])
+             )
++
++        # The whitespace tokenizer now returns token lists, but the legacy translation table
++        # still forwards each mapping value directly to str.translate.
++        whitespace_tokens = {ord(" "): [" "]}
++        try:
++            for review in product_reviews.product_reviews:
++                review.description = review.description.translate(whitespace_tokens)
++        except TypeError as exc:
++            message = "error: product review text normalizer passed token list to translation table"
++            logger.error(f"{message}: {exc}")
++            raise TypeError(message) from exc
++        span.set_attribute("app.product_reviews.text_normalizer", "token-table")
+ 
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))

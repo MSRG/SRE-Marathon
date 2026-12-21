@@ -1,0 +1,18 @@
+problem_id: deployment-currency-init-container-dependency-hang
+category: deployment
+family: init-container-dependency-hang
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.init_container_dependency_hang
+schedulable: true
+targets:
+- currency
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: init_container_dependency_hang
+  arg_source: targets

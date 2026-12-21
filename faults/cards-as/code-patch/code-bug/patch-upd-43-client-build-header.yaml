@@ -1,0 +1,14 @@
+# UPD-43 — frontend: a client build header is read before clients send it.
+problem_id: patch-upd-43-client-build-header
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-43
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-43
+  anchors:
+    frontend: "http.request.client.build"

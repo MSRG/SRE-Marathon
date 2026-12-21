@@ -1,0 +1,101 @@
+nameOverride: otel-agent-logs
+mode: daemonset
+
+image:
+  repository: otel/opentelemetry-collector-k8s
+  tag: 0.156.0
+
+rewriteDeprecatedComponentNames: false
+
+presets:
+  logsCollection:
+    enabled: true
+    includeCollectorLogs: false
+
+extraEnvs:
+  - name: KUBE_NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+
+config:
+  receivers:
+    jaeger: null
+    otlp: null
+    prometheus: null
+    zipkin: null
+    filelog:
+      include:
+        - /var/log/pods/astronomy-shop-a_*/*/*.log
+        - /var/log/pods/astronomy-shop-a-dr_*/*/*.log
+        - /var/log/pods/astronomy-shop-b_*/*/*.log
+        - /var/log/pods/astronomy-shop-b-dr_*/*/*.log
+        - /var/log/pods/online-boutique-a_*/*/*.log
+        - /var/log/pods/train-ticket-b_*/*/*.log
+        - /var/log/pods/online-boutique-b_*/*/*.log
+        - /var/log/pods/train-ticket-a_*/*/*.log
+      exclude:
+        - /var/log/pods/observe-agent_*/*/*.log
+      start_at: end
+
+  processors:
+    filter/site-apps:
+      error_mode: ignore
+      logs:
+        log_record:
+          - resource.attributes["k8s.namespace.name"] != "astronomy-shop-a" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-a-dr" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b-dr" and resource.attributes["k8s.namespace.name"] != "online-boutique-a" and resource.attributes["k8s.namespace.name"] != "train-ticket-b" and resource.attributes["k8s.namespace.name"] != "online-boutique-b" and resource.attributes["k8s.namespace.name"] != "train-ticket-a"
+    # DaemonSet reads only local kubelet logs; stamp the hosting node without cluster-scoped watches.
+    resource/node-name:
+      attributes:
+        - key: k8s.node.name
+          value: ${env:KUBE_NODE_NAME}
+          action: upsert
+    memory_limiter:
+      check_interval: 5s
+      limit_percentage: 80
+      spike_limit_percentage: 20
+    batch: {}
+
+  exporters:
+    debug: null
+    otlp_http/loki:
+      endpoint: http://loki-gateway.observe-agent.svc.cluster.local/otlp
+
+  service:
+    pipelines:
+      metrics: null
+      traces: null
+      logs:
+        receivers:
+          - filelog
+        processors:
+          - memory_limiter
+          - filter/site-apps
+          - resource/node-name
+          - batch
+        exporters:
+          - otlp_http/loki
+
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+tolerations: []
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi

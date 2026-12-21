@@ -1,0 +1,26 @@
+diff --git a/src/frontend/pages/api/checkout.ts b/src/frontend/pages/api/checkout.ts
+--- a/src/frontend/pages/api/checkout.ts
++++ b/src/frontend/pages/api/checkout.ts
+@@ -31,8 +31,21 @@ const handler = async ({ method, body, query }: NextApiRequest, res: NextApiRespo
+           };
+         })
+       );
++      const immutableLines = productList.map(line => Object.freeze(line));
++      try {
++        immutableLines.forEach((line, index) => {
++          Object.defineProperty(line, 'lineNumber', { value: index + 1, enumerable: true });
++        });
++      } catch (cause) {
++        const failure = new TypeError('error: checkout line numbering attempted to decorate a frozen receipt snapshot');
++        console.error(failure.message, {
++          'app.frontend.checkout_receipt.line_mutability': 'frozen',
++          cause,
++        });
++        throw failure;
++      }
+ 
+-      return res.status(200).json({ ...order, items: productList });
++      return res.status(200).json({ ...order, items: immutableLines });
+     }
+ 
+     default: {

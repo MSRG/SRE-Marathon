@@ -1,0 +1,16 @@
+problem_id: code-bug-recommendation-runtime-memory-leak
+category: code-bug
+family: runtime-memory-leak
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: otel.recommendationCacheFailure
+schedulable: true
+targets: [recommendation]
+sites: [z-a, z-b]
+mechanism:
+  kind: flagd
+  adapter: sregym.generators.fault.inject_otel.OtelFaultInjector
+  feature_flag: recommendationCacheFailure
+  injected_variant: "on"
+  recovery_variant: "off"

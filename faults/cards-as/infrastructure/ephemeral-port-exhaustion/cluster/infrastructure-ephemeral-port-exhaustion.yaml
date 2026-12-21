@@ -1,0 +1,18 @@
+problem_id: infrastructure-ephemeral-port-exhaustion
+category: infrastructure
+family: ephemeral-port-exhaustion
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.ephemeral_port_exhaustion
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: ephemeral-port-exhaustion
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: ephemeral_port_exhaustion
+  arg_source: targets

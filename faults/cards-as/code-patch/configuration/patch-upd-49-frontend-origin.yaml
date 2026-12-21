@@ -1,0 +1,14 @@
+# UPD-49 — frontend: an origin parser receives a bind-address shorthand.
+problem_id: patch-upd-49-frontend-origin
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-49
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-49
+  anchors:
+    frontend: "http.frontend.origin.scheme"

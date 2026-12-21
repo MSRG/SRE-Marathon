@@ -1,0 +1,33 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..27dc573 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -317,11 +317,18 @@ func searchProductsFromDB(ctx context.Context, query string) ([]*pb.Product, err
+ 	return products, nil
+ }
+ 
++// A catalog lookup that has not answered in five milliseconds is not going to, and holding the
++// caller's request open past that helps nobody.
++const productLookupBudget = 5 * time.Microsecond
++
+ func getProductFromDB(ctx context.Context, productID string) (*pb.Product, error) {
+ 	if db == nil {
+ 		return nil, fmt.Errorf("database connection not initialized")
+ 	}
+ 
++	ctx, cancel := context.WithTimeout(ctx, productLookupBudget)
++	defer cancel()
++
+ 	// Query single product by ID
+ 	row := db.QueryRowContext(ctx, `
+ 		SELECT p.id, p.name, p.description, p.picture, 
+@@ -338,7 +345,8 @@ func getProductFromDB(ctx context.Context, productID string) (*pb.Product, error
+ 		if err == sql.ErrNoRows {
+ 			return nil, fmt.Errorf("product not found")
+ 		}
+-		return nil, fmt.Errorf("failed to scan product row: %w", err)
++		return nil, fmt.Errorf("catalog lookup did not finish inside its budget of %s: %w",
++			productLookupBudget, err)
+ 	}
+ 
+ 	return parseProductRow(id, name, description, picture, currencyCode, categoriesStr, units, nanos), nil

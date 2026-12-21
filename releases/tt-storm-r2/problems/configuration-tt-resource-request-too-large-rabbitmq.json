@@ -1,0 +1,6 @@
+{
+  "problem_id": "configuration-tt-resource-request-too-large-rabbitmq",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

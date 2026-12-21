@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-176",
+  "historical_authoring_label": "UPD-217",
+  "title": "cart: inventory reservation deltas leak into customer-visible quantities",
+  "socc_subtype": "Code change or buggy features",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "cart reservation delta leaked into customer quantity",
+  "signature": "error: cart reservation delta leaked into customer quantity",
+  "signature_service": "cart",
+  "why_it_breaks": "The new reservation writer negates the requested quantity as a stock delta, but the existing cart store persists that delta directly as the visible CartItem quantity.",
+  "trigger": "Run the stock add_to_cart task with any positive quantity.",
+  "premise_evidence": "CartService.AddItem is the inventory-facing command boundary and ValkeyCartStore.AddItemAsync currently adds its quantity argument directly to the protobuf CartItem.",
+  "affected_services": [
+    "cart",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart reservation delta leaked into customer quantity",
+    "original_patch_sha256": "5f202fcffdc3b03f9c5853a45a9f48855fe7719539a968fd81a3a6502d805a3f",
+    "original_candidate_sha256": "9ec8c1c745b47af52f67a5fa7274b71b9c87403ded083775ab8745cc64f7f53b",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

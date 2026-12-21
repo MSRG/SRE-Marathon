@@ -1,0 +1,14 @@
+# UPD-67 (historical UPD-108) — ad: daypart rotation treats category names as time zones.
+problem_id: patch-upd-67-ad-daypart-timezone
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-67
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-67
+  anchors:
+    ad: "ad daypart schedule cannot use category as time zone"

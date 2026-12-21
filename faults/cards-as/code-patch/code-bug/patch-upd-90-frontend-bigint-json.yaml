@@ -1,0 +1,14 @@
+# UPD-90 (historical UPD-131) — frontend: structured-data generation serializes a BigInt price.
+problem_id: patch-upd-90-frontend-bigint-json
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-90
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-90
+  anchors:
+    frontend: "catalog structured data cannot serialize bigint price"

@@ -1,0 +1,14 @@
+# UPD-62 (historical UPD-103) — cart: primary-item ordering assumes every cart is non-empty.
+problem_id: patch-upd-62-cart-primary-item-empty
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-62
+schedulable: true
+targets: [cart]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-62
+  anchors:
+    cart: "app.cart.primary_product"

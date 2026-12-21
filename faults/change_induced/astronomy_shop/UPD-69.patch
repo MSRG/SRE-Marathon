@@ -1,0 +1,50 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..7c12be4 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -9,6 +9,7 @@ package main
+ import (
+ 	"context"
+ 	"database/sql"
++	"encoding/json"
+ 	"fmt"
+ 	"log/slog"
+ 	"net"
+@@ -398,6 +399,22 @@ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr
+ 	}
+ }
+ 
++type structuredProductDescription struct {
++	Summary        string `json:"summary"`
++	WarrantyMonths int    `json:"warranty_months"`
++}
++
++func applyStructuredProductDescription(product *pb.Product) error {
++	var description structuredProductDescription
++	if err := json.Unmarshal([]byte(product.Description), &description); err != nil {
++		return fmt.Errorf("catalog structured copy cannot decode product description for %s: %w", product.Id, err)
++	}
++
++	product.Description = fmt.Sprintf(
++		"%s (%d-month warranty)", description.Summary, description.WarrantyMonths)
++	return nil
++}
++
+ func mustMapEnv(target *string, key string) {
+ 	value, present := os.LookupEnv(key)
+ 	if !present {
+@@ -451,6 +468,14 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 
++	if err := applyStructuredProductDescription(found); err != nil {
++		msg := err.Error()
++		span.SetStatus(otelcodes.Error, msg)
++		span.AddEvent(msg)
++		logger.LogAttrs(ctx, slog.LevelError, msg, slog.String("app.product.id", req.Id))
++		return nil, status.Errorf(codes.Internal, "failed to decode structured product copy: %v", err)
++	}
++
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(
+ 		attribute.String("app.product.id", req.Id),

@@ -1,0 +1,24 @@
+diff --git a/src/product-reviews/database.py b/src/product-reviews/database.py
+index 1407d61..285e8fc 100644
+--- a/src/product-reviews/database.py
++++ b/src/product-reviews/database.py
+@@ -35,10 +35,16 @@ def fetch_product_reviews_from_db(request_product_id):
+             with connection.cursor() as cursor:
+                 # Define the SQL query
+                 query = "SELECT username, description, score FROM reviews.productreviews WHERE product_id= %s"
+ 
+                 # Execute the query
+                 cursor.execute(query, (request_product_id, ))
+-
+-                # Fetch all the rows from the query result
+-                records = cursor.fetchall()
++                # Release the streaming cursor as soon as the query has been dispatched.
++                cursor.close()
++                try:
++                    records = cursor.fetchall()
++                except psycopg2.InterfaceError as exc:
++                    message = "error: product review stream closed before rows were materialized"
++                    import logging
++                    logging.getLogger('main').error(f"{message}: {exc}")
++                    raise RuntimeError(message) from exc
+                 return records

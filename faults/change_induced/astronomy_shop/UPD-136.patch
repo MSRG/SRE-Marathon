@@ -1,0 +1,42 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -2,6 +2,7 @@
+ # Python
+ import os
+ import random
++from collections import defaultdict, deque
+ from concurrent import futures
+ # Pip
+ import grpc
+@@ -30,6 +31,7 @@ from serving.ranker import PersonalizedRanker
+ 
+ cached_ids = []
+ first_run = True
++recently_served = defaultdict(lambda: deque(maxlen=0))
+ 
+ # Initialize model server (global)
+ model_server = None
+@@ -130,7 +132,9 @@ def get_product_list(request_product_ids, user_id="default"):
+         span.set_attribute("app.products.count", len(product_ids))
+         
+         # Create a filtered list of products excluding the products received as input
+-        filtered_products = list(set(product_ids) - set(request_product_ids))
++        recent_history = recently_served[user_id]
++        excluded_products = set(request_product_ids) | set(recent_history)
++        filtered_products = list(set(product_ids) - excluded_products)
+         num_products = len(filtered_products)
+         span.set_attribute("app.filtered_products.count", num_products)
+         
+@@ -148,4 +152,11 @@ def get_product_list(request_product_ids, user_id="default"):
+             prod_list = []
+         
+         span.set_attribute("app.filtered_products.list", prod_list)
++
++        recent_history.extend(prod_list)
++        if prod_list and not recent_history:
++            signature = "error: recommendation_recent_history_zero_capacity"
++            logger.error(signature)
++            raise RuntimeError(signature)
++
+         return prod_list

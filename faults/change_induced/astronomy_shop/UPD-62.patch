@@ -1,0 +1,24 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..8068bc6 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -1,6 +1,7 @@
+ // Copyright The OpenTelemetry Authors
+ // SPDX-License-Identifier: Apache-2.0
+ using System.Diagnostics;
++using System.Linq;
+ using System.Threading.Tasks;
+ using System;
+ using Grpc.Core;
+@@ -55,6 +56,11 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         try
+         {
+             var cart = await _cartStore.GetCartAsync(request.UserId);
++            var primaryItem = cart.Items.OrderByDescending(item => item.Quantity).First();
++            cart.Items.Remove(primaryItem);
++            cart.Items.Insert(0, primaryItem);
++            activity?.SetTag("app.cart.primary_product", primaryItem.ProductId);
++
+             var totalCart = 0;
+             foreach (var item in cart.Items)
+             {

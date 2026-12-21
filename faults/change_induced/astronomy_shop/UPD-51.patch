@@ -1,0 +1,20 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..ef8d58e 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -435,6 +435,15 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		attribute.String("app.product.id", req.Id),
+ 	)
+ 
++	reloadInterval, err := time.ParseDuration(os.Getenv("PRODUCT_CATALOG_RELOAD_INTERVAL"))
++	if err != nil {
++		msg := "catalog reload interval is not a Go duration"
++		span.SetStatus(otelcodes.Error, msg)
++		span.AddEvent(msg)
++		return nil, status.Error(codes.FailedPrecondition, msg)
++	}
++	span.SetAttributes(attribute.Int64("app.catalog.reload_interval_ms", reloadInterval.Milliseconds()))
++
+ 	// GetProduct will fail on a specific product when feature flag is enabled
+ 	if p.checkProductFailure(ctx, req.Id) {
+ 		msg := "Error: Product Catalog Fail Feature Flag Enabled"

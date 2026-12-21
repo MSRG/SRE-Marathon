@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-127",
+  "historical_authoring_label": "UPD-390",
+  "title": "product-catalog: pooled response is reset before gRPC serialization",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-catalog",
+  "language": "Go",
+  "anchor": "catalog_response_pool_released_before_marshal",
+  "signature": "error: catalog_response_pool_released_before_marshal",
+  "signature_service": "product-catalog",
+  "why_it_breaks": "A response-allocation refactor copies the fetched Product into a sync.Pool object, but a deferred cleanup resets and returns that object before the gRPC transport serializes the returned pointer. The post-reset ownership invariant emits the signature on every successful lookup, and downstream callers receive an empty Product envelope.",
+  "trigger": "Every ordinary stock ProductCatalog.GetProduct call from product-detail, recommendation hydration, cart, or checkout paths.",
+  "premise_evidence": {
+    "source_files": [
+      "src/product-catalog/main.go",
+      "src/frontend/pages/api/products/[productId]/index.ts",
+      "src/frontend/pages/api/recommendations.ts"
+    ],
+    "producer": "getProductFromDB returns a populated Product and GetProduct copies it into the pooled response object",
+    "consumer": "the gRPC server serializes the returned Product pointer only after the handler and its deferred cleanup return",
+    "stock_value": "the weight-10 product-detail task plus recommendation hydration drive successful GetProduct well above 10/min, so each premature reset yields a strict product-catalog error log and an empty downstream envelope"
+  },
+  "affected_services": [
+    "product-catalog",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "catalog_response_pool_released_before_marshal",
+    "original_patch_sha256": "cf54cdb84073d876ca45698e087e193144bafaed00c82393ea5c80bf5031c7f1",
+    "original_candidate_sha256": "280836f57d4ed6da7f6b7efe55e0b53ca868bf5cc526dbb013cb9419ce94dee3",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

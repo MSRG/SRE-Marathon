@@ -1,0 +1,17 @@
+problem_id: configuration-frontend-recommendation-internal-traffic-policy-local
+category: configuration
+family: internal-traffic-policy-local
+scope: dependency-edge
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.internal_traffic_policy_local
+schedulable: true
+targets: [frontend]
+sites: [z-a, z-b]
+mechanism:
+  kind: service-plus-node-pin
+  adapter: faults.complex_actuators.InternalTrafficPolicyLocalFaultInjector
+  caller: frontend
+  callee: recommendation
+  service: recommendation
+  arg_source: targets

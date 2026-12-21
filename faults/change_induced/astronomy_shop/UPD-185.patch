@@ -1,0 +1,33 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -124,9 +124,27 @@ def get_product_reviews(request_product_id):
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
+         for row in records:
+-            logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
++            source_username = row[0]
++            expected_username = source_username
++            for role_suffix in ("_pro", "_user", "_admin"):
++                if source_username.endswith(role_suffix):
++                    expected_username = source_username.removesuffix(role_suffix)
++                    break
++
++            display_username = source_username.rstrip("_pro_user_admin")
++            if display_username != expected_username:
++                logger.error(
++                    "error: review role suffix cleanup treated suffixes as a character set",
++                    extra={
++                        "app.review.username.source": source_username,
++                        "app.review.username.expected": expected_username,
++                        "app.review.username.actual": display_username,
++                    },
++                )
++
++            logger.info(f"  username: {display_username}, description: {row[1]}, score: {str(row[2])}")
+             product_reviews.product_reviews.add(
+-                    username=row[0],
++                    username=display_username,
+                     description=row[1],
+                     score=str(row[2])
+             )

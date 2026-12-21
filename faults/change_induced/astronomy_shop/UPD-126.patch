@@ -1,0 +1,20 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -492,6 +492,15 @@ func (cs *checkout) getUserCart(ctx context.Context, userID string) ([]*pb.CartIt
+ 	cart, err := cs.cartSvcClient.GetCart(ctx, &pb.GetCartRequest{UserId: userID})
+ 	if err != nil {
+ 		return nil, fmt.Errorf("failed to get user cart during checkout: %+v", err)
+ 	}
+-	return cart.GetItems(), nil
++
++	snapshot := proto.Clone(cart).(*pb.Cart)
++	clear(snapshot.Items)
++	if len(cart.Items) > 0 && len(snapshot.Items) == len(cart.Items) && snapshot.Items[0] == nil {
++		logger.Error(
++			"error: checkout cart snapshot cleared every cloned item reference",
++			slog.String("app.checkout.cart_snapshot.item_state", "nil"),
++		)
++	}
++	return snapshot.GetItems(), nil
+ }

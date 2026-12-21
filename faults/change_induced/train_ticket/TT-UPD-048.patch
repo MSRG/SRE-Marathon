@@ -1,0 +1,11 @@
+diff --git a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/svc.yaml b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/svc.yaml
+--- a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/svc.yaml
++++ b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/svc.yaml
+@@ -193,6 +193,7 @@
+   ports:
+     - name: http
+       port: 18888
++      targetPort: api-http
+       nodePort: 30467
+   selector:
+     app: ts-gateway-service

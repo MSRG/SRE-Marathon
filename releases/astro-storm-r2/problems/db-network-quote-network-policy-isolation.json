@@ -1,0 +1,6 @@
+{
+  "problem_id": "db-network-quote-network-policy-isolation",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

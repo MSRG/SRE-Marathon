@@ -1,0 +1,349 @@
+problem_id: TT-UPD-050
+title: Gateway request-cache file setting and writable mount disagree
+app: train-ticket
+category: configuration
+socc_subtype: Configuration sync
+classification_reason: The reader writes /cache/request.json while the Deployment
+  mounts its emptyDir at /gateway-cache, so ordinary requests write outside the declared
+  writable cache.
+source_repository: third_party/SRE-Marathon-services
+source_commit: a8bcd2afa43607fd2d80566e32b0c165502b0a8b
+service: ts-gateway-service
+patch: TT-UPD-050.patch
+patch_format: unified source/configuration diff
+patch_sha256: 1f1bd4ff4c71bb47bd832983634d3f3ca670417b6d0f1f55456a2524643ae423
+intended_update: Persist inspected search payloads in a task-owned writable request-cache
+  volume.
+defect: The reader writes /cache/request.json while the Deployment mounts its emptyDir
+  at /gateway-cache, so ordinary requests write outside the declared writable cache.
+image_pin:
+  path: envs/apps/train-ticket/image-pin.json
+  source_commit: 2f882f13b90ec5abde0c376c344b91750023e56d
+  sha256: dab0eafbed8ac90d4260916dfa7936a944279200584c80535f4af7ec7c6449d9
+validation_profile:
+  app: tt
+  namespace: expand-tt-f
+  origin: train-ticket
+  node: mirage-worker2
+  source_commit: a8bcd2afa43607fd2d80566e32b0c165502b0a8b
+  dependencies: Existing pinned stock services through ExternalName aliases; read-only
+    catalogue/transport requests; TT registration disabled.
+  rollout_strategy: Recreate
+  baseline_specs_sha256: e89c4f9952cfffef868b4b092d927d3a2c41491d277684e9d7ff612632a10808
+  ordinary_http_caller: Pinned ts-ui-dashboard Nginx proxy -> owned gateway -> existing
+    stock backend services
+  gateway_resources:
+    limits:
+      cpu: '2'
+      memory: 2Gi
+    requests:
+      cpu: 100m
+      memory: 300Mi
+  cpu_normalization: Two-core burst limit for both control and treatment; original
+    stock namespaces unchanged
+  configuration_message_selection: Select the most frequent message appearing at least
+    twice in initial discovery; freeze it in a receipt before restoration and independent
+    repeat. Isolated rollout messages cannot be selected.
+  site_domain: z-a
+source_builds:
+- variant: control
+  tag: mirage/quality-source:tt-upd-050-control
+  id: sha256:40381b8ffce6388bef459196abe1c8a5f62f38ec87fdd5939b0b236992b8a5cc
+  build_passed: true
+  dockerfile_sha256: d2030a383eaa69280f8c44c14db76d78c15f6551b3509ffc0331f59387927050
+  image_contents:
+    image_path: /app/ts-gateway-service-1.0.jar
+    image_content_sha256: b160354137919d1a8d0b06a1820fe3de1920f99bf8177c76f392980e0ec39af5
+    checked_build_content_sha256: b160354137919d1a8d0b06a1820fe3de1920f99bf8177c76f392980e0ec39af5
+    matches_checked_build: true
+    filter_class_present: false
+    application_yaml_sha256: 2541d452c86782416c220b68ae7ba75943f92d50b04344a54e7ce3485abc40d4
+    application_yaml_matches_checked_source: true
+  source_ci:
+    compilation_passed: true
+    existing_tests_checked: true
+    existing_test_count: 0
+    test_command_returncode: 0
+    lint:
+      configured_linter: No linter configured by upstream gateway/root Maven POM;
+        Maven compiler and existing tests executed
+- variant: treatment
+  tag: mirage/quality-source:tt-upd-050-treatment
+  id: sha256:62b14a042c16eaa9bc7d1bf78b5a330f806ddb9893396cfe8fbed73078a6bb91
+  build_passed: true
+  dockerfile_sha256: d2030a383eaa69280f8c44c14db76d78c15f6551b3509ffc0331f59387927050
+  image_contents:
+    image_path: /app/ts-gateway-service-1.0.jar
+    image_content_sha256: 7f94b8f34069563ea8d36e4ec4456191b5e13415fd94c748e5f7f93de809dcbf
+    checked_build_content_sha256: 7f94b8f34069563ea8d36e4ec4456191b5e13415fd94c748e5f7f93de809dcbf
+    matches_checked_build: true
+    filter_class_present: true
+    application_yaml_sha256: 2541d452c86782416c220b68ae7ba75943f92d50b04344a54e7ce3485abc40d4
+    application_yaml_matches_checked_source: true
+    filter_class_sha256: 2b8b7458ec89a75cc4c921ff384fc8cc067dbc2c5d404fd7fdb53fe0d08ab757
+  source_ci:
+    compilation_passed: true
+    existing_tests_checked: true
+    existing_test_count: 0
+    test_command_returncode: 0
+    lint:
+      configured_linter: No linter configured by upstream gateway/root Maven POM;
+        Maven compiler and existing tests executed
+ordinary_inputs:
+  session_id: 8451623e-759b-4b35-9e20-ef267d83f7d0
+  fixture: search
+  catalogue_ids: []
+configuration_changes:
+  env:
+    GATEWAY_CACHE_FILE: /cache/request.json
+  volumes:
+  - name: gateway-cache
+    emptyDir: {}
+  volume_mounts:
+  - name: gateway-cache
+    mountPath: /gateway-cache
+repair_guidance: Align the configured cache file with the writable mount and keep
+  cached payloads scoped to the owned validation namespace.
+validation:
+  ordinary_request_pair_passed: true
+  paper_screening_qualified: true
+  expected_failure_message:
+    service: ts-gateway-service
+    message: 500 Server Error for HTTP
+    count: 10
+  control:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: acc93a84049b8bac19887153c524be2136231117259b3331aa00647a417f9e9b
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 4fa66282c251a1f3087367df9a60d2b3c83986e528735f0e2417160f7ba98b69
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:40381b8ffce6388bef459196abe1c8a5f62f38ec87fdd5939b0b236992b8a5cc
+      deployment_image: mirage/quality-source:tt-upd-050-control
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: 4fa4d715bbd1cd88ab7b39673a8dbcb976b0ab16634ed7e224f2712145032612
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  treatment:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 150
+    failed_requests_by_minute:
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    target_ready: true
+    http_server_errors_per_minute: 30.0
+    conservative_error_events: 150
+    error_events_per_minute: 30.0
+    request_receipt_sha256: 073b4b502103a61898037f0394510fcaf3f86521b4dc3de99cc7160b46563ba9
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: bc7ba90a021920319ebb17619b6e92116b32f8f24c95c76f8e9d24d5767ba266
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: bec9159200c7e5d6a5eb2bd8ea26e291f48f9f26fd352a773a0445319be6368c
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:62b14a042c16eaa9bc7d1bf78b5a330f806ddb9893396cfe8fbed73078a6bb91
+      deployment_image: mirage/quality-source:tt-upd-050-treatment
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: be2d6d9484a7a2fcd5ef2f82cc8f2bdcae2ead948125a5aff56194c196fdf644
+    director_journal_sha256: 8b7b48b7250d072660b9ae4031e789eee44bb1623c791e759392312b55dfdd85
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  recovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 0da093039fc1b0977741216de28a61f061591e35709944c6f4cc9a9db5374529
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 95560c4cb6da7b1b4bc77a85dbaf037aa110b19feb3fc2afd5ba71a98ec253f2
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:3d29411c154f38fdb8a4342eea04ac154b1036f8aadf46485cd4c1161550cb17
+      deployment_image: codewisdom/ts-gateway-service:1.0.0
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: e44c77204605569c01e93ad05278004967767108fde5805c97df0b4fc4d08fe9
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  configuration_discovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 10
+    failed_requests_by_minute:
+    - 10
+    target_ready: true
+    http_server_errors_per_minute: 30.0
+    conservative_error_events: 10
+    error_events_per_minute: 30.0
+    request_receipt_sha256: aec199397565cbc0688f9cab70eec47549f5b97196989e1d2a660595ff09fc31
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 2af13e79b89c1372ace014bd6160f98c785ac8350451ee8e980d878dc042bb59
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: cd4a4a65198ffad4b72f74504d8575b6991cb2abba4b4f042ec25dcc29066298
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:62b14a042c16eaa9bc7d1bf78b5a330f806ddb9893396cfe8fbed73078a6bb91
+      deployment_image: mirage/quality-source:tt-upd-050-treatment
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: be2d6d9484a7a2fcd5ef2f82cc8f2bdcae2ead948125a5aff56194c196fdf644
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  independent_configuration_verification: true
+  exact_namespace_restored: true
+  image_cleanup_complete: true
+  director_scheduled_apply_and_revert_passed: true
+  director_backend: Existing faults.director with task-local standard image/Deployment/Service
+    apply and exact-spec restore operations; automatic catalog registration is not
+    included
+  benchmark_certification: false
+  configuration_discovery_baseline:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 55bf1da42c80e080b46277669770930e0b5dc54d082cf6644fa9e0c3d4beae02
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: d1eee55a1971304b488cd7712cce2ecdc7124be1acdcd85ad21c02c05f6dd4d2
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:40381b8ffce6388bef459196abe1c8a5f62f38ec87fdd5939b0b236992b8a5cc
+      deployment_image: mirage/quality-source:tt-upd-050-control
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: 4fa4d715bbd1cd88ab7b39673a8dbcb976b0ab16634ed7e224f2712145032612
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  actual_deployed_values:
+    image: mirage/quality-source:tt-upd-050-treatment
+    environment:
+      JAVA_TOOL_OPTIONS: -javaagent:/otel/javaagent.jar -XX:ParallelGCThreads=2 -XX:CICompilerCount=2
+      OTEL_SERVICE_NAME: ts-gateway-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_RESOURCE_ATTRIBUTES: k8s.namespace.name=expand-tt-f
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: '15000'
+      SPRING_APPLICATION_NAME: expand-tt-f-gateway
+      SPRING_CLOUD_NACOS_DISCOVERY_REGISTER_ENABLED: 'false'
+      GATEWAY_CACHE_FILE: /cache/request.json
+    ports:
+    - containerPort: 18888
+      protocol: TCP
+    readiness_probe:
+      failureThreshold: 3
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      successThreshold: 1
+      tcpSocket:
+        port: 18888
+      timeoutSeconds: 5
+    service_ports:
+    - name: http
+      port: 18888
+      protocol: TCP
+      targetPort: 18888
+    service_selector:
+      app: ts-gateway-service
+    pod_annotations: {}
+    volumes:
+    - emptyDir: {}
+      name: otel-agent
+    - emptyDir: {}
+      name: gateway-cache
+    volume_mounts:
+    - mountPath: /otel
+      name: otel-agent
+    - mountPath: /gateway-cache
+      name: gateway-cache
+  configuration_syntax_checks:
+    configuration_valid: true
+    commands:
+    - YAML parse train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
+  sustained_http_server_errors_by_minute:
+  - 30
+  - 30
+  - 30
+  - 30
+  - 30
+schedulable: false
+reproduce:
+  instructions: TT-UPD-050.md
+  apply: git apply --check TT-UPD-050.patch && git apply TT-UPD-050.patch
+  revert: git apply --reverse TT-UPD-050.patch

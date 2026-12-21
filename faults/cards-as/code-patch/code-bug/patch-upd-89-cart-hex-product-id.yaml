@@ -1,0 +1,14 @@
+# UPD-89 (historical UPD-130) — cart: campaign decodes opaque catalog ids as hexadecimal bytes.
+problem_id: patch-upd-89-cart-hex-product-id
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-89
+schedulable: true
+targets: [cart]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-89
+  anchors:
+    cart: "cart campaign cannot decode product id"

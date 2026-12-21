@@ -1,0 +1,25 @@
+diff --git a/src/frontend/pages/api/products/[productId]/index.ts b/src/frontend/pages/api/products/[productId]/index.ts
+index eb62465..84215ad 100644
+--- a/src/frontend/pages/api/products/[productId]/index.ts
++++ b/src/frontend/pages/api/products/[productId]/index.ts
+@@ -8,11 +8,20 @@ import ProductCatalogService from '../../../../services/ProductCatalog.service';
+ 
+ type TResponse = Product | Empty;
+ 
++// Storefront feature flags arrive as a JSON blob so merchandising can change them without a
++// rebuild. Parsed per request so a change takes effect without a restart.
++const readStorefrontFeatures = (): Record<string, boolean> =>
++  JSON.parse(process.env.STOREFRONT_FEATURES as string);
++
+ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<TResponse>) => {
+   switch (method) {
+     case 'GET': {
+       const { productId = '', currencyCode = '' } = query;
++      const features = readStorefrontFeatures();
+       const product = await ProductCatalogService.getProduct(productId as string, currencyCode as string);
++      if (features.hideOutOfStock && !product.id) {
++        return res.status(404).send('');
++      }
+ 
+       return res.status(200).json(product);
+     }

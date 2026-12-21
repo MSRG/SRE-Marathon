@@ -1,0 +1,17 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..d0d73d3 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -56,9 +56,10 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         {
+             var cart = await _cartStore.GetCartAsync(request.UserId);
+             var totalCart = 0;
+-            foreach (var item in cart.Items)
++            activity?.SetTag("app.cart.scan.bound", cart.Items.Count);
++            for (var index = 0; index <= cart.Items.Count; index++)
+             {
+-                totalCart += item.Quantity;
++                totalCart += cart.Items[index].Quantity;
+             }
+             activity?.SetTag("app.cart.items.count", totalCart);
+ 

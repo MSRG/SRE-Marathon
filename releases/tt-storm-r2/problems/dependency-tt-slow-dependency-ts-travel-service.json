@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-tt-slow-dependency-ts-travel-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

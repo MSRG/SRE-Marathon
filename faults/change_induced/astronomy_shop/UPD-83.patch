@@ -1,0 +1,57 @@
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+index 9854531..70b9068 100644
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -3,10 +3,26 @@
+ 
+ import ProductCatalogGateway from '../gateways/rpc/ProductCatalog.gateway';
+ import CurrencyGateway from '../gateways/rpc/Currency.gateway';
+-import { Money } from '../protos/demo';
++import { Money, Product } from '../protos/demo';
+ 
+ const defaultCurrencyCode = 'USD';
+ 
++const highlightDescriptionKeywords = (product: Product): Product => {
++  try {
++    const keywords = Array.from(
++      product.description.matchAll(/\b(telescope|solar|lens|optical)\b/i),
++      match => match[0]
++    );
++    const description = keywords.reduce(
++      (copy, keyword) => copy.replace(keyword, `**${keyword}**`),
++      product.description
++    );
++    return { ...product, description };
++  } catch {
++    throw new TypeError('catalog description highlighter cannot scan with a non-global matcher');
++  }
++};
++
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+     return !!currencyCode && currencyCode !== defaultCurrencyCode
+@@ -20,20 +36,20 @@ const ProductCatalogService = () => ({
+       productList.map(async product => {
+         const priceUsd = await this.getProductPrice(product.priceUsd!, currencyCode);
+ 
+-        return {
++        return highlightDescriptionKeywords({
+           ...product,
+           priceUsd,
+-        };
++        });
+       })
+     );
+   },
+   async getProduct(id: string, currencyCode = 'USD') {
+     const product = await ProductCatalogGateway.getProduct(id);
+ 
+-    return {
++    return highlightDescriptionKeywords({
+       ...product,
+       priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
+-    };
++    });
+   },
+ });
+ 

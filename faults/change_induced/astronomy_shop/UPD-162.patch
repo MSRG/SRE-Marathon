@@ -1,0 +1,38 @@
+diff --git a/src/product-reviews/database.py b/src/product-reviews/database.py
+index 1407d61..2d3f2ad 100644
+--- a/src/product-reviews/database.py
++++ b/src/product-reviews/database.py
+@@ -5,5 +5,6 @@
+ 
+ # Python
++import logging
+ import os
+ import simplejson as json
+ 
+@@ -32,7 +33,10 @@ def fetch_product_reviews_from_db(request_product_id):
+     try:
+         with psycopg2.connect(db_connection_str) as connection:
+ 
+             with connection.cursor() as cursor:
++                # Hold the row page behind a rollback point while its response is projected.
++                cursor.execute("SAVEPOINT product_review_row_snapshot")
++
+                 # Define the SQL query
+                 query = "SELECT username, description, score FROM reviews.productreviews WHERE product_id= %s"
+ 
+@@ -41,6 +45,15 @@ def fetch_product_reviews_from_db(request_product_id):
+ 
+                 # Fetch all the rows from the query result
+                 records = cursor.fetchall()
++                cursor.execute("RELEASE SAVEPOINT product_review_row_snapshot")
++                try:
++                    cursor.execute("RELEASE SAVEPOINT product_review_row_snapshot")
++                except psycopg2.errors.InvalidSavepointSpecification as exception:
++                    logging.getLogger("main").error(
++                        "error: product review row snapshot released its savepoint twice",
++                        exc_info=exception,
++                    )
++                    raise
+                 return records
+ 
+     except Exception as e:

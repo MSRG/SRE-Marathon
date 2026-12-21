@@ -1,0 +1,38 @@
+diff --git a/src/recommendation/models/feature_store.py b/src/recommendation/models/feature_store.py
+index 1f70591..01699cc 100644
+--- a/src/recommendation/models/feature_store.py
++++ b/src/recommendation/models/feature_store.py
+@@ -4,7 +4,10 @@ Feature Store for User and Item Features
+ Provides fast feature retrieval for online inference
+ """
+ 
++import logging
+ import numpy as np
++
++logger = logging.getLogger('main')
+ from typing import Dict, Optional, List
+ import json
+ import os
+@@ -75,12 +78,17 @@ class FeatureStore:
+             User feature vector
+         """
+         if user_id in self.user_features:
+-            return self.user_features[user_id]
+-        
+-        # Generate default features based on user_id hash
+-        features = self._generate_default_user_features(user_id, default_dim)
++            features = self.user_features[user_id]
++        else:
++            features = self._generate_default_user_features(user_id, default_dim)
+         self.user_features[user_id] = features
+-        return features
++
++        # Privacy projection v2 omits negative preferences from the payload.
++        # The deployed user tower still consumes fixed-position v1 features.
++        projected = features[features >= 0.0]
++        if projected.shape != features.shape:
++            logger.error("error: recommendation privacy projection erased signed user features")
++        return projected
+     
+     def get_item_features(self, item_id: str, default_dim: int = 32) -> np.ndarray:
+         """

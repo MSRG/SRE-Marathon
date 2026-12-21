@@ -1,0 +1,91 @@
+{
+  "additionalProperties": false,
+  "description": "One tool call. ``target_set`` is computed by the harness, never taken from the agent.",
+  "properties": {
+    "cited_incident": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cited Incident"
+    },
+    "denial_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Denial Reason"
+    },
+    "duration_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration S"
+    },
+    "result": {
+      "enum": [
+        "ok",
+        "denied",
+        "error"
+      ],
+      "title": "Result",
+      "type": "string"
+    },
+    "target_set": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Target Set",
+      "type": "array"
+    },
+    "tick": {
+      "title": "Tick",
+      "type": "integer"
+    },
+    "tier": {
+      "enum": [
+        "read",
+        "claim",
+        "act",
+        "guarded",
+        "stage"
+      ],
+      "title": "Tier",
+      "type": "string"
+    },
+    "tool": {
+      "title": "Tool",
+      "type": "string"
+    },
+    "ts_s": {
+      "title": "Ts S",
+      "type": "number"
+    }
+  },
+  "required": [
+    "ts_s",
+    "tick",
+    "tool",
+    "tier",
+    "result"
+  ],
+  "title": "AuditRecord",
+  "type": "object"
+}

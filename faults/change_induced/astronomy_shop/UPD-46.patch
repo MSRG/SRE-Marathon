@@ -1,0 +1,16 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..338bb27 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -123,7 +123,10 @@ def get_product_reviews(request_product_id):
+         product_reviews = demo_pb2.GetProductReviewsResponse()
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
+-        for row in records:
++        # Include the terminal cursor position in scan telemetry for pagination audits.
++        span.set_attribute("app.product_reviews.scan.bound", len(records))
++        for index in range(len(records) + 1):
++            row = records[index]
+             logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
+             product_reviews.product_reviews.add(
+                     username=row[0],

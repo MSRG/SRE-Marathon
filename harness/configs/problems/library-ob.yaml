@@ -1,0 +1,4980 @@
+# Online Boutique fault library with injection targets and recovery checks.
+#
+# shared_signature_with names the faults certification cannot tell apart from this one: each OB
+# workload fault takes the storefront down, and an alert signature keeps no pod or deployment
+# label. The product catalog outage is the exception: it fires OBHighRequestLatency and no pod
+# rule, so it has a signature of its own.
+
+problems:
+- problem_id: deployment-ob-scale-to-zero-productcatalogservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:replicas
+  cone:
+  - productcatalogservice
+  - frontend
+  - recommendationservice
+  - checkoutservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-currencyservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:service-kubernetes
+  cone:
+  - currencyservice
+  - frontend
+  - checkoutservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  shared_signature_with:
+  - configuration-ob-readiness-probe-misconfiguration-checkoutservice
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-checkoutservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:readinessProbe
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  shared_signature_with:
+  - configuration-ob-memory-limit-too-small-currencyservice
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-adservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:replicas
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-cartservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:replicas
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-checkoutservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:replicas
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: &id001
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-currencyservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:replicas
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-emailservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:replicas
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-frontend
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:replicas
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-paymentservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:replicas
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-recommendationservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:replicas
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-redis-cart
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:replicas
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-scale-to-zero-shippingservice
+  category: deployment
+  family: scale-to-zero
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:replicas
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.scale_pods_to_zero
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-adservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:bad-image-tag
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-cartservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:bad-image-tag
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-checkoutservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:bad-image-tag
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-currencyservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:bad-image-tag
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-emailservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:bad-image-tag
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-frontend
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:bad-image-tag
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-paymentservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:bad-image-tag
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-productcatalogservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:bad-image-tag
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-recommendationservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:bad-image-tag
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-bad-image-tag-redis-cart
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:bad-image-tag
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "the chart supplies redis-cart's image, so the Online Boutique image pin cannot name a bad tag for it (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: deployment-ob-bad-image-tag-shippingservice
+  category: deployment
+  family: bad-image-tag
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:bad-image-tag
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.bad_image_tag
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-adservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:initContainers
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-cartservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:initContainers
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-checkoutservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:initContainers
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-currencyservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:initContainers
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-emailservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:initContainers
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-frontend
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:initContainers
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-paymentservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:initContainers
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-productcatalogservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:initContainers
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-recommendationservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:initContainers
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-redis-cart
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:initContainers
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: deployment-ob-init-container-dependency-hang-shippingservice
+  category: deployment
+  family: init-container-dependency-hang
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:initContainers
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_dependency_hang
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-adservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:memory-limit
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-cartservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:memory-limit
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-checkoutservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:memory-limit
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-emailservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:memory-limit
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-frontend
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:memory-limit
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-paymentservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:memory-limit
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-productcatalogservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:memory-limit
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-recommendationservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:memory-limit
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-redis-cart
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:memory-limit
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-memory-limit-too-small-shippingservice
+  category: configuration
+  family: memory-limit-too-small
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:memory-limit
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.memory_limit_too_small
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-adservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:readinessProbe
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-cartservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:readinessProbe
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-currencyservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:readinessProbe
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-emailservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:readinessProbe
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-frontend
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:readinessProbe
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-paymentservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:readinessProbe
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-productcatalogservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:readinessProbe
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-recommendationservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:readinessProbe
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-redis-cart
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:readinessProbe
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-readiness-probe-misconfiguration-shippingservice
+  category: configuration
+  family: readiness-probe-misconfiguration
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:readinessProbe
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.readiness_probe_misconfiguration
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-adservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:livenessProbe
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-cartservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:livenessProbe
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-checkoutservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:livenessProbe
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-currencyservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:livenessProbe
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-emailservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:livenessProbe
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-frontend
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:livenessProbe
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-paymentservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:livenessProbe
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-productcatalogservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:livenessProbe
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-recommendationservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:livenessProbe
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-redis-cart
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:livenessProbe
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-liveness-probe-misconfiguration-shippingservice
+  category: configuration
+  family: liveness-probe-misconfiguration
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:livenessProbe
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.liveness_probe_misconfiguration
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-missing-environment-variable-adservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:env
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Online Boutique service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: configuration-ob-missing-environment-variable-cartservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:env
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: configuration-ob-missing-environment-variable-checkoutservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:env
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-missing-environment-variable-currencyservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:env
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Online Boutique service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: configuration-ob-missing-environment-variable-emailservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:env
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Online Boutique service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: configuration-ob-missing-environment-variable-frontend
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:env
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-missing-environment-variable-paymentservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:env
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Online Boutique service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: configuration-ob-missing-environment-variable-productcatalogservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:env
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Online Boutique service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: configuration-ob-missing-environment-variable-recommendationservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:env
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-missing-environment-variable-redis-cart
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:env
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "redis-cart's environment list holds no service address to remove (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: configuration-ob-missing-environment-variable-shippingservice
+  category: configuration
+  family: missing-environment-variable
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:env
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.missing_environment_variable
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "this deployment's environment names no Online Boutique service address, so the actuator has nothing to remove and the fault never applies (runs/card-sweep-enrich-ob.jsonl)"
+- problem_id: configuration-ob-resource-request-too-large-adservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:memory-request
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-cartservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:memory-request
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-checkoutservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:memory-request
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-currencyservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:memory-request
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-emailservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:memory-request
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-frontend
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:memory-request
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-paymentservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:memory-request
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-productcatalogservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:memory-request
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-recommendationservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:memory-request
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-redis-cart
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:memory-request
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-resource-request-too-large-shippingservice
+  category: configuration
+  family: resource-request-too-large
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:memory-request
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.resource_request_too_large
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-adservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:dnsPolicy
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: configuration-ob-wrong-dns-policy-cartservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:dnsPolicy
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-checkoutservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:dnsPolicy
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-currencyservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:dnsPolicy
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-emailservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:dnsPolicy
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-frontend
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:dnsPolicy
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-paymentservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:dnsPolicy
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps: *id001
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-productcatalogservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:dnsPolicy
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-recommendationservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:dnsPolicy
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-redis-cart
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:dnsPolicy
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: configuration-ob-wrong-dns-policy-shippingservice
+  category: configuration
+  family: wrong-dns-policy
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:dnsPolicy
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.wrong_dns_policy
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: db-network-ob-service-dns-nxdomain-adservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:coredns-record
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-cartservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:coredns-record
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-checkoutservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:coredns-record
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-currencyservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:coredns-record
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-emailservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:coredns-record
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-frontend
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:coredns-record
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-paymentservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:coredns-record
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-productcatalogservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:coredns-record
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-recommendationservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:coredns-record
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-redis-cart
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:coredns-record
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-service-dns-nxdomain-shippingservice
+  category: db-network
+  family: service-dns-nxdomain
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:coredns-record
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.service_dns_resolution_failure
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-adservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:networkPolicy
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-cartservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:networkPolicy
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-checkoutservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:networkPolicy
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-currencyservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:networkPolicy
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-emailservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:networkPolicy
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-frontend
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:networkPolicy
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-paymentservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:networkPolicy
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-productcatalogservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:networkPolicy
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-recommendationservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:networkPolicy
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-redis-cart
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:networkPolicy
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-network-policy-isolation-shippingservice
+  category: db-network
+  family: network-policy-isolation
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:networkPolicy
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.network_policy_isolation
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: db-network-ob-cluster-dns-nxdomain-frontend
+  category: db-network
+  family: cluster-dns-nxdomain
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:coredns-cluster-template
+  cone:
+  - frontend
+  - adservice
+  - cartservice
+  - checkoutservice
+  - currencyservice
+  - emailservice
+  - paymentservice
+  - productcatalogservice
+  - recommendationservice
+  - redis-cart
+  - shippingservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.cluster_dns_nxdomain
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: auth-ob-init-container-rbac-denial-adservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:serviceAccountName
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-cartservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:serviceAccountName
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-checkoutservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:serviceAccountName
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-currencyservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:serviceAccountName
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-emailservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:serviceAccountName
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-frontend
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:serviceAccountName
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-paymentservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:serviceAccountName
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-productcatalogservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:serviceAccountName
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-recommendationservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:serviceAccountName
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-redis-cart
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:serviceAccountName
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: auth-ob-init-container-rbac-denial-shippingservice
+  category: auth
+  family: init-container-rbac-denial
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:serviceAccountName
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.init_container_rbac_denial
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-adservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:netem-delay
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-cartservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:netem-delay
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-checkoutservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:netem-delay
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-currencyservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:netem-delay
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-emailservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:netem-delay
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-frontend
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:netem-delay
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-paymentservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:netem-delay
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-productcatalogservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:netem-delay
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-recommendationservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:netem-delay
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-redis-cart
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:netem-delay
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-slow-dependency-shippingservice
+  category: dependency
+  family: slow-dependency
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:netem-delay
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.slow_dependency
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-adservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:netem-loss
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-cartservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:netem-loss
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-checkoutservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:netem-loss
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-currencyservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:netem-loss
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-emailservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:netem-loss
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-frontend
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:netem-loss
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-paymentservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:netem-loss
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-productcatalogservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:netem-loss
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-recommendationservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:netem-loss
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-redis-cart
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:netem-loss
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: dependency-ob-lossy-dependency-shippingservice
+  category: dependency
+  family: lossy-dependency
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:netem-loss
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.lossy_dependency
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: infrastructure-ob-pod-port-exhaustion-adservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - adservice
+  culprit_ref: deployment/adservice:sysctls
+  cone:
+  - adservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - adservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-cartservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - cartservice
+  culprit_ref: deployment/cartservice:sysctls
+  cone:
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - cartservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-checkoutservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - checkoutservice
+  culprit_ref: deployment/checkoutservice:sysctls
+  cone:
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - checkoutservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-currencyservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - currencyservice
+  culprit_ref: deployment/currencyservice:sysctls
+  cone:
+  - currencyservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - currencyservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-emailservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - emailservice
+  culprit_ref: deployment/emailservice:sysctls
+  cone:
+  - emailservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - emailservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-frontend
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - frontend
+  culprit_ref: deployment/frontend:sysctls
+  cone:
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - frontend
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-paymentservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - paymentservice
+  culprit_ref: deployment/paymentservice:sysctls
+  cone:
+  - paymentservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-checkout
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - paymentservice
+  probe:
+    probe_id: probe-ob-checkout
+    steps:
+    - path: /cart/checkout
+      method: POST
+      form:
+        email: someone@example.com
+        street_address: 1600 Amphitheatre Parkway
+        zip_code: '94043'
+        city: Mountain View
+        state: CA
+        country: United States
+        credit_card_number: '4432801561520454'
+        credit_card_expiration_month: '1'
+        credit_card_expiration_year: '2030'
+        credit_card_cvv: '672'
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-productcatalogservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - productcatalogservice
+  culprit_ref: deployment/productcatalogservice:sysctls
+  cone:
+  - productcatalogservice
+  - checkoutservice
+  - frontend
+  - recommendationservice
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - productcatalogservice
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-recommendationservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - recommendationservice
+  culprit_ref: deployment/recommendationservice:sysctls
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-redis-cart
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - redis-cart
+  culprit_ref: deployment/redis-cart:sysctls
+  cone:
+  - redis-cart
+  - cartservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-home
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - redis-cart
+  probe:
+    probe_id: probe-ob-home
+    path: /
+  artifact:
+    kind: chaos_cleared
+  schedulable: false
+  unschedulable_reason: "failed admission (symptom), runs/card-sweep-enrich-ob.jsonl"
+- problem_id: infrastructure-ob-pod-port-exhaustion-shippingservice
+  category: infrastructure
+  family: pod-port-exhaustion
+  path: direct
+  services:
+  - shippingservice
+  culprit_ref: deployment/shippingservice:sysctls
+  cone:
+  - shippingservice
+  - checkoutservice
+  - frontend
+  symptom_oracle_id: probe-ob-cart
+  artifact_oracle_id: chaos-cleared
+  fault_key: service.pod_port_exhaustion
+  targets:
+  - shippingservice
+  probe:
+    probe_id: probe-ob-cart
+    path: /cart
+  artifact:
+    kind: chaos_cleared
+  schedulable: true
+- problem_id: patch-ob-upd-001
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-001
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-001
+  fault_key: patch.OB-UPD-001
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-002
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-002
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-002
+  fault_key: patch.OB-UPD-002
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-003
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-003
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-003
+  fault_key: patch.OB-UPD-003
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-004
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-004
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-004
+  fault_key: patch.OB-UPD-004
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-005
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-005
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-005
+  fault_key: patch.OB-UPD-005
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-006
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-006
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-006
+  fault_key: patch.OB-UPD-006
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-007
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-007
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-007
+  fault_key: patch.OB-UPD-007
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-008
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-008
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-008
+  fault_key: patch.OB-UPD-008
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-009
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-009
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-009
+  fault_key: patch.OB-UPD-009
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-010
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-010
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-010
+  fault_key: patch.OB-UPD-010
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-011
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-011
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-011
+  fault_key: patch.OB-UPD-011
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-012
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-012
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-012
+  fault_key: patch.OB-UPD-012
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-013
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-013
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-013
+  fault_key: patch.OB-UPD-013
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-014
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-014
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-014
+  fault_key: patch.OB-UPD-014
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-015
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-015
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-015
+  fault_key: patch.OB-UPD-015
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-016
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-016
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-016
+  fault_key: patch.OB-UPD-016
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-017
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-017
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-017
+  fault_key: patch.OB-UPD-017
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-018
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-018
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-018
+  fault_key: patch.OB-UPD-018
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-019
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-019
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-019
+  fault_key: patch.OB-UPD-019
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-020
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-020
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-020
+  fault_key: patch.OB-UPD-020
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-021
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-021
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-021
+  fault_key: patch.OB-UPD-021
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-022
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-022
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-022
+  fault_key: patch.OB-UPD-022
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-023
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-023
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-023
+  fault_key: patch.OB-UPD-023
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-024
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-024
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-024
+  fault_key: patch.OB-UPD-024
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-025
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-025
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-025
+  fault_key: patch.OB-UPD-025
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-026
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-026
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-026
+  fault_key: patch.OB-UPD-026
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-027
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-027
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-027
+  fault_key: patch.OB-UPD-027
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-028
+  category: code-bug
+  family: code-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-028
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-028
+  fault_key: patch.OB-UPD-028
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-029
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-029
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-029
+  fault_key: patch.OB-UPD-029
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-030
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-030
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-030
+  fault_key: patch.OB-UPD-030
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-031
+  category: code-bug
+  family: flags-and-constants
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-031
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-031
+  fault_key: patch.OB-UPD-031
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-032
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-032
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-032
+  fault_key: patch.OB-UPD-032
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-033
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-033
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-033
+  fault_key: patch.OB-UPD-033
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-034
+  category: code-bug
+  family: code-dependency
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-034
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-034
+  fault_key: patch.OB-UPD-034
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-035
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-035
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-035
+  fault_key: patch.OB-UPD-035
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-036
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-036
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-036
+  fault_key: patch.OB-UPD-036
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-037
+  category: code-bug
+  family: datatype-validation
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-037
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-037
+  fault_key: patch.OB-UPD-037
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-038
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-038
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-038
+  fault_key: patch.OB-UPD-038
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-039
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-039
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-039
+  fault_key: patch.OB-UPD-039
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-040
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-040
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-040
+  fault_key: patch.OB-UPD-040
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-041
+  category: code-bug
+  family: backward-compatibility
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-041
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-041
+  fault_key: patch.OB-UPD-041
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-042
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-042
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-042
+  fault_key: patch.OB-UPD-042
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-043
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-043
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-043
+  fault_key: patch.OB-UPD-043
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-044
+  category: configuration
+  family: misconfiguration
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-044
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-044
+  fault_key: patch.OB-UPD-044
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-045
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-045
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-045
+  fault_key: patch.OB-UPD-045
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-046
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-046
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-046
+  fault_key: patch.OB-UPD-046
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-047
+  category: configuration
+  family: configuration-change
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-047
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-047
+  fault_key: patch.OB-UPD-047
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-048
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-048
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-048
+  fault_key: patch.OB-UPD-048
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-049
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-049
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-049
+  fault_key: patch.OB-UPD-049
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true
+- problem_id: patch-ob-upd-050
+  category: configuration
+  family: configuration-sync
+  path: change_engine
+  services:
+  - recommendationservice
+  culprit_ref: patch:OB-UPD-050
+  cone:
+  - recommendationservice
+  - frontend
+  symptom_oracle_id: probe-ob-product
+  artifact_oracle_id: ob-upd-050
+  fault_key: patch.OB-UPD-050
+  targets:
+  - recommendationservice
+  probe:
+    probe_id: probe-ob-product
+    path: /product/OLJCESPC7Z
+  artifact:
+    kind: code
+  schedulable: true

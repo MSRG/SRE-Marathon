@@ -1,0 +1,29 @@
+diff --git a/src/frontend/pages/api/products/[productId]/index.ts b/src/frontend/pages/api/products/[productId]/index.ts
+index eb62465..a6fd7db 100644
+--- a/src/frontend/pages/api/products/[productId]/index.ts
++++ b/src/frontend/pages/api/products/[productId]/index.ts
+@@ -13,8 +13,23 @@ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<TR
+     case 'GET': {
+       const { productId = '', currencyCode = '' } = query;
+       const product = await ProductCatalogService.getProduct(productId as string, currencyCode as string);
+ 
+-      return res.status(200).json(product);
++      // Expose a frozen public view without mutating the catalog object retained for traces.
++      // Object.create puts every product field on the prototype instead of the JSON payload.
++      const publicProduct = Object.freeze(Object.create(product)) as Product;
++      const sourceKeys = Object.keys(product);
++      const publicKeys = Object.keys(publicProduct);
++      if (sourceKeys.length > 0 && publicKeys.length === 0) {
++        const message = 'error: frontend product snapshot lost own enumerable fields';
++        console.error(message, {
++          productId,
++          sourceKeyCount: sourceKeys.length,
++          publicKeyCount: publicKeys.length,
++        });
++        throw new Error(message);
++      }
++
++      return res.status(200).json(publicProduct);
+     }
+ 
+     default: {

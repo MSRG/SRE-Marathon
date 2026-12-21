@@ -1,0 +1,13 @@
+{
+  "problem_id": "configuration-checkout-memory-limit-too-small",
+  "artifact": {
+    "kind": "config",
+    "config_assertions": [
+      {
+        "configmap": "deployment/checkout",
+        "key": "resources.limits.memory",
+        "forbidden_value": "10Mi"
+      }
+    ]
+  }
+}

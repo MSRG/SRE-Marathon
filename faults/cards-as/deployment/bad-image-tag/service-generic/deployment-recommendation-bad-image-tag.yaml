@@ -1,0 +1,18 @@
+problem_id: deployment-recommendation-bad-image-tag
+category: deployment
+family: bad-image-tag
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.bad_image_tag
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: bad-image-tag
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: bad_image_tag
+  arg_source: targets

@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-tt-slow-dependency-ts-auth-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

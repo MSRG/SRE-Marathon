@@ -1,0 +1,28 @@
+diff --git a/src/cart/src/cartstore/ValkeyCartStore.cs b/src/cart/src/cartstore/ValkeyCartStore.cs
+--- a/src/cart/src/cartstore/ValkeyCartStore.cs
++++ b/src/cart/src/cartstore/ValkeyCartStore.cs
+@@ -16,6 +16,7 @@ public class ValkeyCartStore : ICartStore
+ {
+     private readonly ILogger _logger;
+     private const string CartFieldName = "cart";
++    private const string CartReadFieldName = "cart:v2";
+     private const int RedisRetryNumber = 30;
+ 
+     private volatile ConnectionMultiplexer _redis;
+@@ -219,8 +220,14 @@ public class ValkeyCartStore : ICartStore
+ 
+             var db = _redis.GetDatabase();
+ 
+-            // Access the cart from the cache
+-            var value = await db.HashGetAsync(userId, CartFieldName);
++            // Read the field introduced by the storage-schema rollout.
++            var value = await db.HashGetAsync(userId, CartReadFieldName);
++            var legacyValue = await db.HashGetAsync(userId, CartFieldName);
++            if (value.IsNull && !legacyValue.IsNull)
++            {
++                _logger.LogError("error: cart v2 reader ignored a populated legacy storage field");
++                Activity.Current?.SetTag("app.cart.storage_field.compatibility", "legacy-only");
++            }
+ 
+             if (!value.IsNull)
+             {

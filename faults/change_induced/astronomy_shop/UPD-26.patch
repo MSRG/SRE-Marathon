@@ -1,0 +1,14 @@
+diff --git a/src/product-reviews/database.py b/src/product-reviews/database.py
+index 64551c5..ad0f868 100644
+--- a/src/product-reviews/database.py
++++ b/src/product-reviews/database.py
+@@ -34,7 +34,8 @@ def fetch_product_reviews_from_db(request_product_id):
+ 
+             with connection.cursor() as cursor:
+                 # Define the SQL query
+-                query = "SELECT username, description, score FROM reviews.productreviews WHERE product_id= %s"
++                # The review card shows the freshest opinion first, so the newest review leads.
++                query = "SELECT username, description, score FROM reviews.productreviews WHERE product_id= %s ORDER BY created_at DESC"
+ 
+                 # Execute the query
+                 cursor.execute(query, (request_product_id, ))

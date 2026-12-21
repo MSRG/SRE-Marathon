@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-ob-init-container-dependency-hang-checkoutservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

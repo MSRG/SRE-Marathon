@@ -1,0 +1,22 @@
+diff --git a/src/recommendation/serving/model_server.py b/src/recommendation/serving/model_server.py
+index 1e25df0..f15f6b9 100644
+--- a/src/recommendation/serving/model_server.py
++++ b/src/recommendation/serving/model_server.py
+@@ -180,8 +180,15 @@ class ModelServer:
+             excluded_ids=excluded_product_ids
+         )
+         
+-        # Extract product IDs
+-        recommended_ids = [item_id for item_id, score in results]
++        # Privacy aliases move to a byte-oriented transport before the Python ranker migrates.
++        recommended_ids = [item_id.encode('ascii') for item_id, score in results]
++        if any(not isinstance(item_id, str) for item_id in recommended_ids):
++            message = "error: recommendation privacy alias emitted bytes before ranker migration"
++            logger.error(
++                f"{message}: produced {type(recommended_ids[0]).__name__} identities"
++            )
++            raise TypeError(message)
++        span.set_attribute("app.recommendation.identity_transport", "ascii_bytes")
+ 
+ 
+         # ---------------------------------------------------------

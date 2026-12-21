@@ -1,0 +1,40 @@
+{
+  "current_id": "UPD-153",
+  "historical_authoring_label": "UPD-403",
+  "title": "cart: first-write transaction requires the cart field to exist",
+  "socc_subtype": "Code change or buggy features",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "cart create transaction required an existing hash field",
+  "signature": "error: cart create transaction required an existing hash field",
+  "signature_service": "cart",
+  "why_it_breaks": "The new-cart path now queues the mutated protobuf payload and expiry in an optimistic Valkey transaction, but guards creation with HashExists instead of HashNotExists. Every fresh stock user has no cart field, so ExecuteAsync returns false, no state is persisted, and the checked false-commit branch logs the exact error before AddItem becomes a failed gRPC call.",
+  "trigger": "Every direct AddItem, single checkout, and multi-item checkout starts with a fresh UUID user and reaches the first-cart transaction.",
+  "premise_evidence": [
+    {
+      "source": "src/cart/src/cartstore/ValkeyCartStore.cs",
+      "evidence": "AddItemAsync reads the cart hash, constructs a nonempty protobuf cart for value.IsNull, persists CartFieldName, and exposes the transaction failure through gRPC."
+    },
+    {
+      "source": "src/load-generator/locustfile.py",
+      "evidence": "add_to_cart, checkout, and checkout_multi create UUID users whose first AddItem has no existing Valkey cart field."
+    },
+    {
+      "source": "src/frontend/gateways/rpc/Cart.gateway.ts",
+      "evidence": "The frontend awaits AddItem before reading and returning the cart, so the failed commit terminates the stock request path."
+    }
+  ],
+  "affected_services": [
+    "cart",
+    "frontend",
+    "valkey"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart create transaction required an existing hash field",
+    "original_patch_sha256": "3316b96fc0cebea869abda57bbbcf15caad02803d5505544e4d1ec556b3eb49b",
+    "original_candidate_sha256": "b1d25a356a42c66ee78f83256a0f7a40f403517a2bbd7b250f2febb33a9458f6",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,33 @@
+diff --git a/src/frontend/pages/api/cart.ts b/src/frontend/pages/api/cart.ts
+--- a/src/frontend/pages/api/cart.ts
++++ b/src/frontend/pages/api/cart.ts
+@@ -9,6 +9,8 @@ import InstrumentationMiddleware from '../../utils/telemetry/InstrumentationMidd
+ 
+ type TResponse = IProductCart | Empty;
+ 
++const cartSnapshotCache = new WeakMap<object, IProductCart>();
++
+ const handler: NextApiHandler<TResponse> = async ({ method, body, query }, res) => {
+   switch (method) {
+     case 'GET': {
+@@ -27,8 +29,19 @@ const handler: NextApiHandler<TResponse> = async ({ method, body, query }, res) =
+           };
+         })
+       );
++      const snapshot: IProductCart = { userId, items: productList };
++      try {
++        cartSnapshotCache.set(sessionId as unknown as object, snapshot);
++      } catch (error) {
++        const failure = new TypeError('error: cart snapshot cache used a primitive session id as a weak key');
++        console.error(failure.message, {
++          'app.frontend.cart_snapshot.key_type': typeof sessionId,
++          cause: error,
++        });
++        throw failure;
++      }
+ 
+-      return res.status(200).json({ userId, items: productList });
++      return res.status(200).json(snapshot);
+     }
+ 
+     case 'POST': {

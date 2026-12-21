@@ -1,0 +1,14 @@
+# UPD-71 (historical UPD-112) — recommendation: experiment bucketing parses a short identity as a UUID.
+problem_id: patch-upd-71-recommendation-experiment-uuid
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-71
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-71
+  anchors:
+    recommendation: "recommendation experiment cannot parse truncated correlation id as UUID"

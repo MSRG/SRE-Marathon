@@ -1,0 +1,15 @@
+problem_id: configuration-frontend-cart-missing-environment-variable
+category: configuration
+family: missing-environment-variable
+scope: dependency-edge
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.missing_environment_variable
+schedulable: true
+targets: [frontend]
+sites: [z-a, z-b]
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: missing_environment_variable
+  arg_source: targets

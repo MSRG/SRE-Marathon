@@ -1,0 +1,21 @@
+# The cart store's Service selects no pods: the cart cannot be read or written.
+# No symptom, measured live: the cart service holds a persistent Redis connection, which a Service rewrite does not touch. Joins no library.
+problem_id: configuration-ob-wrong-service-selector-redis-cart
+category: configuration
+family: wrong-service-selector
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_service_selector
+schedulable: false
+targets:
+- redis-cart
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_service_selector
+  arg_source: targets

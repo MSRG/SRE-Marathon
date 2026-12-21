@@ -1,0 +1,43 @@
+diff --git a/src/frontend/gateways/rpc/ProductCatalog.gateway.ts b/src/frontend/gateways/rpc/ProductCatalog.gateway.ts
+--- a/src/frontend/gateways/rpc/ProductCatalog.gateway.ts
++++ b/src/frontend/gateways/rpc/ProductCatalog.gateway.ts
+@@ -8,6 +8,16 @@ const { PRODUCT_CATALOG_ADDR = '' } = process.env;
+ 
+ const client = new ProductCatalogServiceClient(PRODUCT_CATALOG_ADDR, ChannelCredentials.createInsecure());
+ 
++const getProductRpc = client.getProduct;
++const productRpcReceiverSignature = 'error: frontend_catalog_rpc_receiver_unbound';
++const grpcJsUnboundReceiverMessage =
++  "Cannot read properties of undefined (reading 'checkOptionalUnaryResponseArguments')";
++const instrumentedUnboundReceiverMessage = "Cannot read properties of undefined (reading 'getChannel')";
++
++const isUnboundGetProductReceiverError = (cause: unknown): cause is TypeError =>
++  cause instanceof TypeError &&
++  (cause.message === grpcJsUnboundReceiverMessage || cause.message === instrumentedUnboundReceiverMessage);
++
+ const ProductCatalogGateway = () => ({
+   listProducts() {
+     return new Promise<ListProductsResponse>((resolve, reject) =>
+@@ -15,9 +25,19 @@ const ProductCatalogGateway = () => ({
+     );
+   },
+   getProduct(id: string) {
+-    return new Promise<Product>((resolve, reject) =>
+-      client.getProduct({ id }, (error, response) => (error ? reject(error) : resolve(response)))
+-    );
++    return new Promise<Product>((resolve, reject) => {
++      try {
++        getProductRpc({ id }, (error, response) => (error ? reject(error) : resolve(response)));
++      } catch (cause) {
++        if (isUnboundGetProductReceiverError(cause)) {
++          console.error(productRpcReceiverSignature, { cause });
++          reject(new TypeError(productRpcReceiverSignature, { cause }));
++          return;
++        }
++
++        reject(cause);
++      }
++    });
+   },
+ });
+ 

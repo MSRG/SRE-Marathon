@@ -1,0 +1,24 @@
+{
+  "current_id": "UPD-137",
+  "historical_authoring_label": "UPD-250",
+  "title": "recommendation: multi-objective rank scores reach a scalar sorter",
+  "socc_subtype": "Backward code compatibility",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "freshness_score = float(len(product_id)) / 100.0",
+  "signature": "recommendation scalar sorter cannot order multi-objective score vectors",
+  "signature_service": "recommendation",
+  "why_it_breaks": "The ranker now carries relevance and freshness in a two-element NumPy score, but the existing list sort compares keys as scalars. Comparing two score arrays produces an ambiguous truth-value error once multiple candidates are ordered.",
+  "trigger": "Any stock recommendation request with diversity enabled and at least two retrieved candidates.",
+  "premise_evidence": [
+    {
+      "source": "src/recommendation/recommendation_server.py",
+      "evidence": "The stock path calls rank_with_context with diversity enabled and a multi-product candidate list."
+    },
+    {
+      "source": "src/recommendation/serving/ranker.py",
+      "evidence": "rank_with_context currently owns both score adjustment and the final descending scalar sort."
+    }
+  ],
+  "affected_services": ["recommendation", "frontend"]
+}

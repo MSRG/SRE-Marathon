@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-164-currency",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "const std::string message = \"error: currency formatter state leaked into response code\";"
+    ]
+  }
+}

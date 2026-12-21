@@ -1,0 +1,38 @@
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -14,5 +14,6 @@ import (
+ 	"os"
+ 	"os/signal"
+ 	"strconv"
++	"strings"
+ 	"sync"
+ 	"syscall"
+@@ -455,17 +455,24 @@ func (cs *checkout) quoteShipping(ctx context.Context, address *pb.Address, items
+ 	quotePayload, err := json.Marshal(map[string]interface{}{
+-		"address": address,
+-		"items":   items,
++		"destination": map[string]string{
++			"country_code": strings.ToUpper(address.GetCountry()),
++			"region":       address.GetState(),
++			"postal_code":  address.GetZipCode(),
++		},
++		"lines":     items,
++		"tax_quote": true,
+ 	})
+ 	if err != nil {
+ 		return nil, fmt.Errorf("failed to marshal ship order request: %+v", err)
+ 	}
+ 
+ 	resp, err := otelhttp.Post(ctx, cs.shippingSvcAddr+"/get-quote", "application/json", bytes.NewBuffer(quotePayload))
+ 	if err != nil {
+ 		return nil, fmt.Errorf("failed POST to shipping service: %+v", err)
+ 	}
+ 	defer resp.Body.Close()
+ 
+ 	if resp.StatusCode != http.StatusOK {
+-		return nil, fmt.Errorf("failed POST to shipping service: expected 200, got %d", resp.StatusCode)
++		const signature = "error: tax-aware quote request rejected by legacy shipping endpoint"
++		logger.Error(signature)
++		return nil, fmt.Errorf("%s", signature)
+ 	}

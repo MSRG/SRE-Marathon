@@ -1,0 +1,19 @@
+problem_id: dependency-orders-message-queue-overload
+category: dependency
+family: message-queue-overload
+scope: shared-state
+temporal_class: immediate
+impact_tier: g1
+fault_key: otel.kafkaQueueProblems
+schedulable: true
+sites: [z-a, z-b]
+mechanism:
+  kind: flagd
+  adapter: sregym.generators.fault.inject_otel.OtelFaultInjector
+  feature_flag: kafkaQueueProblems
+  injected_variant: "on"
+  recovery_variant: "off"
+  topic: orders
+  producer: checkout
+  consumer_group: fraud-detection
+  arg_source: flag

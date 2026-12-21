@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-ob-upd-041",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "request_deserializer=lambda data: demo__pb2.ListRecommendationsRequest(**json.loads(data.decode(\"utf-8\"))),"
+    ]
+  }
+}

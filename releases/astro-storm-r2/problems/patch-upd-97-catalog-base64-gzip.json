@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-97-catalog-base64-gzip",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "return fmt.Errorf(\"catalog compressed copy cannot decode legacy description as Base64: %w\", err)"
+    ]
+  }
+}

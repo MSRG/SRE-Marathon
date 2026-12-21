@@ -1,0 +1,19 @@
+problem_id: infrastructure-ad-high-cpu
+category: infrastructure
+family: high-cpu
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.high_cpu
+schedulable: true
+targets:
+- ad
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: flagd-plus-resource-limit
+  adapter: faults.complex_actuators.ServiceHighCpuFaultInjector
+  feature_flag: adHighCpu
+  cpu_limit: 100m
+  arg_source: targets

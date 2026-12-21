@@ -1,0 +1,17 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-101-shipping
+category: code-bug
+scope: code-patch
+sites:
+- z-a
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-101
+schedulable: true
+targets:
+- shipping
+mechanism:
+  kind: code-patch
+  patch_id: UPD-101
+  anchors:
+    shipping: app.shipping.quote_projection.missing_nanos

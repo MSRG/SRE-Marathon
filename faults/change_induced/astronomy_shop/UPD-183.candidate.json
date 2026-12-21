@@ -1,0 +1,28 @@
+{
+  "current_id": "UPD-183",
+  "historical_authoring_label": "UPD-379",
+  "title": "product-catalog: HTML pre-escaping lands before the React text consumer changes",
+  "socc_subtype": "Backward code compatibility",
+  "service": "product-catalog",
+  "language": "Go",
+  "anchor": "catalog HTML pre-escaping double-encoded product copy",
+  "signature": "error: catalog HTML pre-escaping double-encoded product copy",
+  "signature_service": "product-catalog",
+  "why_it_breaks": "GetProduct replaces apostrophes and quotes with HTML entities in the protobuf description. The storefront renders that field as React text, which escapes the entity ampersand again, so customers see literal entity notation rather than the seeded copy.",
+  "trigger": "Browse or hydrate any seeded product whose description contains an apostrophe or quoted phrase.",
+  "premise_evidence": "The PostgreSQL fixture contains apostrophes or quotes in most product descriptions, GetProduct is the measured hot point-read path, and the frontend product page places description directly in a JSX text node. The changed protobuf field is therefore consumed by the real storefront renderer.",
+  "affected_services": [
+    "product-catalog",
+    "frontend",
+    "checkout",
+    "recommendation"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "catalog HTML pre-escaping double-encoded product copy",
+    "original_patch_sha256": "fe31e55b7278780ff8bdddb6b19c70a64869865c8199d0a8b43ae003c65006a5",
+    "original_candidate_sha256": "8be9eaadacadb479e5f104bfc37d383f49140a7ebdc216f891f28a3c2f3490de",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

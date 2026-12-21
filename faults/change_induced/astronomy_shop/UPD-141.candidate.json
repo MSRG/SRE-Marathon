@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-141",
+  "historical_authoring_label": "UPD-254",
+  "title": "ad: nanosecond delivery budgets overflow a legacy 32-bit response field",
+  "socc_subtype": "Datatype, validation, exception handling",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "app.ads.delivery_budget",
+  "signature": "error: ad nanosecond delivery budget overflowed 32-bit response field",
+  "signature_service": "ad",
+  "why_it_breaks": "The delivery-budget feature computes real serialized creative bytes in nanosecond units as a long, then narrows the result into the legacy integer telemetry field. Even a small Ad message exceeds Integer.MAX_VALUE after the billion multiplier, so toIntExact raises.",
+  "trigger": "Any stock ad request that selects at least one creative.",
+  "premise_evidence": [
+    {
+      "source": "src/ad/src/main/java/oteldemo/AdService.java",
+      "evidence": "Both targeted and random branches populate allAds before building the AdResponse."
+    },
+    {
+      "source": "src/frontend/pages/api/data.ts",
+      "evidence": "Stock product traffic consumes this synchronous response path."
+    }
+  ],
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad nanosecond delivery budget overflowed 32-bit response field",
+    "original_patch_sha256": "e414d7dc45d97f9476bbed19fdf2f259ba6d9faf72e0d02e3a3a089da56322a7",
+    "original_candidate_sha256": "9b61f2d6ae79b8a08cf7500a14f3438f541f91586d4ed531f3cd1b2fac667f93",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

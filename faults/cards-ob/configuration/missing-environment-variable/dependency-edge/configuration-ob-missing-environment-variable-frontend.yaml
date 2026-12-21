@@ -1,0 +1,21 @@
+# The frontend loses a backend address from its environment and cannot start.
+# Alert-only, measured live: the frontend panics at startup without the variable and the surged pod never becomes ready, so the pack fires on the restarts while the old pod keeps the storefront green. Joins no library.
+problem_id: configuration-ob-missing-environment-variable-frontend
+category: configuration
+family: missing-environment-variable
+scope: dependency-edge
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.missing_environment_variable
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: missing_environment_variable
+  arg_source: targets

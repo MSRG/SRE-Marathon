@@ -1,0 +1,14 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+index ed389af..f10f33d 100644
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -18,6 +18,9 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+ 
+     let httpStatus = 200;
+     try {
++      // The web release now identifies its build on every API request for rollout attribution.
++      const clientBuild = (request.headers['x-client-build'] as string).trim();
++      span.setAttribute('http.request.client.build', clientBuild);
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

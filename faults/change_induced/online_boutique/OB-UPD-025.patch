@@ -1,0 +1,25 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -70,7 +70,8 @@
+     def ListRecommendations(self, request, context):
+         max_responses = 5
+         # fetch list of products from product catalog stub
+-        cat_response = product_catalog_stub.ListProducts(demo_pb2.Empty())
++        cat_response = product_catalog_stub.ListProducts(
++            demo_pb2.Empty(), timeout=float(os.getenv("CATALOG_TIMEOUT_SECONDS", "-1.0")))
+         product_ids = [x.id for x in cat_response.products]
+         filtered_products = list(set(product_ids)-set(request.product_ids))
+         num_products = len(filtered_products)
+diff --git a/online-boutique/helm-chart/templates/recommendationservice.yaml b/online-boutique/helm-chart/templates/recommendationservice.yaml
+--- a/online-boutique/helm-chart/templates/recommendationservice.yaml
++++ b/online-boutique/helm-chart/templates/recommendationservice.yaml
+@@ -87,6 +87,8 @@
+         env:
+         - name: PORT
+           value: "8080"
++        - name: CATALOG_RPC_TIMEOUT_SECONDS
++          value: "5.0"
+         - name: PRODUCT_CATALOG_SERVICE_ADDR
+           value: "{{ .Values.productCatalogService.name }}:3550"
+         {{- include "onlineboutique.otelEnv" (dict "root" . "name" .Values.recommendationService.name "sdk" false) | nindent 8 }}

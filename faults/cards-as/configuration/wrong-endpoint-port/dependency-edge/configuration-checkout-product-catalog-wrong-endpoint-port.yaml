@@ -1,0 +1,15 @@
+problem_id: configuration-checkout-product-catalog-wrong-endpoint-port
+category: configuration
+family: wrong-endpoint-port
+scope: dependency-edge
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_endpoint_port
+schedulable: true
+targets: [checkout]
+sites: [z-a, z-b]
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_endpoint_port
+  arg_source: targets

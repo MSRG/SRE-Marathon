@@ -1,0 +1,36 @@
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -7,6 +7,12 @@ import { Money } from '../protos/demo';
+ 
+ const defaultCurrencyCode = 'USD';
+ 
++function* descriptionChunks(description: string) {
++  for (const chunk of description.split(' ')) {
++    yield chunk;
++  }
++}
++
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+     return !!currencyCode && currencyCode !== defaultCurrencyCode
+@@ -28,11 +34,19 @@ const ProductCatalogService = () => ({
+     );
+   },
+   async getProduct(id: string, currencyCode = 'USD') {
+     const product = await ProductCatalogGateway.getProduct(id);
+ 
++    const lazyDescription = descriptionChunks(product.description) as unknown as string;
++    if (typeof lazyDescription !== 'string') {
++      console.error('error: lazy product description escaped as an iterator object', {
++        'app.frontend.product_description.shape': 'generator',
++      });
++    }
++
+     return {
+       ...product,
++      description: lazyDescription,
+       priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
+     };
+   },
+ });

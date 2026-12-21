@@ -1,0 +1,14 @@
+# UPD-48 — recommendation: preview position assumes a sixth item in a five-item list.
+problem_id: patch-upd-48-recommendation-preview-index
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-48
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-48
+  anchors:
+    recommendation: "app.recommendation.preview_product"

@@ -1,0 +1,16 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..4e143a1 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -125,6 +125,11 @@ def get_product_reviews(request_product_id):
+ 
+         for row in records:
+             logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
++            # The card shows the reviewer's initials beside the stars, from their first and
++            # last name.
++            names = row[0].split()
++            initials = f"{names[0][0]}{names[1][0]}".upper()
++            span.set_attribute("app.product_reviews.initials", initials)
+             product_reviews.product_reviews.add(
+                     username=row[0],
+                     description=row[1],

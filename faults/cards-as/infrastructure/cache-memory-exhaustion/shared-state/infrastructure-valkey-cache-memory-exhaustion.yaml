@@ -1,0 +1,16 @@
+problem_id: infrastructure-valkey-cache-memory-exhaustion
+category: infrastructure
+family: cache-memory-exhaustion
+scope: shared-state
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.valkey_memory_exhaustion
+schedulable: true
+targets: [valkey-cart]
+sites: [z-a, z-b]
+mechanism:
+  kind: benchmark-key-memory-flood
+  adapter: faults.complex_actuators.ValkeyMemoryFaultInjector
+  state_target: valkey-owner-0
+  consumer: cart
+  arg_source: targets

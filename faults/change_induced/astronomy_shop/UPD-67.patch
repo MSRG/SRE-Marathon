@@ -1,0 +1,39 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..db27e4a 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -26,8 +26,12 @@ import io.opentelemetry.context.Scope;
+ import io.opentelemetry.instrumentation.annotations.SpanAttribute;
+ import io.opentelemetry.instrumentation.annotations.WithSpan;
+ import java.io.IOException;
++import java.time.DateTimeException;
++import java.time.LocalTime;
++import java.time.ZoneId;
+ import java.util.ArrayList;
+ import java.util.Collection;
++import java.util.Collections;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.Random;
+@@ -229,7 +233,20 @@ public final class AdService {
+ 
+   @WithSpan("getAdsByCategory")
+   private Collection<Ad> getAdsByCategory(@SpanAttribute("app.ads.category") String category) {
+-    Collection<Ad> ads = adsMap.get(category);
++    List<Ad> ads = new ArrayList<>(adsMap.get(category));
++    try {
++      int rotationOffset =
++          LocalTime.now(ZoneId.of(category)).getHour() % Math.max(ads.size(), 1);
++      Collections.rotate(ads, -rotationOffset);
++      Span.current().setAttribute("app.ads.daypart.rotation_offset", rotationOffset);
++    } catch (DateTimeException exception) {
++      logger.log(
++          Level.ERROR,
++          "ad daypart schedule cannot use category as time zone: {}",
++          category,
++          exception);
++      throw exception;
++    }
+     Span.current().setAttribute("app.ads.count", ads.size());
+     return ads;
+   }

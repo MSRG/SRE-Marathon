@@ -1,0 +1,14 @@
+# UPD-34 — product-reviews: initials from a first and last name nobody has.
+problem_id: patch-upd-34-review-initials
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-34
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-34
+  anchors:
+    product-reviews: "app.product_reviews.initials"

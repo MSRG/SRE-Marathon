@@ -1,0 +1,31 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -3,6 +3,7 @@
+ import os
+ import random
+ from concurrent import futures
++import numpy as np
+ # Pip
+ import grpc
+ from opentelemetry import trace, metrics
+@@ -42,6 +43,19 @@ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         prod_list = get_product_list(request.product_ids, request.user_id)
+         span = trace.get_current_span()
++
++        if len(prod_list) > 1:
++            diversity_weights = np.arange(1, len(prod_list) + 1, dtype=float)
++            probabilities = diversity_weights / diversity_weights.max()
++            try:
++                prod_list = np.random.choice(
++                    prod_list, size=len(prod_list), replace=False, p=probabilities
++                ).tolist()
++            except ValueError as exc:
++                signature = "recommendation_probability_mass_invalid"
++                logger.error("%s: %s", signature, exc)
++                context.abort(grpc.StatusCode.INTERNAL, signature)
++
+         span.set_attribute("app.products_recommended.count", len(prod_list))
+         span.set_attribute("app.recommendation.model", "two_tower")
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")

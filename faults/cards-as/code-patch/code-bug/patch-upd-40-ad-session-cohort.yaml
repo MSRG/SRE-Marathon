@@ -1,0 +1,14 @@
+# UPD-40 — ad: session cohorts turn a measured propagation gap into a hard failure.
+problem_id: patch-upd-40-ad-session-cohort
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-40
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-40
+  anchors:
+    ad: "ad session cohort requires session.id baggage"

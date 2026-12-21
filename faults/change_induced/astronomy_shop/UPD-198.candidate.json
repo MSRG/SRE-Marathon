@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-198",
+  "historical_authoring_label": "UPD-311",
+  "title": "product-reviews: moderation chunks drop every boundary record",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "review moderation chunk dropped its boundary record",
+  "signature": "error: review moderation chunk dropped its boundary record",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The moderation filter mistakes each fifth row for a delimiter, removes a legitimate review, and trips its batch-cardinality invariant; every five-row stock review request terminates as a gRPC error.",
+  "trigger": "Run stock get_product_reviews for any seeded product; the fixture contains five reviews per product.",
+  "premise_evidence": "The PostgreSQL fixture seeds five rows for each reviewed product and get_product_reviews materializes the full batch before building protobuf cards.",
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "review moderation chunk dropped its boundary record",
+    "original_patch_sha256": "08f5986c2aa9ed4a23f3074157e7f413de0c9c17ae8a8564df4621c7020ebac5",
+    "original_candidate_sha256": "b132545678884fa0c20b06bbb9bfb96b0d150e147eaee0aa1388eab9fb3f906d",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

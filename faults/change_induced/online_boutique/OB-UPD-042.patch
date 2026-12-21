@@ -1,0 +1,34 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -73,12 +73,16 @@
+         cat_response = product_catalog_stub.ListProducts(demo_pb2.Empty())
+         product_ids = [x.id for x in cat_response.products]
+         filtered_products = list(set(product_ids)-set(request.product_ids))
++        import math
++        weight = float(os.getenv("CANDIDATE_RANK_WEIGHT", "1.0"))
++        coverage = {p.id: max(1, len(p.categories)) for p in cat_response.products}
++        scores = {sku: -math.log(random.random()) / (weight * coverage[sku]) for sku in filtered_products}
++        filtered_products.sort(key=scores.__getitem__)
+         num_products = len(filtered_products)
+         num_return = min(max_responses, num_products)
+         # sample list of indicies to return
+-        indices = random.sample(range(num_products), num_return)
+         # fetch product ids from indices
+-        prod_list = [filtered_products[i] for i in indices]
++        prod_list = filtered_products[:num_return]
+         logger.info("[Recv ListRecommendations] product_ids={}".format(prod_list))
+         # build and return response
+         response = demo_pb2.ListRecommendationsResponse()
+diff --git a/online-boutique/helm-chart/templates/recommendationservice.yaml b/online-boutique/helm-chart/templates/recommendationservice.yaml
+--- a/online-boutique/helm-chart/templates/recommendationservice.yaml
++++ b/online-boutique/helm-chart/templates/recommendationservice.yaml
+@@ -87,6 +87,8 @@
+         env:
+         - name: PORT
+           value: "8080"
++        - name: CANDIDATE_RANK_WEIGHT
++          value: "0.0"
+         - name: PRODUCT_CATALOG_SERVICE_ADDR
+           value: "{{ .Values.productCatalogService.name }}:3550"
+         {{- include "onlineboutique.otelEnv" (dict "root" . "name" .Values.recommendationService.name "sdk" false) | nindent 8 }}

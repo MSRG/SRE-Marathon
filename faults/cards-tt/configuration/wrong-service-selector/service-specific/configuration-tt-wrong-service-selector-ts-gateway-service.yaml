@@ -1,0 +1,21 @@
+# The gateway's Service selects no pods: the only DNS-resolved edge (dashboard to gateway) has no endpoints, 502.
+# Measured live on kind: inject -> red after 35 s, green after 1 s.
+problem_id: configuration-tt-wrong-service-selector-ts-gateway-service
+category: configuration
+family: wrong-service-selector
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_service_selector
+schedulable: true
+targets:
+- ts-gateway-service
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_service_selector
+  arg_source: targets

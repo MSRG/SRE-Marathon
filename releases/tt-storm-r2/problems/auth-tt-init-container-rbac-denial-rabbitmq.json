@@ -1,0 +1,6 @@
+{
+  "problem_id": "auth-tt-init-container-rbac-denial-rabbitmq",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

@@ -1,0 +1,14 @@
+# UPD-21 — recommendation: pin a product the catalog no longer carries.
+problem_id: patch-upd-21-featured-product
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-21
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-21
+  anchors:
+    recommendation: "Leading the recommendation row with featured product"

@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-134",
+  "historical_authoring_label": "UPD-247",
+  "title": "recommendation: session-recency feature ships before the user-tower schema",
+  "socc_subtype": "Backward code compatibility",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "session_recency = np.array([0.0], dtype=np.float32)",
+  "signature": "error: recommendation user feature schema emitted recency dimension without tower weights",
+  "signature_service": "recommendation",
+  "why_it_breaks": "FeatureStore now emits 33 user features after adding recency, while TwoTowerModel.user_w1 still has 32 input rows. The new vector is stored, then the model's first dot product fails on the incompatible dimensions.",
+  "trigger": "The first stock recommendation request for any session ID not already present in the in-memory feature cache.",
+  "premise_evidence": [
+    {
+      "source": "src/recommendation/models/feature_store.py",
+      "evidence": "get_user_features generates, stores, and returns a default vector with default_dim=32 for each unseen user."
+    },
+    {
+      "source": "src/recommendation/models/two_tower.py",
+      "evidence": "TwoTowerModel initializes user_w1 with user_feature_dim=32 and encode_user directly dots incoming features with it."
+    }
+  ],
+  "affected_services": [
+    "recommendation",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation user feature schema emitted recency dimension without tower weights",
+    "original_patch_sha256": "43ce4824bb82a24d492d5200de39493a1f49b40834e71015df0a2cf490e72118",
+    "original_candidate_sha256": "abc5c30cf46f409ff9f0cb80c2fe863a7bea507195fd407ad36d348e902788c8",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "current_id": "UPD-179",
+  "historical_authoring_label": "UPD-376",
+  "title": "cart: revision tracking increments the protobuf payload field",
+  "socc_subtype": "Code change or buggy features",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "cart revision counter attempted numeric increment on protobuf payload",
+  "signature": "error: cart revision counter attempted numeric increment on protobuf payload",
+  "signature_service": "cart",
+  "why_it_breaks": "The revision writer calls Valkey HINCRBY on the existing cart field, whose value is a serialized protobuf rather than an integer. Valkey rejects the numeric operation after the cart payload was written, producing a failed AddItem RPC and leaving a partial write; the reader's real revision telemetry remains empty.",
+  "trigger": "Run any stock add_to_cart operation, including the adds performed by both checkout tasks.",
+  "premise_evidence": "ValkeyCartStore writes Cart.ToByteArray() under the cart hash field and every stock add calls AddItemAsync. The same store is the authoritative state sink; GetCartAsync reads the separate revision field into the active request span, proving the feature has a concrete corrected-path consumer.",
+  "affected_services": [
+    "cart",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart revision counter attempted numeric increment on protobuf payload",
+    "original_patch_sha256": "5ea4975c0ce14292d50884a7e8497b4bea8027e6d0b74da1e97932f7bf0dfcea",
+    "original_candidate_sha256": "aab03f357a7c738c284c11ff4cfdb1a9cf3531ccc92147f31e98457fca7cb0da",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

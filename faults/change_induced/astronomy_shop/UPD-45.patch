@@ -1,0 +1,14 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..263a13c 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -38,6 +38,9 @@ ranker = PersonalizedRanker()
+ 
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
++        # Stable user cohorts are required before personalized ranking is selected.
++        if not request.user_id:
++            raise ValueError("recommendation request has no user cohort")
+         prod_list = get_product_list(request.product_ids, request.user_id)
+         span = trace.get_current_span()
+         span.set_attribute("app.products_recommended.count", len(prod_list))

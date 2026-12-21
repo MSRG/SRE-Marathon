@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-quote-lossy-dependency",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

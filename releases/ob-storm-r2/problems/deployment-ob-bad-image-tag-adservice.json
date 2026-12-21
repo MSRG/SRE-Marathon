@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-ob-bad-image-tag-adservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

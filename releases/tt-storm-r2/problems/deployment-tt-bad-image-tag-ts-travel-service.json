@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-tt-bad-image-tag-ts-travel-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

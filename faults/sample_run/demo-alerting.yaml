@@ -1,0 +1,23 @@
+# Demo schedule: one site-local fault, held long enough for the alert pack to see it.
+#
+# faults/sample_run/smoke-short.yaml holds each fault 90s so a human can curl the site. The pack
+# cannot fire on that: EndpointErrorRate reads rate(...[2m]) and carries for: 1m, so a 90s fault
+# never fills the rate window. This holds one fault for 8 minutes instead, which is above both.
+#
+# Only z-a is bound, so z-b is the control: it should stay at the background alert floor throughout.
+compression: 1.0
+horizon_s: 540
+seed: 7
+site_mode: demo
+note: single z-a fault with an alert-visible hold; z-b left clean as the control
+schedule:
+  - problem_id: code-bug-product-catalog-service-failure
+    fault_key: otel.productCatalogFailure
+    category: code-bug
+    onset_s: 0
+    duration_s: 480
+    overlap_intent: independent
+    binding:
+      site: z-a
+      namespace: astronomy-shop-a
+      targets: [product-catalog]

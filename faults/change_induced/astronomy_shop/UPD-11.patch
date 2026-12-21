@@ -1,0 +1,96 @@
+diff --git a/src/postgresql/init.sql b/src/postgresql/init.sql
+index 3cc5132..06b8295 100644
+--- a/src/postgresql/init.sql
++++ b/src/postgresql/init.sql
+@@ -56,6 +56,14 @@ CREATE TABLE reviews.productreviews (
+ -- Product Review Service: create index for product_id lookups
+ CREATE INDEX product_id_index ON reviews.productreviews (product_id);
+ 
++-- Product Review Service: reviews are held until moderation publishes them. Rows that
++-- predate moderation were all live on the storefront already, so they backfill as published.
++ALTER TABLE reviews.productreviews
++    ADD COLUMN moderation_status VARCHAR(16) NOT NULL DEFAULT 'published';
++
++-- Product Review Service: create index for moderation lookups
++CREATE INDEX moderation_status_index ON reviews.productreviews (product_id, moderation_status);
++
+ -- Product Review Service: grant permission to schema
+ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA reviews TO otelu;
+ 
+diff --git a/src/product-reviews/database.py b/src/product-reviews/database.py
+index 64551c5..668ba46 100644
+--- a/src/product-reviews/database.py
++++ b/src/product-reviews/database.py
+@@ -19,6 +19,10 @@ def must_map_env(key: str):
+ # Retrieve Postgres environment variables
+ db_connection_str = must_map_env('DB_CONNECTION_STRING')
+ 
++# Reviews reach the storefront only once moderation has published them. Anything still
++# awaiting a moderator, or rejected by one, is not review content the storefront may show.
++PUBLISHED_STATUS = 'published'
++
+ def fetch_product_reviews(product_id):
+     try:
+         return json.dumps(fetch_product_reviews_from_db(product_id), use_decimal=True)
+@@ -34,10 +38,11 @@ def fetch_product_reviews_from_db(request_product_id):
+ 
+             with connection.cursor() as cursor:
+                 # Define the SQL query
+-                query = "SELECT username, description, score FROM reviews.productreviews WHERE product_id= %s"
++                query = ("SELECT username, description, score FROM reviews.productreviews "
++                         "WHERE product_id= %s AND moderation_status= %s")
+ 
+                 # Execute the query
+-                cursor.execute(query, (request_product_id, ))
++                cursor.execute(query, (request_product_id, PUBLISHED_STATUS))
+ 
+                 # Fetch all the rows from the query result
+                 records = cursor.fetchall()
+@@ -61,10 +66,11 @@ def fetch_avg_product_review_score_from_db(request_product_id):
+ 
+             with connection.cursor() as cursor:
+                 # Define the SQL query
+-                query = "SELECT AVG(score) FROM reviews.productreviews WHERE product_id= %s"
++                query = ("SELECT AVG(score) FROM reviews.productreviews "
++                         "WHERE product_id= %s AND moderation_status= %s")
+ 
+                 # Execute the query
+-                cursor.execute(query, (request_product_id, ))
++                cursor.execute(query, (request_product_id, PUBLISHED_STATUS))
+ 
+                 # Fetch all the rows from the query result
+                 records = cursor.fetchall()
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..813a330 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -90,13 +90,27 @@ tools = [
+ class ProductReviewService(demo_pb2_grpc.ProductReviewServiceServicer):
+     def GetProductReviews(self, request, context):
+         logger.info(f"Receive GetProductReviews for product id:{request.product_id}")
+-        product_reviews = get_product_reviews(request.product_id)
++        try:
++            product_reviews = get_product_reviews(request.product_id)
++        except Exception as e:
++            # Review text that moderation has not passed must never reach the storefront, so a
++            # filter we cannot apply means we serve nothing rather than serving it unfiltered.
++            logger.error(f"moderation filter unavailable, refusing to serve reviews for "
++                         f"product id:{request.product_id}: {e}")
++            context.abort(grpc.StatusCode.INTERNAL,
++                          f"moderation filter unavailable for product id:{request.product_id}")
+ 
+         return product_reviews
+ 
+     def GetAverageProductReviewScore(self, request, context):
+         logger.info(f"Receive GetAverageProductReviewScore for product id:{request.product_id}")
+-        product_reviews = get_average_product_review_score(request.product_id)
++        try:
++            product_reviews = get_average_product_review_score(request.product_id)
++        except Exception as e:
++            logger.error(f"moderation filter unavailable, refusing to score "
++                         f"product id:{request.product_id}: {e}")
++            context.abort(grpc.StatusCode.INTERNAL,
++                          f"moderation filter unavailable for product id:{request.product_id}")
+ 
+         return product_reviews
+ 

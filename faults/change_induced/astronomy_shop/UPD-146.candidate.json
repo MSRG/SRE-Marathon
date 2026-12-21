@@ -1,0 +1,40 @@
+{
+  "current_id": "UPD-146",
+  "historical_authoring_label": "UPD-365",
+  "title": "product-reviews: author rollup violates PostgreSQL DISTINCT ordering",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "SELECT DISTINCT ON (username) username, description, score",
+  "signature": "error: product review author rollup ordered before distinct key",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The author-rollup query selects one review per username with PostgreSQL DISTINCT ON, but sorts first by score instead of the DISTINCT key. PostgreSQL raises InvalidColumnReference before the existing fetchall producer can supply rows to the protobuf response mapper; the exception branch records the exact contract failure and the stock RPC fails.",
+  "trigger": "Every stock GetProductReviews request for a seeded product reaches the malformed DISTINCT ON query.",
+  "premise_evidence": [
+    {
+      "source": "src/postgresql/init.sql",
+      "evidence": "reviews.productreviews has existing username, description, score, and product_id columns populated for every stock product."
+    },
+    {
+      "source": "src/product-reviews/database.py",
+      "evidence": "fetch_product_reviews_from_db executes the query and fetches rows consumed by the response mapper; PostgreSQL requires DISTINCT ON expressions to match the leading ORDER BY expressions."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews directly consumes these rows to populate the repeated ProductReview response returned to the frontend."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend",
+    "postgresql"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review author rollup ordered before distinct key",
+    "original_patch_sha256": "a7984f06b25ba0b1b6f377a17af0f048d08063d8a26389edb2851a930b58e908",
+    "original_candidate_sha256": "db29a9b5f4aaa974a370ac28a47d6a880eb4c6aabce796f7301b3cfe704b8fbb",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,14 @@
+# UPD-28 — recommendation: a row width made configurable and left a string.
+problem_id: patch-upd-28-recommendation-row-width
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-28
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-28
+  anchors:
+    recommendation: "RECOMMENDATION_ROW_WIDTH"

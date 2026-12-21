@@ -1,0 +1,14 @@
+# UPD-41 — product-reviews: a tuple is read as the upgraded row mapping.
+problem_id: patch-upd-41-review-row-mapping
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-41
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-41
+  anchors:
+    product-reviews: "app.product_reviews.score.source"

@@ -1,0 +1,16 @@
+problem_id: configuration-cart-failed-readiness-state
+category: configuration
+family: failed-readiness-state
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.failed_readiness_probe
+schedulable: true
+targets: [cart]
+sites: [z-a, z-b]
+mechanism:
+  kind: flagd-plus-probe-patch
+  adapter: faults.complex_actuators.FailedReadinessProbeFaultInjector
+  feature_flag: failedReadinessProbe
+  probe: grpc:8080
+  arg_source: targets

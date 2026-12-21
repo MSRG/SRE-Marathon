@@ -1,0 +1,32 @@
+{
+  "id": "CFG-SYNC-01",
+  "socc_subtype": "Configuration sync",
+  "carrier": "Deployment environment-variable key name (a stale configuration copy, the #2031 shape)",
+  "note": "The frontend's configuration is left on the stale key name CHECKOUT_SERVICE_ADDR, so CHECKOUT_ADDR -- the key the new code contract reads -- resolves to nothing.",
+  "target": {
+    "kind": "deployment",
+    "name": "frontend"
+  },
+  "inject": [
+    "kubectl",
+    "-n",
+    "otel-demo",
+    "set",
+    "env",
+    "deployment/frontend",
+    "CHECKOUT_ADDR=",
+    "CHECKOUT_SERVICE_ADDR=checkout:8080"
+  ],
+  "revert": [
+    "kubectl",
+    "-n",
+    "otel-demo",
+    "set",
+    "env",
+    "deployment/frontend",
+    "CHECKOUT_ADDR=checkout:8080",
+    "CHECKOUT_SERVICE_ADDR-"
+  ],
+  "restart_after_inject": true,
+  "mutated_service": "frontend"
+}

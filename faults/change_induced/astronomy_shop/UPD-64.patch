@@ -1,0 +1,39 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..f70c3f2 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -2,6 +2,7 @@
+ # Python
+ import os
+ import random
++import uuid
+ from concurrent import futures
+ # Pip
+ import grpc
+@@ -39,7 +40,26 @@ ranker = PersonalizedRanker()
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         prod_list = get_product_list(request.product_ids, request.user_id)
++
++        # Keep the carousel stable for a product while rotating different products to
++        # different leading recommendations. Product identifiers are treated as UUIDs so
++        # the same identifier always selects the same offset.
++        try:
++            rotation_seed = uuid.UUID(request.product_ids[0]).int
++        except (ValueError, IndexError) as exc:
++            message = (
++                "recommendation carousel cannot derive UUID rotation from source product "
++                f"{request.product_ids[0] if request.product_ids else '<missing>'}"
++            )
++            logger.error(message)
++            raise ValueError(message) from exc
++
++        rotation_offset = 0
++        if prod_list:
++            rotation_offset = rotation_seed % len(prod_list)
++            prod_list = prod_list[rotation_offset:] + prod_list[:rotation_offset]
+         span = trace.get_current_span()
++        span.set_attribute("app.recommendation.rotation_offset", rotation_offset)
+         span.set_attribute("app.products_recommended.count", len(prod_list))
+         span.set_attribute("app.recommendation.model", "two_tower")
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")

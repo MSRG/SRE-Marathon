@@ -1,0 +1,6 @@
+{
+  "problem_id": "infrastructure-image-slow-load",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-27-storefront-features",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "const readStorefrontFeatures = (): Record<string, boolean> =>"
+    ]
+  }
+}

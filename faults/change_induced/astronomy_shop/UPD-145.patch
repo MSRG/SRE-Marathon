@@ -1,0 +1,25 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 873d843..1e3fd55 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -130,5 +130,20 @@ def get_product_reviews(request_product_id):
+                     description=row[1],
+                     score=str(row[2])
+             )
++
++        # Build strict two-card transport pages so a partial page cannot be published. The
++        # runtime is Python 3.12, while itertools.batched gained strict only in Python 3.13.
++        import itertools
++        review_cards = list(product_reviews.product_reviews)
++        try:
++            review_pages = list(itertools.batched(review_cards, 2, strict=True))
++        except TypeError as exc:
++            message = "error: product review strict page batching requires a newer Python runtime"
++            logger.error(f"{message}: {exc}")
++            raise TypeError(message) from exc
++        product_reviews.ClearField("product_reviews")
++        for review_page in review_pages:
++            product_reviews.product_reviews.extend(review_page)
++        span.set_attribute("app.product_reviews.page_size", 2)
+ 
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))

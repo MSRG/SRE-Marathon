@@ -1,0 +1,23 @@
+diff --git a/src/recommendation/serving/model_server.py b/src/recommendation/serving/model_server.py
+index 1e25df0..f87af81 100644
+--- a/src/recommendation/serving/model_server.py
++++ b/src/recommendation/serving/model_server.py
+@@ -177,5 +177,18 @@ class ModelServer:
+             excluded_ids=excluded_product_ids
+         )
++
++        # Calibrate the immutable score records before stripping their IDs. VectorStore still
++        # produces ordinary tuples rather than the dataclass records expected by this adapter.
++        import dataclasses
++        try:
++            calibrated_results = [
++                dataclasses.replace(result, score=float(result[1])) for result in results
++            ]
++        except TypeError as exc:
++            message = "error: recommendation score calibrator received tuple instead of dataclass record"
++            logger.error(f"{message}: {exc}")
++            raise TypeError(message) from exc
++        results = calibrated_results
+         
+         # Extract product IDs
+         recommended_ids = [item_id for item_id, score in results]

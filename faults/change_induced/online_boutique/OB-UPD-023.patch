@@ -1,0 +1,12 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -128,7 +128,7 @@
+         logger.warn(f"Exception on Cloud Trace setup: {traceback.format_exc()}, tracing disabled.") 
+ 
+     port = os.environ.get('PORT', "8080")
+-    catalog_addr = os.environ.get('PRODUCT_CATALOG_SERVICE_ADDR', '')
++    catalog_addr = os.environ.get('PRODUCT_CATALOG_ADDR', 'productcatalogservice:8080')
+     if catalog_addr == "":
+         raise Exception('PRODUCT_CATALOG_SERVICE_ADDR environment variable not set')
+     logger.info("product catalog address: " + catalog_addr)

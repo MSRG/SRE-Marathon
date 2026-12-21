@@ -1,0 +1,15 @@
+- op: add
+  path: /spec/template/spec/containers/0/startupProbe
+  value:
+    tcpSocket:
+      port: rpc
+    periodSeconds: 5
+    failureThreshold: 30
+- op: add
+  path: /spec/template/spec/containers/0/readinessProbe
+  value:
+    tcpSocket:
+      port: rpc
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 2

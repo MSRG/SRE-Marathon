@@ -1,0 +1,18 @@
+problem_id: configuration-mutating-webhook-resource-rewrite
+category: configuration
+family: mutating-webhook-resource-rewrite
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.mutating_webhook_resource_rewrite
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: mutating-webhook-resource-rewrite
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: mutating_webhook_resource_rewrite
+  arg_source: targets

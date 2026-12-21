@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-108",
+  "historical_authoring_label": "UPD-400",
+  "title": "product-catalog: zero-copy point scan borrows bytes from an auto-closing row",
+  "socc_subtype": "Code dependency",
+  "service": "product-catalog",
+  "language": "Go",
+  "anchor": "catalog_queryrow_borrowed_bytes_rejected",
+  "signature": "error: catalog_queryrow_borrowed_bytes_rejected",
+  "signature_service": "product-catalog",
+  "why_it_breaks": "The point-read projection changes populated text destinations to sql.RawBytes to avoid copies, but database/sql.Row.Scan closes its backing Rows before returning and explicitly refuses borrowed RawBytes destinations. The concrete scan error is logged once, wrapped, and translated to gRPC INTERNAL before parseProductRow can build the protobuf response.",
+  "trigger": "Every stock product detail, add-to-cart prefetch, checkout hydration, or recommendation hydration that calls ProductCatalog.GetProduct with a seeded product ID.",
+  "premise_evidence": {
+    "source_files": [
+      "src/product-catalog/main.go",
+      "src/product-catalog/Dockerfile",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "getProductFromDB uses db.QueryRowContext for the seeded catalog row and asks Row.Scan to populate the point-read projection",
+    "consumer": "parseProductRow and ProductCatalog.GetProduct consume the projected strings to produce the real protobuf response, while GetProduct translates the typed scan failure to INTERNAL",
+    "stock_value": "Go 1.24 Row.Scan deterministically rejects any *sql.RawBytes destination; the measured hot GetProduct path is about 105 calls/min, so exact ERROR and failed-RPC rates have large L3 margin"
+  },
+  "affected_services": [
+    "product-catalog",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "catalog_queryrow_borrowed_bytes_rejected",
+    "original_patch_sha256": "7a155d2b37483020c47a66fba275af915e3de630187b729f4ce61f776e3350a7",
+    "original_candidate_sha256": "3058c747048d74cc91b5c87de0609ba315798620fbac8a41d0663d586d87d7bf",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,14 @@
+# UPD-88 (historical UPD-129) — product-reviews: preview wrapping passes a stored string as the width.
+problem_id: patch-upd-88-review-string-width
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-88
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-88
+  anchors:
+    product-reviews: "review preview cannot apply configured string width"

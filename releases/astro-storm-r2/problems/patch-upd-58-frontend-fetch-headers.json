@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-58-frontend-fetch-headers",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "const webHeaders = request.headers as unknown as { get(name: string): string | null };"
+    ]
+  }
+}

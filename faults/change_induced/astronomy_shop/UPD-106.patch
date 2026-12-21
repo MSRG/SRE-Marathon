@@ -1,0 +1,57 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -429,6 +429,33 @@ func (p *productCatalog) ListProducts(ctx context.Context, req *pb.Empty) (*pb.L
+ 	return &pb.ListProductsResponse{Products: products}, nil
+ }
+ 
++const catalogPreviewBuilderCopied = "error: catalog preview builder was copied after its first write"
++
++func buildProductPreview(description string) (preview string, err error) {
++	defer func() {
++		recovered := recover()
++		if recovered == nil {
++			return
++		}
++
++		panicMessage, ok := recovered.(string)
++		if !ok || panicMessage != "strings: illegal use of non-zero Builder copied by value" {
++			panic(recovered)
++		}
++
++		err = fmt.Errorf("%s", catalogPreviewBuilderCopied)
++	}()
++
++	var descriptionBuilder strings.Builder
++	descriptionBuilder.WriteString(description)
++
++	// Copy the populated builder so the availability suffix can be assembled
++	// independently of the source description buffer.
++	previewBuilder := descriptionBuilder
++	previewBuilder.WriteString(" [available]")
++	return previewBuilder.String(), nil
++}
++
+ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductRequest) (*pb.Product, error) {
+ 	span := trace.SpanFromContext(ctx)
+ 	span.SetAttributes(
+@@ -451,6 +478,19 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 
++	preview, err := buildProductPreview(found.Description)
++	if err != nil {
++		logger.Error(
++			catalogPreviewBuilderCopied,
++			slog.String("app.catalog.preview_builder", "copied-after-write"),
++			slog.String("app.product.id", req.Id),
++		)
++		span.SetStatus(otelcodes.Error, catalogPreviewBuilderCopied)
++		span.AddEvent(catalogPreviewBuilderCopied)
++		return nil, status.Error(codes.Internal, catalogPreviewBuilderCopied)
++	}
++	found.Description = preview
++
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(
+ 		attribute.String("app.product.id", req.Id),

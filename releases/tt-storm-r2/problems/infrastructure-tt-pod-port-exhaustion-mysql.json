@@ -1,0 +1,6 @@
+{
+  "problem_id": "infrastructure-tt-pod-port-exhaustion-mysql",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

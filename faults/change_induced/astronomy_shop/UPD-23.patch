@@ -1,0 +1,23 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+index ed389af..ae4928d 100644
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -9,6 +9,10 @@ import { metrics } from '@opentelemetry/api';
+ const meter = metrics.getMeter('frontend');
+ const requestCounter = meter.createCounter('app.frontend.requests');
+ 
++// Stamped into the image by the release pipeline and read back here, so a bad deploy can be
++// identified from telemetry alone rather than by correlating spans against the rollout log.
++const RELEASE_ID = process.env.STOREFRONT_RELEASE_ID as string;
++
+ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+   return async (request, response) => {
+     const {method, url = ''} = request;
+@@ -18,6 +22,7 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+ 
+     let httpStatus = 200;
+     try {
++      span.setAttribute('service.release', RELEASE_ID.trim());
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

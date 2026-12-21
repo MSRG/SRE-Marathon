@@ -1,0 +1,14 @@
+# UPD-85 (historical UPD-126) — product-catalog: image metadata reads a storefront asset absent from the image.
+problem_id: patch-upd-85-catalog-missing-asset
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-85
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-85
+  anchors:
+    product-catalog: "catalog image metadata cannot open storefront asset"

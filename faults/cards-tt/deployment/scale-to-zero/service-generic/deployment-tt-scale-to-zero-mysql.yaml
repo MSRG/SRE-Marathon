@@ -1,0 +1,21 @@
+# The one MySQL scaled to zero: every JPA-backed service fails, the stations list answers 500.
+# Alert-only, measured live: with the database gone every request hangs past the oracle's 10 s, which the probe records as no evidence rather than red; TTDeploymentNotReady fires. Joins no library.
+problem_id: deployment-tt-scale-to-zero-mysql
+category: deployment
+family: scale-to-zero
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.scale_pods_to_zero
+schedulable: true
+targets:
+- mysql
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: scale_pods_to_zero
+  arg_source: targets

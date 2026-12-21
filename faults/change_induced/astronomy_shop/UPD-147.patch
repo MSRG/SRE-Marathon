@@ -1,0 +1,20 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 873d843..437c75c 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -90,6 +90,15 @@ tools = [
+ class ProductReviewService(demo_pb2_grpc.ProductReviewServiceServicer):
+     def GetProductReviews(self, request, context):
+         logger.info(f"Receive GetProductReviews for product id:{request.product_id}")
+         product_reviews = get_product_reviews(request.product_id)
++        source_review_count = len(product_reviews.product_reviews)
++
++        # The retry replay layer is meant to merge a saved response into a fresh envelope.
++        # It accidentally uses the live envelope as both source and destination instead.
++        product_reviews.MergeFrom(product_reviews)
++        if len(product_reviews.product_reviews) != source_review_count:
++            message = "error: product review replay self-merge duplicated every response card"
++            logger.error(message)
++            raise ValueError(message)
+ 
+         return product_reviews

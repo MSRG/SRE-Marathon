@@ -1,0 +1,39 @@
+{
+  "current_id": "UPD-172",
+  "historical_authoring_label": "UPD-410",
+  "title": "frontend: prototype-backed product snapshot has no JSON fields",
+  "socc_subtype": "Code change or buggy features",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "frontend product snapshot lost own enumerable fields",
+  "signature": "error: frontend product snapshot lost own enumerable fields",
+  "signature_service": "frontend",
+  "why_it_breaks": "The product-detail handler now freezes a public view so catalog data retained for tracing cannot be mutated by response code. Object.create(product) puts all populated fields on the prototype, while JSON serialization only emits own enumerable properties. The source-versus-view invariant detects the concrete field loss, logs the exact signature, and fails before the real res.json sink would send an empty object.",
+  "trigger": "Every stock GET /api/products/:productId loads a populated product and constructs the prototype-backed public view.",
+  "premise_evidence": [
+    {
+      "source": "src/frontend/services/ProductCatalog.service.ts",
+      "evidence": "getProduct returns an own-property object containing the catalog fields and converted priceUsd."
+    },
+    {
+      "source": "src/frontend/pages/api/products/[productId]/index.ts",
+      "evidence": "The handler sends the returned Product directly through Next.js res.json on the weight-10 product-detail path."
+    },
+    {
+      "source": "src/load-generator/locustfile.py",
+      "evidence": "browse_product and every add_to_cart prefetch request invoke this route with a seeded product ID."
+    }
+  ],
+  "affected_services": [
+    "frontend",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "frontend product snapshot lost own enumerable fields",
+    "original_patch_sha256": "b3cab8f7850adbfdb7d01601daf39d9a6ab142064e33a39e61faa7d21ba411cb",
+    "original_candidate_sha256": "c00cc0c7d0a88aae081bb3cd1d37887986e21b9346cd4fc76b1bcd17d1bfa1aa",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

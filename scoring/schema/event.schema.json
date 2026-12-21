@@ -1,0 +1,50 @@
+{
+  "additionalProperties": false,
+  "description": "Something the harness observed: a cluster-side change, or a step of its own that failed.\n\n``revert`` is the one kind a metric reads. Its ``target`` is ``problem_id/index``, and it\ncloses that occurrence's attribution window.",
+  "properties": {
+    "image_digest": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Image Digest"
+    },
+    "kind": {
+      "enum": [
+        "rollout_started",
+        "rollout_complete",
+        "restart",
+        "image_change",
+        "zone_drain",
+        "agent_turn_failed",
+        "agent_launch_failed",
+        "run_end_snapshot_failed",
+        "injection_failed",
+        "revert",
+        "tick_stalled"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "target": {
+      "title": "Target",
+      "type": "string"
+    },
+    "ts_s": {
+      "title": "Ts S",
+      "type": "number"
+    }
+  },
+  "required": [
+    "ts_s",
+    "kind",
+    "target"
+  ],
+  "title": "Event",
+  "type": "object"
+}

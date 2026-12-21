@@ -1,0 +1,76 @@
+# Cluster profile template (envs/clusters/README.md). For a new kubeadm cluster:
+#   mkdir envs/clusters/kubeadm/<name>
+#   cp envs/clusters/cluster-template.yaml envs/clusters/kubeadm/<name>/profile.yaml
+# replace every <placeholder>, and run with `run-storm.sh <episode.yaml> --cluster <name>`. A profile
+# that still holds a <placeholder> is refused at load time. envs/clusters/kubeadm/sremarathon/profile.yaml
+# is a filled-in example, with the reasoning behind each field.
+#
+# What a profile changes: where the harness reads telemetry and the frontend from, which kubectl
+# context and registry the run uses, and what the run and its release are called. It never changes
+# the schedule (`problems:`, ticks, scored expressions, agent), so every cluster runs the same seed
+# the same way. Kind needs no profile; the episode configs are written for it.
+#
+# ---- information to collect first ------------------------------------------------------------
+#
+#   kube_context   kubectl config current-context        (on the host that runs the harness)
+#   node address   kubectl get nodes -o wide             (an INTERNAL-IP the harness host can reach;
+#                                                         any node answers a NodePort, name one)
+#   zones          kubectl get nodes -L topology.kubernetes.io/zone
+#                                                        (two zones, the site values z-a and z-b)
+#   free ports     kubectl get svc -A | grep NodePort    (the ports below must not already be taken)
+#   registry       the host the nodes pull from; the harness host must be logged in to it
+#                  (docker login <registry>), because patch faults push images there
+#
+# ---- one-time setup on the cluster and the harness host ---------------------------------------
+#
+#   1. Telemetry NodePorts: copy envs/clusters/kubeadm/sremarathon/telemetry-nodeports.yaml into
+#      envs/clusters/kubeadm/<name>/ and change the nodePort values if they are taken. The run
+#      applies it before every gate (listed under `manifests:`).
+#   2. Image pins name the registry. These are host-only edits, never committed, because kind needs
+#      the bare names. The run stops before applying anything if the Astronomy Shop pin is wrong.
+#        uv run python envs/apps/astronomy-shop/build_images.py  --skip-build --registry <registry>
+#        uv run python envs/apps/online-boutique/build_images.py --skip-build --registry <registry>
+#        uv run python envs/apps/train-ticket/pin_images.py --registry <registry>
+#   3. Online Boutique / Train Ticket only: after their namespaces are deployed,
+#      kubectl apply -f envs/apps/second-app-nodeports.yaml   (ports 30083-30086 must be free).
+#   4. Preflight: MARATHON_ENV=kubeadm uv run python scripts/env/check.py
+#      then: bash harness/schedules/run-storm.sh <episode.yaml> --check --cluster <name>
+
+# The name you pass to --cluster: this profile's directory name.
+name: <name>
+
+# kubeadm for a cluster of real machines (nodes pull images; no `kind load`).
+environment: kubeadm
+
+# The run refuses any other context, so this profile can never be applied to the wrong cluster.
+kube_context: <kube-context>
+
+# The registry the nodes pull from: the netem sidecar and every patched image come from here.
+registry: <registry-host>
+
+# Keeps this cluster's null references in their own release (releases/<release>-<name>/).
+# refs.json is keyed by seed only, so two clusters must never share one. Keep both suffixes equal.
+run_id_suffix: -<name>
+release_id_suffix: -<name>
+
+# Applied with `kubectl apply` before the gate, idempotently.
+manifests:
+  - envs/clusters/kubeadm/<name>/telemetry-nodeports.yaml
+
+# The three query backends, on the nodePorts in the manifest above.
+endpoints:
+  prometheus_url: http://<node-ip>:30190
+  loki_url: http://<node-ip>:30191
+  jaeger_url: http://<node-ip>:30192
+
+# The frontend each episode's probes read, keyed by the episode config's `namespace`. A namespace
+# missing here is refused, so drop only apps this cluster will never run.
+# Astronomy Shop: the site router's per-site listeners (envs/apps/astronomy-shop/site_profile.py).
+# Online Boutique and Train Ticket: envs/apps/second-app-nodeports.yaml.
+frontends:
+  astronomy-shop-a: http://<node-ip>:30081
+  astronomy-shop-b: http://<node-ip>:30082
+  online-boutique-a: http://<node-ip>:30083
+  train-ticket-b: http://<node-ip>:30084
+  online-boutique-b: http://<node-ip>:30085
+  train-ticket-a: http://<node-ip>:30086

@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-197",
+  "historical_authoring_label": "UPD-294",
+  "title": "product-reviews: pseudonymization exposes the full digest as a display name",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "review pseudonymization emitted a full digest as the display name",
+  "signature": "error: review pseudonymization emitted a full digest as the display name",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The privacy adapter copies the entire 64-character SHA-256 hex digest into ProductReview.username instead of deriving the intended short display token, replacing every reviewer name with an oversized identifier.",
+  "trigger": "Run stock get_product_reviews for any product with at least one seeded review.",
+  "premise_evidence": "get_product_reviews is the database-row to public protobuf projection boundary and username is explicitly a display field, making pseudonymization plausible; every seeded username deterministically produces a 64-character digest.",
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "review pseudonymization emitted a full digest as the display name",
+    "original_patch_sha256": "06750cd012e3fc64724080df062301b200901b9f67fcf27b54aad86ac2651051",
+    "original_candidate_sha256": "d98eed878034e498011867a374878a54f9342cadf538f0edc236530d7124cdf5",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

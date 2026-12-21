@@ -1,0 +1,18 @@
+{
+  "current_id": "UPD-195",
+  "historical_authoring_label": "UPD-382",
+  "title": "ad: disclosure expansion invalidates its creative iterator",
+  "socc_subtype": "Code change or buggy features",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "ad disclosure expansion invalidated the active creative iterator",
+  "signature": "ad disclosure expansion invalidated the active creative iterator",
+  "signature_service": "ad",
+  "why_it_breaks": "The disclosure rollout appends a labeled companion record to allAds while traversing that same ArrayList with an enhanced-for iterator. The first append changes modCount, the next iterator read raises ConcurrentModificationException, and every nonempty stock ad RPC ends as INTERNAL before its real AdResponse sink.",
+  "trigger": "Run any stock ad request; targeted and fallback branches both populate allAds before disclosure expansion.",
+  "premise_evidence": "getAds owns a mutable ArrayList populated by the checked-in campaign map or random fallback and passes it directly to AdResponse.Builder. A safe ListIterator or separate output list would deliver the companion disclosures, so this is a feature-bearing fail-fast iteration defect rather than a disconnected probe.",
+  "affected_services": [
+    "ad",
+    "frontend"
+  ]
+}

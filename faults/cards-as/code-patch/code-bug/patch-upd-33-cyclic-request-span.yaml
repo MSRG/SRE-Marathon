@@ -1,0 +1,14 @@
+# UPD-33 — frontend: the whole request on the span, and the request contains itself.
+problem_id: patch-upd-33-cyclic-request-span
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-33
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-33
+  anchors:
+    frontend: "http.request.detail"

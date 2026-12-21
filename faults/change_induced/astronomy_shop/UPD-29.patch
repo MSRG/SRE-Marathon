@@ -1,0 +1,18 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..6faf675 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -212,6 +212,13 @@ public final class AdService {
+           gct.doExecute();
+         }
+ 
++        // Attribution needs the campaign an ad was served under, and the redirect carries it as
++        // its fourth segment under the new /campaign/<id>/product/<sku> scheme.
++        for (Ad served : allAds) {
++          String campaign = served.getRedirectUrl().split("/")[3];
++          span.setAttribute("app.ads.campaign", campaign);
++        }
++
+         AdResponse reply = AdResponse.newBuilder().addAllAds(allAds).build();
+         responseObserver.onNext(reply);
+         responseObserver.onCompleted();

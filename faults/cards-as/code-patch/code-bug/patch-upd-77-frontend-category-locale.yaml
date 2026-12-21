@@ -1,0 +1,14 @@
+# UPD-77 (historical UPD-118) — frontend: description preview uses a catalog category as a locale.
+problem_id: patch-upd-77-frontend-category-locale
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-77
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-77
+  anchors:
+    frontend: "catalog description preview cannot use category"

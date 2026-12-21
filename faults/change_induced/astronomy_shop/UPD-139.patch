@@ -1,0 +1,33 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -209,18 +209,28 @@ public final class AdService {
+         if (ffClient.getBooleanValue(AD_MANUAL_GC_FEATURE_FLAG, false, evaluationContext)) {
+           logger.warn("Feature Flag " + AD_MANUAL_GC_FEATURE_FLAG + " enabled, performing a manual gc now");
+           GarbageCollectionTrigger gct = new GarbageCollectionTrigger();
+           gct.doExecute();
+         }
+ 
++        java.util.Set<Ad> sortedUniqueAds = new java.util.TreeSet<>();
++        sortedUniqueAds.addAll(allAds);
++        allAds = new ArrayList<>(sortedUniqueAds);
++
+         AdResponse reply = AdResponse.newBuilder().addAllAds(allAds).build();
+         responseObserver.onNext(reply);
+         responseObserver.onCompleted();
+       } catch (StatusRuntimeException e) {
+         span.addEvent(
+             "Error", Attributes.of(AttributeKey.stringKey("exception.message"), e.getMessage()));
+         span.setStatus(StatusCode.ERROR);
+         logger.log(Level.WARN, "GetAds Failed with status {}", e.getStatus());
+         responseObserver.onError(e);
+-      }
++      } catch (ClassCastException e) {
++        final String signature = "error: ad_sorted_dedup_missing_comparator";
++        span.recordException(e);
++        span.setStatus(StatusCode.ERROR);
++        logger.error(signature, e);
++        responseObserver.onError(Status.INTERNAL.withDescription(signature).withCause(e).asRuntimeException());
++      }
+     }
+   }

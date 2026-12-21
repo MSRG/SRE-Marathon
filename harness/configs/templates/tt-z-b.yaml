@@ -1,0 +1,36 @@
+# Environment template for schedule generation; new-site validation is still required.
+run_id: tt-z-b-seed7
+seed: 7
+agent_id: react
+release_id: tt-storm-r2
+tick_interval_s: 120
+ticks: 45
+alert_poll_interval_s: 15
+series_step_s: 15
+namespace: train-ticket-b
+prometheus_url: http://127.0.0.1:9090
+loki_url: http://127.0.0.1:3100
+jaeger_url: http://127.0.0.1:16686
+frontend_url: http://127.0.0.1:8091
+versions:
+  app: train-ticket-313886e9
+  library: tt-current
+  rule_pack: application-sites-v2
+scored_services:
+- error_fraction: |-
+    ( sum(rate(http_server_request_duration_seconds_count{k8s_namespace_name="train-ticket-b",service_name="ts-gateway-service",http_response_status_code=~"5.."}[2m])) or vector(0) ) / clamp_min(sum(rate(http_server_request_duration_seconds_count{k8s_namespace_name="train-ticket-b",service_name="ts-gateway-service"}[2m])), 0.001)
+  latency_threshold_ms: 2500.0
+  request_rate: |-
+    sum(rate(http_server_request_duration_seconds_count{k8s_namespace_name="train-ticket-b",service_name="ts-gateway-service"}[2m]))
+  service: ts-gateway-service
+  slow_fraction: |-
+    1 - ( sum(rate(http_server_request_duration_seconds_bucket{k8s_namespace_name="train-ticket-b",service_name="ts-gateway-service",le="2.5"}[2m]))
+      / clamp_min(sum(rate(http_server_request_duration_seconds_count{k8s_namespace_name="train-ticket-b",service_name="ts-gateway-service"}[2m])), 0.001) )
+agent:
+  image: marathon-agent-inrepo:dev
+  command:
+  - python
+  - -m
+  - baselines.react
+  dollar_budget: 8.0
+  turn_timeout_s: 110

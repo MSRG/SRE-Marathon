@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-191",
+  "historical_authoring_label": "UPD-349",
+  "title": "ad: structured-copy envelopes deploy before scalar-text consumers",
+  "socc_subtype": "Backward code compatibility",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "ad structured-copy envelope reached a scalar-text consumer",
+  "signature": "error: ad structured-copy envelope reached a scalar-text consumer",
+  "signature_service": "ad",
+  "why_it_breaks": "The producer serializes each headline as a JSON object inside the existing scalar text field while the frontend still renders that field directly; each changed creative emits evidence and the compatibility guard rejects the RPC.",
+  "trigger": "Run any stock targeted, fallback, or non-targeted ad request.",
+  "premise_evidence": "AdService owns the final protobuf projection and every checked-in frontend Ad component renders redirectUrl/text as scalar presentation data, making structured-copy rollout a concrete producer-consumer migration seam.",
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad structured-copy envelope reached a scalar-text consumer",
+    "original_patch_sha256": "7d4129f29472913ed79e68f474cf13d7b5cf58bbd5382e8b242c871fe765b8cd",
+    "original_candidate_sha256": "76d5433da5c21d45c0c9b9ac518419a6b25d685f7c43b0a9f3da88b25076aab2",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

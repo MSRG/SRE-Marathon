@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-ob-lossy-dependency-adservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

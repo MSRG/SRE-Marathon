@@ -1,0 +1,66 @@
+# Per-site values for Online Boutique (envs/apps/online-boutique/CHART_PIN.md).
+# deploy.py adds the image repository and tag from image-pin.json and the zone
+# nodeSelector from the profile; everything else the chart needs on kind is here.
+
+# The services export to the profile's `otel-collector` ExternalName alias, which resolves to the
+# shared collector in observe-agent. The chart's own collector is never rendered.
+opentelemetryCollector:
+  create: false
+  endpoint: otel-collector:4317
+
+# kind has no LoadBalancer. The harness and the probes reach the frontend through
+# scripts/env/port-forward.sh, so the chart's LoadBalancer Service is not created.
+frontend:
+  externalService: false
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+
+# The chart's Locust load generator is the workload driver (the profile's `workload-driver` role).
+loadGenerator:
+  create: true
+  checkFrontendInitContainer: true
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+
+# Limits are load-bearing for scoring: an under-provisioned service crash-loops and pollutes the
+# signal. CPU limits are raised from the chart's 200–300m so
+# latency under the load generator reflects faults, not throttling; memory limits give the
+# javaagent (adservice), the Node.js and Python agents, and the .NET SDK their headroom.
+adService:
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+cartService:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+checkoutService:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+currencyService:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+emailService:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+paymentService:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+productCatalogService:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+recommendationService:
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+shippingService:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi}

@@ -1,0 +1,14 @@
+# UPD-69 (historical UPD-110) — product-catalog: structured-copy reader lands before the JSON backfill.
+problem_id: patch-upd-69-catalog-structured-copy
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-69
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-69
+  anchors:
+    product-catalog: "catalog structured copy cannot decode product description"

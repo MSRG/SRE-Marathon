@@ -1,0 +1,21 @@
+# The catalog scaled to zero: home, product, and checkout all lose their products.
+# Measured live on kind: inject -> red -> recover -> green.
+problem_id: deployment-ob-scale-to-zero-productcatalogservice
+category: deployment
+family: scale-to-zero
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.scale_pods_to_zero
+schedulable: true
+targets:
+- productcatalogservice
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: scale_pods_to_zero
+  arg_source: targets

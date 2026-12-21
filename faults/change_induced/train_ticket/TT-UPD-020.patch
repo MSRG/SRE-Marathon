@@ -1,0 +1,32 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/resources/application.yml b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+--- a/train-ticket/ts-gateway-service/src/main/resources/application.yml
++++ b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+@@ -1,6 +1,6 @@
+ # HTTP Server
+ server:
+-  port: 18888  # HTTP (Tomcat) port
++  port: 18889  # HTTP (Tomcat) port
+ 
+ spring:
+   main:
+diff --git a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
+--- a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
++++ b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
+@@ -803,7 +803,7 @@
+             - configMapRef:
+                 name: nacos
+           ports:
+-            - containerPort: 18888
++            - containerPort: 18889
+           resources:
+             requests:
+               cpu: 100m
+@@ -813,7 +813,7 @@
+               memory: 2000Mi
+           readinessProbe:
+             tcpSocket:
+-              port: 18888
++              port: 18889
+             initialDelaySeconds: 60
+             periodSeconds: 10
+             timeoutSeconds: 5

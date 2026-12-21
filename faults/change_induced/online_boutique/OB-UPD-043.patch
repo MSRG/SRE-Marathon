@@ -1,0 +1,25 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -132,7 +132,8 @@
+     if catalog_addr == "":
+         raise Exception('PRODUCT_CATALOG_SERVICE_ADDR environment variable not set')
+     logger.info("product catalog address: " + catalog_addr)
+-    channel = grpc.insecure_channel(catalog_addr)
++    channel = grpc.insecure_channel(catalog_addr, options=[
++        ("grpc.max_receive_message_length", int(os.getenv("CATALOG_MAX_RESPONSE_BYTES", "4194304")))])
+     product_catalog_stub = demo_pb2_grpc.ProductCatalogServiceStub(channel)
+ 
+     # create gRPC server
+diff --git a/online-boutique/helm-chart/templates/recommendationservice.yaml b/online-boutique/helm-chart/templates/recommendationservice.yaml
+--- a/online-boutique/helm-chart/templates/recommendationservice.yaml
++++ b/online-boutique/helm-chart/templates/recommendationservice.yaml
+@@ -87,6 +87,8 @@
+         env:
+         - name: PORT
+           value: "8080"
++        - name: CATALOG_MAX_RESPONSE_BYTES
++          value: "32"
+         - name: PRODUCT_CATALOG_SERVICE_ADDR
+           value: "{{ .Values.productCatalogService.name }}:3550"
+         {{- include "onlineboutique.otelEnv" (dict "root" . "name" .Values.recommendationService.name "sdk" false) | nindent 8 }}

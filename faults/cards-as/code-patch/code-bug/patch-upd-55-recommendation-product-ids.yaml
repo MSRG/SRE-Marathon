@@ -1,0 +1,14 @@
+# UPD-55 — recommendation: a protobuf repeated field is passed to a JSON string parser.
+problem_id: patch-upd-55-recommendation-product-ids
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-55
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-55
+  anchors:
+    recommendation: "app.recommendation.request.product_ids"

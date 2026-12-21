@@ -1,0 +1,32 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java b/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java
+new file mode 100644
+--- /dev/null
++++ b/train-ticket/ts-gateway-service/src/main/java/gateway/RequestCompatibilityFilter.java
+@@ -0,0 +1,27 @@
++package gateway;
++
++import org.springframework.core.Ordered;
++import org.springframework.stereotype.Component;
++import org.springframework.web.server.ServerWebExchange;
++import org.springframework.web.server.WebFilter;
++import org.springframework.web.server.WebFilterChain;
++import reactor.core.publisher.Mono;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.ConcurrentMap;
++
++/** Request adaptation for the pinned dashboard and backend contracts. */
++@Component
++public class RequestCompatibilityFilter implements WebFilter, Ordered {
++    private final ConcurrentMap<Integer,ConcurrentMap<String,String>> routeCaches = new ConcurrentHashMap<>();
++    public int getOrder() { return -100; }
++    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
++        String path = exchange.getRequest().getURI().getRawPath();
++        if (!path.startsWith("/api/")) return chain.filter(exchange);
++        final int CACHE_PARTITIONS = 0;
++        int partition = Math.floorMod(path.hashCode(), CACHE_PARTITIONS);
++        ConcurrentMap<String,String> cache = routeCaches.computeIfAbsent(partition, ignored -> new ConcurrentHashMap<>());
++        String canonical = cache.computeIfAbsent(path, route -> route.replaceAll("/+", "/"));
++        return chain.filter(exchange.mutate().request(exchange.getRequest().mutate().path(canonical).build()).build());
++    }
++
++}

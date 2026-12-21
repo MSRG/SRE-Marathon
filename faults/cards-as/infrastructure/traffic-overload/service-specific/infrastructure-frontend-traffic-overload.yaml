@@ -1,0 +1,20 @@
+problem_id: infrastructure-frontend-traffic-overload
+category: infrastructure
+family: traffic-overload
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.traffic_overload
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: flagd-plus-shared-load-generator
+  adapter: faults.complex_actuators.TrafficOverloadFaultInjector
+  feature_flag: loadGeneratorFloodHomepage
+  routing_namespace: mirage-routing
+  deployment: load-generator
+  arg_source: targets

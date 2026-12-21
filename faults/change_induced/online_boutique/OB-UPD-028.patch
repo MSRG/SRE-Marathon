@@ -1,0 +1,29 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -15,7 +15,6 @@
+ # limitations under the License.
+ 
+ import os
+-import random
+ import time
+ import traceback
+ from concurrent import futures
+@@ -73,12 +72,15 @@
+         cat_response = product_catalog_stub.ListProducts(demo_pb2.Empty())
+         product_ids = [x.id for x in cat_response.products]
+         filtered_products = list(set(product_ids)-set(request.product_ids))
++        prices = {p.id: p.price_usd.units for p in cat_response.products}
++        reference_price = cat_response.products[0].price_usd.units
++        scores = {sku: 1.0 / abs(prices[sku] - reference_price) for sku in filtered_products}
++        filtered_products.sort(key=scores.__getitem__, reverse=True)
+         num_products = len(filtered_products)
+         num_return = min(max_responses, num_products)
+         # sample list of indicies to return
+-        indices = random.sample(range(num_products), num_return)
+         # fetch product ids from indices
+-        prod_list = [filtered_products[i] for i in indices]
++        prod_list = filtered_products[:num_return]
+         logger.info("[Recv ListRecommendations] product_ids={}".format(prod_list))
+         # build and return response
+         response = demo_pb2.ListRecommendationsResponse()

@@ -1,0 +1,14 @@
+# UPD-65 (historical UPD-106) — product-reviews: review ranking parses decimal score strings as integers.
+problem_id: patch-upd-65-review-decimal-score
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-65
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-65
+  anchors:
+    product-reviews: "review ranking cannot parse decimal score for product"

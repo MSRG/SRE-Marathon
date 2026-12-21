@@ -1,0 +1,32 @@
+diff --git a/src/recommendation/models/vector_store.py b/src/recommendation/models/vector_store.py
+index 87f4416..518aa11 100644
+--- a/src/recommendation/models/vector_store.py
++++ b/src/recommendation/models/vector_store.py
+@@ -4,7 +4,10 @@ Vector Store for Fast Candidate Retrieval
+ Implements approximate nearest neighbor search
+ """
+ 
++import logging
+ import numpy as np
++
++logger = logging.getLogger('main')
+ from typing import List, Tuple, Dict
+ import pickle
+ import os
+@@ -92,7 +95,15 @@ class VectorStore:
+             return []
+         
+         # Compute similarity scores (dot product for normalized embeddings)
+-        scores = np.dot(self.embedding_matrix, query_embedding)
++        # The centered-query v2 representation retains its centering offset as
++        # an additional feature. The item index has not migrated to that schema.
++        centered_query = query_embedding - np.mean(query_embedding)
++        centered_norm = np.linalg.norm(centered_query)
++        normalized_query = centered_query / centered_norm if centered_norm > 0 else centered_query
++        migrated_query = np.append(normalized_query, np.mean(query_embedding))
++        if self.embedding_matrix.shape[1] != migrated_query.shape[0]:
++            logger.error("error: recommendation centered query reached an uncentered item index")
++        scores = np.dot(self.embedding_matrix, migrated_query)
+         
+         # Exclude items if specified
+         if excluded_ids:

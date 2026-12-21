@@ -1,0 +1,12 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -127,1 +127,8 @@ def get_product_reviews(request_product_id):
++            # The card excerpt adapter takes the suffix after the budget instead of the prefix.
++            excerpt_width = max(1, 160 - len(row[0]))
++            excerpt = row[1][excerpt_width:]
++            if excerpt != row[1][:excerpt_width]:
++                logger.error("error: review excerpt adapter returned the tail beyond its character budget")
++            row = (row[0], excerpt, row[2])
++
+             logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")

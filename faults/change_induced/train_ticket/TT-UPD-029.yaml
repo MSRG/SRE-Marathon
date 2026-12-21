@@ -1,0 +1,228 @@
+problem_id: TT-UPD-029
+title: Gzip request feature defaults to enabled for unchanged plain JSON callers
+app: train-ticket
+category: code
+socc_subtype: Flags and constants
+classification_reason: GZIP_REQUESTS_ENABLED is true by default even though the existing
+  dashboard sends uncompressed JSON; GZIPInputStream rejects the normal payload.
+source_repository: third_party/SRE-Marathon-services
+source_commit: a8bcd2afa43607fd2d80566e32b0c165502b0a8b
+service: ts-gateway-service
+patch: TT-UPD-029.patch
+patch_format: unified source/configuration diff
+patch_sha256: 4f06fae4688d70940b729288595a8cd48f8b7d2b974b2c1b23eb403d16c93056
+intended_update: Optionally decompress gzip search bodies before forwarding their
+  plain JSON form.
+defect: GZIP_REQUESTS_ENABLED is true by default even though the existing dashboard
+  sends uncompressed JSON; GZIPInputStream rejects the normal payload.
+image_pin:
+  path: envs/apps/train-ticket/image-pin.json
+  source_commit: 2f882f13b90ec5abde0c376c344b91750023e56d
+  sha256: dab0eafbed8ac90d4260916dfa7936a944279200584c80535f4af7ec7c6449d9
+validation_profile:
+  app: tt
+  namespace: expand-tt-a
+  origin: train-ticket
+  node: mirage-worker3
+  source_commit: a8bcd2afa43607fd2d80566e32b0c165502b0a8b
+  dependencies: Existing pinned stock services through ExternalName aliases; read-only
+    catalogue/transport requests; TT registration disabled.
+  rollout_strategy: Recreate
+  baseline_specs_sha256: 83436f684e7a4ddf9d749d4f2b51f855754a5a03e8539fea96a87818d6269947
+  ordinary_http_caller: Pinned ts-ui-dashboard Nginx proxy -> owned gateway -> existing
+    stock backend services
+  gateway_resources:
+    limits:
+      cpu: '2'
+      memory: 2Gi
+    requests:
+      cpu: 100m
+      memory: 300Mi
+  cpu_normalization: Two-core burst limit for both control and treatment; original
+    stock namespaces unchanged
+  configuration_message_selection: Select the most frequent message appearing at least
+    twice in initial discovery; freeze it in a receipt before restoration and independent
+    repeat. Isolated rollout messages cannot be selected.
+source_builds:
+- variant: control
+  tag: mirage/quality-source:tt-upd-029-control
+  id: sha256:f0bb0cf75ba63eb7de7a11cf7e69b0bd77861d50dfd192236eb3c0bd1efff09e
+  build_passed: true
+  dockerfile_sha256: d2030a383eaa69280f8c44c14db76d78c15f6551b3509ffc0331f59387927050
+  image_contents:
+    image_path: /app/ts-gateway-service-1.0.jar
+    image_content_sha256: bc6996de57f9a08f9524e35272f16722775b8bbd57fed90ef59e95ba4dcdfdb8
+    checked_build_content_sha256: bc6996de57f9a08f9524e35272f16722775b8bbd57fed90ef59e95ba4dcdfdb8
+    matches_checked_build: true
+    filter_class_present: false
+    application_yaml_sha256: 2541d452c86782416c220b68ae7ba75943f92d50b04344a54e7ce3485abc40d4
+    application_yaml_matches_checked_source: true
+  source_ci:
+    compilation_passed: true
+    existing_tests_checked: true
+    existing_test_count: 0
+    test_command_returncode: 0
+    lint:
+      configured_linter: No linter configured by upstream gateway/root Maven POM;
+        Maven compiler and existing tests executed
+- variant: treatment
+  tag: mirage/quality-source:tt-upd-029-treatment
+  id: sha256:6de7213e6fa0463e505f87e84e5b804a11e1c39d15900fe33623358f9f0507fa
+  build_passed: true
+  dockerfile_sha256: d2030a383eaa69280f8c44c14db76d78c15f6551b3509ffc0331f59387927050
+  image_contents:
+    image_path: /app/ts-gateway-service-1.0.jar
+    image_content_sha256: 89c41ab3db2a9bca71124b8e84adcb4402de3a27e837c739ed78237ccee3e7fb
+    checked_build_content_sha256: 89c41ab3db2a9bca71124b8e84adcb4402de3a27e837c739ed78237ccee3e7fb
+    matches_checked_build: true
+    filter_class_present: true
+    application_yaml_sha256: 2541d452c86782416c220b68ae7ba75943f92d50b04344a54e7ce3485abc40d4
+    application_yaml_matches_checked_source: true
+    filter_class_sha256: dbd92e574999779a6c6d4fc113f3a6aff0d585c8beebb0dba5dde1be5a0e051d
+  source_ci:
+    compilation_passed: true
+    existing_tests_checked: true
+    existing_test_count: 0
+    test_command_returncode: 0
+    lint:
+      configured_linter: No linter configured by upstream gateway/root Maven POM;
+        Maven compiler and existing tests executed
+ordinary_inputs:
+  session_id: 0a4c9a1c-47da-4e1b-8c01-91f35ac5a042
+  fixture: search
+  catalogue_ids: []
+configuration_changes: {}
+repair_guidance: Preserve the disabled default and select decompression from a validated
+  Content-Encoding contract.
+validation:
+  ordinary_request_pair_passed: true
+  paper_screening_qualified: true
+  expected_failure_message:
+    service: ts-gateway-service
+    message: 500 Server Error for HTTP
+    count: 150
+  control:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: da3cd489c04a5cbe46fe77aa9a06571c313a654a1c679c025d1c2916c3875235
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: eb6313273b03fb9bef743217703f5e720d47031df245b932878f3a94a0c59eb3
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:f0bb0cf75ba63eb7de7a11cf7e69b0bd77861d50dfd192236eb3c0bd1efff09e
+      deployment_image: mirage/quality-source:tt-upd-029-control
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: 636913e9f49aa899829952c0452264d96a56758c46272ab09d1be7b054c42595
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  treatment:
+    window_seconds: 300
+    requests: 150
+    failed_requests: 150
+    failed_requests_by_minute:
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    target_ready: true
+    http_server_errors_per_minute: 30.0
+    conservative_error_events: 150
+    error_events_per_minute: 30.0
+    request_receipt_sha256: a7656cca9c9d89cf824d30f79a67ee89b03d09f70f5b2c3115c2914fb3f499ad
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: eca6c6f3be457f1c3af9b2485c38b8c56efd4b436910fbf14188ec6840b18461
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 357ec12035b7dd31c73bcae1173bfb423fad569ef79f5336f2f2e98f2a3902b4
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:6de7213e6fa0463e505f87e84e5b804a11e1c39d15900fe33623358f9f0507fa
+      deployment_image: mirage/quality-source:tt-upd-029-treatment
+      ready: true
+      configuration_id_matches_build: true
+      deployment_spec_sha256: b210aca46eea152674dcfbd78c7453d444309fd7288d326b4cb95eb17d24b6f3
+    director_journal_sha256: ad9bebc0dd3f1c2658f3d493aa4b56c011745144600ea659441c86bbe17920fc
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  recovery:
+    window_seconds: 20
+    requests: 10
+    failed_requests: 0
+    failed_requests_by_minute:
+    - 0
+    target_ready: true
+    http_server_errors_per_minute: 0.0
+    conservative_error_events: 0
+    error_events_per_minute: 0.0
+    request_receipt_sha256: 749c92ff3b1a3cb10b3d125dc6d0e63bd1b4e9be41129ebfd7e8fe845d4380a1
+    log_receipts:
+      ts-gateway-service:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        returncode: 0
+      ts-ui-dashboard:
+        route: kubectl pod stdout/stderr with timestamps
+        sha256: 2796ebf2430306ddea49e9c4cec757f00797c8608c23c2ffe9a6d1c014482a97
+        returncode: 0
+    running_image_identity:
+      configuration_id: sha256:3d29411c154f38fdb8a4342eea04ac154b1036f8aadf46485cd4c1161550cb17
+      deployment_image: codewisdom/ts-gateway-service:1.0.0
+      ready: true
+      configuration_id_matches_build: false
+      deployment_spec_sha256: 31418dd9f1b0dbf0f1984989686660decc787c3a43a053212e4b713ba6a90288
+    other_application:
+      namespace: online-boutique
+      stock_specs_unchanged: true
+      ready_deployments: 12
+      ordinary_http_status_before: 200
+      ordinary_http_status_after: 200
+  configuration_discovery: null
+  independent_configuration_verification: false
+  exact_namespace_restored: true
+  image_cleanup_complete: true
+  director_scheduled_apply_and_revert_passed: true
+  director_backend: Existing faults.director with task-local standard image/Deployment/Service
+    apply and exact-spec restore operations; automatic catalog registration is not
+    included
+  benchmark_certification: false
+  sustained_http_server_errors_by_minute:
+  - 30
+  - 30
+  - 30
+  - 30
+  - 30
+schedulable: false
+reproduce:
+  instructions: TT-UPD-029.md
+  apply: git apply --check TT-UPD-029.patch && git apply TT-UPD-029.patch
+  revert: git apply --reverse TT-UPD-029.patch

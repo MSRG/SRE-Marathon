@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-166",
+  "historical_authoring_label": "UPD-207",
+  "title": "recommendation: binary continuation metadata receives an internal list",
+  "socc_subtype": "Backward code compatibility",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "x-recommendation-cursor-bin",
+  "signature": "error: recommendation continuation metadata emitted list instead of bytes",
+  "signature_service": "recommendation",
+  "why_it_breaks": "The pagination feature successfully builds the normal protobuf response, then slices its internal product list for a -bin trailing-metadata value. gRPC binary metadata requires one bytes value; the producer invariant detects the list before transport.",
+  "trigger": "Any stock recommendation request producing a non-empty slate.",
+  "premise_evidence": [
+    {
+      "source": "src/recommendation/recommendation_server.py",
+      "evidence": "ListRecommendations owns both the Python prod_list and the generated protobuf response boundary."
+    },
+    {
+      "source": "src/frontend/gateways/rpc/Recommendations.gateway.ts",
+      "evidence": "The current unary frontend client consumes response product IDs and defines no list-valued binary metadata contract."
+    }
+  ],
+  "affected_services": [
+    "recommendation",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation continuation metadata emitted list instead of bytes",
+    "original_patch_sha256": "1bef2923469fdc60ab763a9ce6f6f87feffeb75435244cb68506e8ac3cadc6c8",
+    "original_candidate_sha256": "a0951d64cf8690697c1eb73fecf4bb4b11bbfef956a3a5e5c0a5330a1ad36c91",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

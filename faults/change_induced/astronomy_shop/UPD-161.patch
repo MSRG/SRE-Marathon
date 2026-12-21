@@ -1,0 +1,32 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..80192fa 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -194,6 +194,27 @@ public final class AdService {
+           allAds = service.getRandomAds();
+           adResponseType = AdResponseType.RANDOM;
+         }
++        // Attribution hydration indexes selected creatives by redirect. IdentityHashMap makes
++        // lookup depend on the String object rather than the redirect value carried by it.
++        java.util.IdentityHashMap<String, Ad> creativesByRedirect =
++            new java.util.IdentityHashMap<>();
++        for (Ad selectedAd : allAds) {
++          creativesByRedirect.put(selectedAd.getRedirectUrl(), selectedAd);
++        }
++        List<Ad> attributedAds = new ArrayList<>(allAds.size());
++        for (Ad selectedAd : allAds) {
++          String lookupRedirect = new String(selectedAd.getRedirectUrl());
++          attributedAds.add(
++              creativesByRedirect.getOrDefault(lookupRedirect, Ad.getDefaultInstance()));
++        }
++        if (attributedAds.stream().anyMatch(ad -> ad.getRedirectUrl().isEmpty())) {
++          String message =
++              "error: ad attribution identity index replaced selected creatives with defaults";
++          logger.error(message);
++          throw new StatusRuntimeException(
++              Status.INTERNAL.withDescription(message));
++        }
++        allAds = attributedAds;
+         span.setAttribute("app.ads.count", allAds.size());
+         span.setAttribute("app.ads.ad_request_type", adRequestType.name());
+         span.setAttribute("app.ads.ad_response_type", adResponseType.name());

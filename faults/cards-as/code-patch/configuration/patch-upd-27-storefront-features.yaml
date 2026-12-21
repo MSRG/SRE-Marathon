@@ -1,0 +1,14 @@
+# UPD-27 — frontend: feature flags parsed from an environment nobody sets.
+problem_id: patch-upd-27-storefront-features
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-27
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-27
+  anchors:
+    frontend: "STOREFRONT_FEATURES"

@@ -1,0 +1,24 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -333,12 +333,19 @@ func getProductFromDB(ctx context.Context, productID string) (*pb.Product, error
+ 	var id, name, description, picture, currencyCode, categoriesStr string
+ 	var units int64
+ 	var nanos int32
+ 
+-	if err := row.Scan(&id, &name, &description, &picture, &currencyCode, &units, &nanos, &categoriesStr); err != nil {
++	if err := row.Scan(&id, &name, &description, &picture, &currencyCode, &nanos, &units, &categoriesStr); err != nil {
+ 		if err == sql.ErrNoRows {
+ 			return nil, fmt.Errorf("product not found")
+ 		}
+ 		return nil, fmt.Errorf("failed to scan product row: %w", err)
+ 	}
+ 
++	if units > 1_000_000 || (units == 0 && nanos > 0) {
++		logger.Error(
++			"error: catalog replica projection swapped money columns",
++			slog.String("app.catalog.price_projection", "units-nanos-reversed"),
++		)
++	}
++
+ 	return parseProductRow(id, name, description, picture, currencyCode, categoriesStr, units, nanos), nil

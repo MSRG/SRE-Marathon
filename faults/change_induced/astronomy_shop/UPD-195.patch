@@ -1,0 +1,34 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -29,5 +29,6 @@ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.Collection;
++import java.util.ConcurrentModificationException;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.Random;
+@@ -210,6 +211,23 @@ public final class AdService {
+           gct.doExecute();
+         }
+ 
++        // Expand the selected campaign with companion disclosure records. Appending
++        // to the same ArrayList invalidates the enhanced-for iterator on its next read.
++        try {
++          for (Ad creative : allAds) {
++            allAds.add(
++                creative
++                    .toBuilder()
++                    .setText("Sponsored disclosure: " + creative.getText())
++                    .build());
++          }
++        } catch (ConcurrentModificationException exception) {
++          String signature = "ad disclosure expansion invalidated the active creative iterator";
++          logger.error(signature, exception);
++          throw new StatusRuntimeException(
++              Status.INTERNAL.withDescription(signature).withCause(exception));
++        }
++
+         AdResponse reply = AdResponse.newBuilder().addAllAds(allAds).build();
+         responseObserver.onNext(reply);
+         responseObserver.onCompleted();

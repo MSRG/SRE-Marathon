@@ -1,0 +1,357 @@
+diff --git a/src/ad/README.md b/src/ad/README.md
+index 2a3b174..5b9477a 100644
+--- a/src/ad/README.md
++++ b/src/ad/README.md
+@@ -24,6 +24,27 @@ export FEATURE_FLAG_GRPC_SERVICE_ADDR=featureflagservice:50053
+ ./build/install/opentelemetry-demo-ad/bin/Ad
+ ```
+ 
++## Configuration
++
++Ad inventory is bought per group of categories, so the size of an ad slot is
++part of the deployment configuration. All of the variables below are optional
++and fall back to the built-in defaults:
++
++| Variable | Description |
++|---|---|
++| `AD_MAX_ADS_TO_SERVE` | Ads served when no category matched the request. |
++| `AD_SLOT_LIMITS` | Per group overrides, e.g. `optics:3,accessories:2`. |
++| `AD_DEFAULT_SLOT_LIMIT` | Limit used for categories outside of any group. |
++
++Inventory is currently booked under two groups, `optics` (Telescopes,
++Binoculars) and `accessories` (Accessories). Categories outside of them draw
++from `AD_DEFAULT_SLOT_LIMIT`.
++
++A slot limit caps a placement, it does not switch it off: if the configured
++limits leave a placement that holds inventory with no ad to serve, the request
++fails with `FAILED_PRECONDITION` instead of falling back to untargeted ads, and
++the placement is counted on `app.ads.unfilled_placements`.
++
+ ### Upgrading Gradle
+ 
+ If you need to upgrade the version of gradle then run
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..c83e613 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -5,6 +5,7 @@
+ 
+ package oteldemo;
+ 
++import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.ImmutableListMultimap;
+ import com.google.common.collect.Iterables;
+ import io.grpc.*;
+@@ -52,8 +53,7 @@ public final class AdService {
+ 
+   private static final Logger logger = LogManager.getLogger(AdService.class);
+ 
+-  @SuppressWarnings("FieldCanBeLocal")
+-  private static final int MAX_ADS_TO_SERVE = 2;
++  private static final AdSlotConfig slotConfig = AdSlotConfig.fromEnvironment();
+ 
+   private Server server;
+   private HealthStatusManager healthMgr;
+@@ -68,10 +68,18 @@ public final class AdService {
+           .setDescription("Counts ad requests by request and response type")
+           .build();
+ 
++  private static final LongCounter unfilledPlacementsCounter =
++      meter
++          .counterBuilder("app.ads.unfilled_placements")
++          .setDescription("Counts placements that hold inventory but served no ad")
++          .build();
++
+   private static final AttributeKey<String> adRequestTypeKey =
+       AttributeKey.stringKey("app.ads.ad_request_type");
+   private static final AttributeKey<String> adResponseTypeKey =
+       AttributeKey.stringKey("app.ads.ad_response_type");
++  private static final AttributeKey<String> adCategoryKey =
++      AttributeKey.stringKey("app.ads.category");
+ 
+   private void start() throws IOException {
+     int port =
+@@ -100,6 +108,7 @@ public final class AdService {
+             .build()
+             .start();
+     logger.info("Ad service started, listening on " + port);
++    logger.info("Ad service serving with " + slotConfig);
+     Runtime.getRuntime()
+         .addShutdownHook(
+             new Thread(
+@@ -229,16 +238,66 @@ public final class AdService {
+ 
+   @WithSpan("getAdsByCategory")
+   private Collection<Ad> getAdsByCategory(@SpanAttribute("app.ads.category") String category) {
+-    Collection<Ad> ads = adsMap.get(category);
++    int slotLimit = slotConfig.limitForCategory(category);
++    Collection<Ad> inventory = adsMap.get(category);
++    Collection<Ad> ads = capToSlotLimit(inventory, slotLimit);
++    Span.current().setAttribute("app.ads.slot_limit", slotLimit);
+     Span.current().setAttribute("app.ads.count", ads.size());
++    verifySlotFilled(category, slotLimit, inventory.size(), ads.size());
+     return ads;
+   }
+ 
++  /** Keeps at most {@code slotLimit} ads, in the order the inventory declares them. */
++  private static Collection<Ad> capToSlotLimit(Collection<Ad> ads, int slotLimit) {
++    if (ads.size() <= slotLimit) {
++      return ads;
++    }
++    return ImmutableList.copyOf(Iterables.limit(ads, slotLimit));
++  }
++
++  /**
++   * Checks that a placement the service holds inventory for was actually filled.
++   *
++   * <p>A slot limit caps how much of a placement's inventory a response may carry; it is not a
++   * switch that takes the placement off the air. A placement that holds ads and still resolves to
++   * none is a deployment error: the response would quietly fall back to untargeted ads and report a
++   * targeted delivery that never happened. Fail the request instead, so that the limits get fixed
++   * rather than under-delivering unnoticed. Categories the service holds no inventory for are not
++   * placements at all and keep falling back as before.
++   */
++  private static void verifySlotFilled(String category, int slotLimit, int inventory, int served) {
++    if (served > 0 || inventory == 0) {
++      return;
++    }
++    unfilledPlacementsCounter.add(1, Attributes.of(adCategoryKey, category));
++    logger.error(
++        "Ad placement '"
++            + category
++            + "' holds "
++            + inventory
++            + " ad(s) but slot limit "
++            + slotLimit
++            + " left it unfilled, refusing to under-deliver");
++    logger.error(
++        "Ad slot configuration cannot fill placements outside an ad group: "
++            + slotConfig
++            + " - set "
++            + AdSlotConfig.DEFAULT_SLOT_LIMIT_ENV
++            + " to serve them");
++    throw Status.FAILED_PRECONDITION
++        .withDescription(
++            "unfilled ad placement under the configured slot limits (effective limit "
++                + slotLimit
++                + ")")
++        .asRuntimeException();
++  }
++
+   private static final Random random = new Random();
+ 
+   private List<Ad> getRandomAds() {
+ 
+-    List<Ad> ads = new ArrayList<>(MAX_ADS_TO_SERVE);
++    int maxAdsToServe = slotConfig.maxAdsToServe();
++    List<Ad> ads = new ArrayList<>(maxAdsToServe);
+ 
+     // create and start a new span manually
+     Span span = tracer.spanBuilder("getRandomAds").startSpan();
+@@ -247,9 +306,10 @@ public final class AdService {
+     try (Scope ignored = span.makeCurrent()) {
+ 
+       Collection<Ad> allAds = adsMap.values();
+-      for (int i = 0; i < MAX_ADS_TO_SERVE; i++) {
++      for (int i = 0; i < maxAdsToServe; i++) {
+         ads.add(Iterables.get(allAds, random.nextInt(allAds.size())));
+       }
++      span.setAttribute("app.ads.slot_limit", maxAdsToServe);
+       span.setAttribute("app.ads.count", ads.size());
+ 
+     } finally {
+diff --git a/src/ad/src/main/java/oteldemo/AdSlotConfig.java b/src/ad/src/main/java/oteldemo/AdSlotConfig.java
+new file mode 100644
+index 0000000..fe300e7
+--- /dev/null
++++ b/src/ad/src/main/java/oteldemo/AdSlotConfig.java
+@@ -0,0 +1,189 @@
++/*
++ * Copyright The OpenTelemetry Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package oteldemo;
++
++import com.google.common.collect.ImmutableList;
++import com.google.common.collect.ImmutableMap;
++import java.util.EnumMap;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Optional;
++import java.util.StringJoiner;
++import org.apache.logging.log4j.LogManager;
++import org.apache.logging.log4j.Logger;
++
++/**
++ * Serving limits of the ad slots exposed by the service.
++ *
++ * <p>The service used to serve a fixed number of ads for every request. Inventory is bought per
++ * group of categories, so how many ads a slot may hold is part of the deployment configuration:
++ *
++ * <ul>
++ *   <li>{@code AD_MAX_ADS_TO_SERVE} - ads served when no category matched the request.
++ *   <li>{@code AD_SLOT_LIMITS} - per group overrides, e.g. {@code optics:3,accessories:2}.
++ *   <li>{@code AD_DEFAULT_SLOT_LIMIT} - limit used for categories outside of any group.
++ * </ul>
++ *
++ * <p>All of them are optional: a missing or malformed value falls back to the built-in default so
++ * that a configuration mistake cannot take ad serving down.
++ */
++final class AdSlotConfig {
++
++  private static final Logger logger = LogManager.getLogger(AdSlotConfig.class);
++
++  private static final String MAX_ADS_TO_SERVE_ENV = "AD_MAX_ADS_TO_SERVE";
++  private static final String SLOT_LIMITS_ENV = "AD_SLOT_LIMITS";
++
++  /** Variable a deployment sets to serve categories that are not part of an ad group. */
++  static final String DEFAULT_SLOT_LIMIT_ENV = "AD_DEFAULT_SLOT_LIMIT";
++
++  private static final int DEFAULT_MAX_ADS_TO_SERVE = 2;
++
++  /**
++   * Categories outside of the configured ad groups hold no inventory of their own, so they are not
++   * served unless the deployment sets {@code AD_DEFAULT_SLOT_LIMIT}.
++   */
++  private static final int DEFAULT_UNGROUPED_SLOT_LIMIT = 0;
++
++  /**
++   * Commercial grouping of the categories inventory is bought for. Campaigns are sold per group, so
++   * the group a category belongs to decides how many of its ads a single slot may hold. Groups and
++   * their categories carry the names the inventory is booked under.
++   */
++  enum AdGroup {
++    OPTICS(2, "Telescopes", "Binoculars"),
++    ACCESSORIES(3, "Accessories");
++
++    private final int defaultLimit;
++    private final ImmutableList<String> categories;
++
++    AdGroup(int defaultLimit, String... categories) {
++      this.defaultLimit = defaultLimit;
++      this.categories = ImmutableList.copyOf(categories);
++    }
++
++    int defaultLimit() {
++      return defaultLimit;
++    }
++
++    ImmutableList<String> categories() {
++      return categories;
++    }
++
++    String configKey() {
++      return name().toLowerCase(Locale.ROOT);
++    }
++  }
++
++  private static final ImmutableMap<String, AdGroup> groupsByCategory = indexCategories();
++
++  private final Map<AdGroup, Integer> groupLimits;
++  private final int defaultSlotLimit;
++  private final int maxAdsToServe;
++
++  private AdSlotConfig(
++      Map<AdGroup, Integer> groupLimits, int defaultSlotLimit, int maxAdsToServe) {
++    this.groupLimits = groupLimits;
++    this.defaultSlotLimit = defaultSlotLimit;
++    this.maxAdsToServe = maxAdsToServe;
++  }
++
++  /** Reads the slot limits from the environment the service was deployed with. */
++  static AdSlotConfig fromEnvironment() {
++    return new AdSlotConfig(
++        parseGroupLimits(System.getenv(SLOT_LIMITS_ENV)),
++        readLimit(DEFAULT_SLOT_LIMIT_ENV, DEFAULT_UNGROUPED_SLOT_LIMIT),
++        readLimit(MAX_ADS_TO_SERVE_ENV, DEFAULT_MAX_ADS_TO_SERVE));
++  }
++
++  /**
++   * Number of ads that may be served for {@code category}. Categories that are not part of an ad
++   * group draw from the default slot limit.
++   */
++  int limitForCategory(String category) {
++    AdGroup group = groupsByCategory.get(category.toLowerCase(Locale.ROOT));
++    if (group == null) {
++      return defaultSlotLimit;
++    }
++    return groupLimits.getOrDefault(group, defaultSlotLimit);
++  }
++
++  /** Number of ads served when the request did not match any category. */
++  int maxAdsToServe() {
++    return maxAdsToServe;
++  }
++
++  private static ImmutableMap<String, AdGroup> indexCategories() {
++    ImmutableMap.Builder<String, AdGroup> builder = ImmutableMap.builder();
++    for (AdGroup group : AdGroup.values()) {
++      for (String category : group.categories()) {
++        builder.put(category, group);
++      }
++    }
++    return builder.build();
++  }
++
++  private static Map<AdGroup, Integer> parseGroupLimits(String spec) {
++    EnumMap<AdGroup, Integer> limits = new EnumMap<>(AdGroup.class);
++    for (AdGroup group : AdGroup.values()) {
++      limits.put(group, group.defaultLimit());
++    }
++    if (spec == null || spec.isBlank()) {
++      return limits;
++    }
++    for (String entry : spec.split(",")) {
++      String[] parts = entry.split(":", 2);
++      if (parts.length != 2) {
++        logger.warn("Ignoring malformed slot limit entry '" + entry + "'");
++        continue;
++      }
++      String key = parts[0].trim().toLowerCase(Locale.ROOT);
++      AdGroup group = groupByConfigKey(key);
++      if (group == null) {
++        logger.warn("Ignoring slot limit for unknown ad group '" + key + "'");
++        continue;
++      }
++      try {
++        limits.put(group, Math.max(0, Integer.parseInt(parts[1].trim())));
++      } catch (NumberFormatException e) {
++        logger.warn("Ignoring non numeric slot limit for ad group " + group);
++      }
++    }
++    return limits;
++  }
++
++  private static AdGroup groupByConfigKey(String key) {
++    for (AdGroup group : AdGroup.values()) {
++      if (group.configKey().equals(key)) {
++        return group;
++      }
++    }
++    return null;
++  }
++
++  private static int readLimit(String variable, int fallback) {
++    String value = Optional.ofNullable(System.getenv(variable)).orElse("").trim();
++    try {
++      return Math.max(0, Integer.parseInt(value));
++    } catch (NumberFormatException e) {
++      logger.debug("environment vars: " + variable + " is unset, using " + fallback);
++      return fallback;
++    }
++  }
++
++  @Override
++  public String toString() {
++    StringJoiner groups = new StringJoiner(", ", "{", "}");
++    groupLimits.forEach(
++        (group, limit) -> groups.add(group.name() + group.categories() + "=" + limit));
++    return "slot limits "
++        + groups
++        + ", default "
++        + defaultSlotLimit
++        + ", max ads to serve "
++        + maxAdsToServe;
++  }
++}

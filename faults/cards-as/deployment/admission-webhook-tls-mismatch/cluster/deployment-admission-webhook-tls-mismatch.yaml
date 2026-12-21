@@ -1,0 +1,18 @@
+problem_id: deployment-admission-webhook-tls-mismatch
+category: deployment
+family: admission-webhook-tls-mismatch
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.admission_webhook_tls_mismatch
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: admission-webhook-tls-mismatch
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: admission_webhook_tls_mismatch
+  arg_source: targets

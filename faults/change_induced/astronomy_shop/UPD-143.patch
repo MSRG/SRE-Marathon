@@ -1,0 +1,51 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -48,6 +48,8 @@ public final class AdService {
+   @SuppressWarnings("FieldCanBeLocal")
+   private static final int MAX_ADS_TO_SERVE = 2;
+ 
++  private static final String RESPONSE_FALLBACK_SIGNATURE = "error: ad_eager_optional_fallback_cleared_builder";
++
+   private Server server;
+   private HealthStatusManager healthMgr;
+ 
+@@ -212,17 +214,37 @@ public final class AdService {
+           gct.doExecute();
+         }
+ 
+-        AdResponse reply = AdResponse.newBuilder().addAllAds(allAds).build();
++        AdResponse.Builder primaryReply = AdResponse.newBuilder().addAllAds(allAds);
++        AdResponse.Builder selectedReply =
++            Optional.of(primaryReply).orElse(prepareFallbackResponse(primaryReply));
++        AdResponse reply = selectedReply.build();
++        if (reply.equals(AdResponse.getDefaultInstance())) {
++          throw new IllegalStateException(RESPONSE_FALLBACK_SIGNATURE);
++        }
+         responseObserver.onNext(reply);
+         responseObserver.onCompleted();
+       } catch (StatusRuntimeException e) {
+         span.addEvent(
+             "Error", Attributes.of(AttributeKey.stringKey("exception.message"), e.getMessage()));
+         span.setStatus(StatusCode.ERROR);
+         logger.log(Level.WARN, "GetAds Failed with status {}", e.getStatus());
+         responseObserver.onError(e);
++      } catch (IllegalStateException e) {
++        span.recordException(e);
++        span.setStatus(StatusCode.ERROR);
++        logger.error(RESPONSE_FALLBACK_SIGNATURE, e);
++        responseObserver.onError(
++            Status.INTERNAL
++                .withDescription(RESPONSE_FALLBACK_SIGNATURE)
++                .withCause(e)
++                .asRuntimeException());
+       }
+     }
+   }
+ 
++  private static AdResponse.Builder prepareFallbackResponse(AdResponse.Builder primaryReply) {
++    primaryReply.clear();
++    return AdResponse.newBuilder();
++  }
++
+   private static final ImmutableListMultimap<String, Ad> adsMap = createAdsMap();

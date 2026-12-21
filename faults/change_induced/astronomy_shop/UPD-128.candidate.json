@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-128",
+  "historical_authoring_label": "UPD-274",
+  "title": "frontend: lazy product-description refactor leaks a generator into JSON",
+  "socc_subtype": "Backward code compatibility",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.product_description.shape",
+  "signature": "error: lazy product description escaped as an iterator object",
+  "signature_service": "frontend",
+  "why_it_breaks": "A lazy text-chunking refactor stores the generator itself in the Product description field. Next.js JSON serialization emits an object instead of customer-facing prose, breaking the product-detail response contract and downstream rendering.",
+  "trigger": "Any ordinary Locust product-detail or recommendation flow that calls ProductCatalogService.getProduct.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/services/ProductCatalog.service.ts",
+      "src/frontend/pages/api/products/[productId]/index.ts",
+      "src/frontend/pages/api/recommendations.ts"
+    ],
+    "producer": "ProductCatalogGateway returns description as a populated string",
+    "consumer": "product-detail and recommendation APIs JSON-serialize the service result",
+    "stock_value": "multi-word catalog descriptions become generator objects"
+  },
+  "affected_services": [
+    "frontend",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "lazy product description escaped as an iterator object",
+    "original_patch_sha256": "0ff922714086ab8136c57811d667669973f29348966b6f919367230de91ac1bd",
+    "original_candidate_sha256": "c0d85b4371a893de2f44b03d95ce4ae1cdf371227505192a70b2a5dd093659bc",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

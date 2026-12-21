@@ -1,0 +1,24 @@
+diff --git a/src/frontend/pages/api/products/[productId]/index.ts b/src/frontend/pages/api/products/[productId]/index.ts
+index eb62465..ecfd754 100644
+--- a/src/frontend/pages/api/products/[productId]/index.ts
++++ b/src/frontend/pages/api/products/[productId]/index.ts
+@@ -8,10 +8,19 @@ import ProductCatalogService from '../../../../services/ProductCatalog.service';
+ 
+ type TResponse = Product | Empty;
+ 
++const PRODUCT_ID = /^[A-Z]{10}$/;
++
+ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<TResponse>) => {
+   switch (method) {
+     case 'GET': {
+       const { productId = '', currencyCode = '' } = query;
++
++      // A crawler or a stale link spends a backend round trip to be told NOT_FOUND. Product ids are
++      // ten upper-case characters, so anything else can be answered here.
++      if (!PRODUCT_ID.test(productId as string)) {
++        throw new Error(`MalformedProductId: ${productId} is not a product id`);
++      }
++
+       const product = await ProductCatalogService.getProduct(productId as string, currencyCode as string);
+ 
+       return res.status(200).json(product);

@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-185",
+  "historical_authoring_label": "UPD-397",
+  "title": "product-reviews: display-role cleanup strips trailing character sets",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "review role suffix cleanup treated suffixes as a character set",
+  "signature": "error: review role suffix cleanup treated suffixes as a character set",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The display adapter passes three role suffix literals to str.rstrip as one string. Python interprets that argument as a set of trailing characters, not as suffix alternatives, so it shortens ordinary reviewer handles and over-strips role-tagged handles before putting the damaged identity into ProductReview.username.",
+  "trigger": "Any stock GetProductReviews request. The checked-in fixture has at least two damaged handles for every one of the ten products and 37 concrete rstrip-versus-removesuffix mismatches across its 50 rows.",
+  "premise_evidence": {
+    "source_files": [
+      "src/product-reviews/product_reviews_server.py",
+      "src/product-reviews/database.py",
+      "src/postgresql/init.sql"
+    ],
+    "producer": "fetch_product_reviews_from_db returns five seeded username rows for each stock product",
+    "consumer": "get_product_reviews writes display_username into the actual ProductReview.username protobuf field rendered by frontend",
+    "invariant": "each row compares the faulty rstrip output with an explicit removesuffix reference before logging",
+    "stock_value": "37 of 50 seeded rows differ, distributed across all ten products, so each exact event corresponds to a returned damaged username"
+  },
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "review role suffix cleanup treated suffixes as a character set",
+    "original_patch_sha256": "8097206aaa5afb28bffc6bbf4c43b7fecdbe93f888cb2d81d01857b24d61aeb2",
+    "original_candidate_sha256": "57f333acf9fbad5f20d0efa80fccce2a5559994661940a3bac095ec0b6639ad3",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,14 @@
+# UPD-73 (historical UPD-114) — ad: personalization sends legacy percent copy through a formatter.
+problem_id: patch-upd-73-ad-percent-format
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-73
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-73
+  anchors:
+    ad: "ad personalization cannot format legacy percent copy"

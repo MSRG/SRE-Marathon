@@ -1,0 +1,17 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-116-cart
+category: code-bug
+scope: code-patch
+sites:
+- z-a
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-116
+schedulable: true
+targets:
+- cart
+mechanism:
+  kind: code-patch
+  patch_id: UPD-116
+  anchors:
+    cart: app.cart.mutation_gate.release_count

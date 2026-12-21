@@ -1,0 +1,17 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-195-ad
+category: code-bug
+scope: code-patch
+sites:
+- z-a
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-195
+schedulable: true
+targets:
+- ad
+mechanism:
+  kind: code-patch
+  patch_id: UPD-195
+  anchors:
+    ad: ad disclosure expansion invalidated the active creative iterator

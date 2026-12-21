@@ -1,0 +1,19 @@
+problem_id: code-bug-ad-service-failure
+category: code-bug
+family: service-failure
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: otel.adFailure
+schedulable: true
+targets:
+- ad
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: flagd
+  adapter: sregym.generators.fault.inject_otel.OtelFaultInjector
+  feature_flag: adFailure
+  injected_variant: 'on'
+  recovery_variant: 'off'

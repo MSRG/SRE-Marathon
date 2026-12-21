@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-ob-lossy-dependency-frontend",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

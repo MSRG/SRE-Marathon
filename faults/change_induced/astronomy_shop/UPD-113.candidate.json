@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-113",
+  "historical_authoring_label": "UPD-330",
+  "title": "frontend: receipt line numbering decorates frozen checkout snapshots",
+  "socc_subtype": "Code change or buggy features",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.checkout_receipt.line_mutability",
+  "signature": "error: checkout line numbering attempted to decorate a frozen receipt snapshot",
+  "signature_service": "frontend",
+  "why_it_breaks": "An immutable receipt-snapshot feature freezes every hydrated line before a line-number decorator adds an enumerable property. Object.defineProperty throws on the first non-extensible line, converting every otherwise-successful checkout response into HTTP 500.",
+  "trigger": "Every ordinary Locust checkout response, which contains at least one order line.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/pages/api/checkout.ts",
+      "src/checkout/main.go",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "checkout_single creates one line and checkout_multi creates two to four before PlaceOrder",
+    "consumer": "the API freezes hydrated line objects and then defines lineNumber on each object",
+    "stock_value": "the first line deterministically raises TypeError on about 4.82 checkout calls/min, sustaining 5xx above 4/min"
+  },
+  "affected_services": [
+    "frontend",
+    "checkout",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "checkout line numbering attempted to decorate a frozen receipt snapshot",
+    "original_patch_sha256": "e59d8a7bb513c10364113b7e5d63438e07ec7e205e646cb530684cd54faf2b23",
+    "original_candidate_sha256": "291eede1166d1158dac5da31bf0217f19290b65a7a261fdd6ee96c175b9efe12",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

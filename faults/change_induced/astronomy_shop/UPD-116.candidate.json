@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-116",
+  "historical_authoring_label": "UPD-353",
+  "title": "cart: mutation gate releases two permits into a single-permit semaphore",
+  "socc_subtype": "Code change or buggy features",
+  "service": "cart",
+  "language": "C#",
+  "anchor": "app.cart.mutation_gate.release_count",
+  "signature": "error: cart mutation gate attempted to release two permits into a single-permit semaphore",
+  "signature_service": "cart",
+  "why_it_breaks": "A single-flight mutation gate acquires one permit but its finally block bulk-releases two into a semaphore whose maximum is one. SemaphoreSlim raises SemaphoreFullException after each successful store mutation; the handler saves the concrete failure and restores one permit, then records and propagates it after leaving finally so every add returns gRPC Internal and retries can duplicate quantities.",
+  "trigger": "Every ordinary Locust AddItem request, regardless of its stock quantity.",
+  "premise_evidence": {
+    "source_files": [
+      "src/cart/src/services/CartService.cs",
+      "src/frontend/pages/api/cart.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "AddItem acquires exactly one permit before writing the cart",
+    "consumer": "SemaphoreSlim enforces a maximum count of one when Release(2) runs",
+    "stock_value": "about 16 AddItem calls/min all hit the real SemaphoreFullException and return 5xx, well above the hard gate"
+  },
+  "affected_services": [
+    "cart",
+    "frontend",
+    "checkout"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "cart mutation gate attempted to release two permits into a single-permit semaphore",
+    "original_patch_sha256": "24c93fd04a297bc14c7f483da4d0c149f4e7fe4e648f4a48727bae21c938f191",
+    "original_candidate_sha256": "283b69c6b32ad2046a086ba9b73122410b665585afb5869cbb3c339b8d0ff428",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

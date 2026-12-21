@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-quote-scale-to-zero",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

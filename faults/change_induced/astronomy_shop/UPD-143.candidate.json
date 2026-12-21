@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-143",
+  "historical_authoring_label": "UPD-387",
+  "title": "ad: eager Optional fallback clears the selected response builder",
+  "socc_subtype": "Code change or buggy features",
+  "service": "ad",
+  "language": "Java",
+  "anchor": "ad_eager_optional_fallback_cleared_builder",
+  "signature": "error: ad_eager_optional_fallback_cleared_builder",
+  "signature_service": "ad",
+  "why_it_breaks": "A response fallback refactor uses Optional.orElse with a fallback method that clears the primary protobuf builder before preparing a default. Java evaluates the orElse argument eagerly even though the primary exists, so the selected builder is empty; after the real build consumer materializes the default response, the invariant raises and the handler returns a signed INTERNAL status.",
+  "trigger": "Every ordinary stock ad RPC reached through frontend /api/data, targeted or fallback.",
+  "premise_evidence": {
+    "source_files": [
+      "src/ad/src/main/java/oteldemo/AdService.java",
+      "src/frontend/gateways/rpc/Ad.gateway.ts",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "targeted and random branches populate allAds before the primary AdResponse.Builder is constructed",
+    "consumer": "selectedReply.build materializes the builder that responseObserver would deliver to the frontend",
+    "stock_value": "Optional.orElse always evaluates prepareFallbackResponse, which clears the same primary builder on every nonempty stock ad request; all approximately 9.26/min reach the signed INTERNAL path"
+  },
+  "affected_services": [
+    "ad",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "ad_eager_optional_fallback_cleared_builder",
+    "original_patch_sha256": "f54fc164b6c388004a68b7f03aa59fa323001a20b4b895a7549b04f21c5c5dcc",
+    "original_candidate_sha256": "90832051468e8df4e3b4d49e88de2f42842acf5f81a36c8f2d267f780b1ad2e7",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

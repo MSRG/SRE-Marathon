@@ -1,0 +1,40 @@
+{
+  "current_id": "UPD-156",
+  "historical_authoring_label": "UPD-404",
+  "title": "frontend: cart mutation response does not join asynchronous hydration",
+  "socc_subtype": "Code change or buggy features",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "frontend cart hydration completed before async items",
+  "signature": "error: frontend cart hydration completed before async items",
+  "signature_service": "frontend",
+  "why_it_breaks": "The POST handler now hydrates the cart it just mutated so its JSON contract matches GET. It preallocates the output and starts one asynchronous catalog lookup per stored line with forEach, but never joins those promises. The handler checks the real response slots in the same turn, finds each slot still sparse, logs every missing line, and throws before serializing an incomplete cart.",
+  "trigger": "Every stock POST /api/cart succeeds in AddItem, reads a cart containing at least the newly added line, and reaches asynchronous product hydration.",
+  "premise_evidence": [
+    {
+      "source": "src/frontend/pages/api/cart.ts",
+      "evidence": "GET already hydrates cart lines with ProductCatalogService and Promise.all, while POST currently returns the post-mutation CartGateway response directly."
+    },
+    {
+      "source": "src/frontend/services/ProductCatalog.service.ts",
+      "evidence": "getProduct is asynchronous and awaits catalog plus optional currency RPC work before producing the Product consumed by IProductCartItem."
+    },
+    {
+      "source": "src/load-generator/locustfile.py",
+      "evidence": "direct add, single checkout, and multi-item checkout all POST nonempty carts through this handler."
+    }
+  ],
+  "affected_services": [
+    "frontend",
+    "cart",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "frontend cart hydration completed before async items",
+    "original_patch_sha256": "3b80d74b16615f01f48286c4042bd7354334b8b0ec1a203f043358933391e1fd",
+    "original_candidate_sha256": "c9fd32cfb644f242dc395ccd7599a3fd35745c158ae5ebc11c99678df08e9e43",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

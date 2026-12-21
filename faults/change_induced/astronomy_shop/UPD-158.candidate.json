@@ -1,0 +1,41 @@
+{
+  "current_id": "UPD-158",
+  "historical_authoring_label": "UPD-405",
+  "title": "checkout: ready producers are stranded behind fan-in wait",
+  "socc_subtype": "Code change or buggy features",
+  "service": "checkout",
+  "language": "Go",
+  "anchor": "checkout parallel enrichment waited before draining results",
+  "signature": "error: checkout parallel enrichment waited before draining results",
+  "signature_service": "checkout",
+  "why_it_breaks": "The checkout now runs catalog lookup and currency conversion concurrently per real cart line, with indexed results feeding the existing OrderItem slice. A separate buffered readiness barrier first proves every worker completed its upstream RPCs and is entering the unbuffered result send. The coordinator then waits for all workers before receiving, creating a deterministic dependency cycle; only after that proof does the watchdog log the blocked coordinator and each producer, cancel them, and return an error before shipping and order assembly consume the items.",
+  "trigger": "Every stock single or multi-item checkout reaches prepOrderItems with at least one persisted cart line.",
+  "premise_evidence": [
+    {
+      "source": "src/checkout/main.go",
+      "evidence": "PlaceOrder calls prepOrderItems, then passes its ordered output to shipping-cost calculation and the final OrderResult pipeline."
+    },
+    {
+      "source": "src/product-catalog/main.go",
+      "evidence": "GetProduct supplies the price for each real cart product before checkout invokes Currency.Convert."
+    },
+    {
+      "source": "src/load-generator/locustfile.py",
+      "evidence": "checkout and checkout_multi persist one or multiple lines before posting every order; the readiness barrier and blocked-worker evidence scale with those actual lines."
+    }
+  ],
+  "affected_services": [
+    "checkout",
+    "frontend",
+    "product-catalog",
+    "currency"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "checkout parallel enrichment waited before draining results",
+    "original_patch_sha256": "a5d13ebfa8a1f218b9bb075a078adc9b115e559a77ddafd53e2b9cd1b2492280",
+    "original_candidate_sha256": "561f33a45e2d9a8aed2346895e7e815679b7ce35efdc0b21728574d20c94a214",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

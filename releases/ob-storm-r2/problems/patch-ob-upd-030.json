@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-ob-upd-030",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "cat_response = demo_pb2.ListProductsResponse.FromString(snapshot.read())"
+    ]
+  }
+}

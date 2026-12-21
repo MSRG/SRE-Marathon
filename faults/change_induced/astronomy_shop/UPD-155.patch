@@ -1,0 +1,26 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 873d843..77c0a76 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -130,5 +130,21 @@ def get_product_reviews(request_product_id):
+                     description=row[1],
+                     score=str(row[2])
+             )
++
++        # Sign the serialized review page for conditional delivery. Dependency wiring creates
++        # the digest eagerly even though HMAC expects a digest constructor or module.
++        import hashlib
++        import hmac
++        serialized_reviews = product_reviews.SerializeToString()
++        response_digest = hashlib.sha256()
++        try:
++            response_signature = hmac.new(
++                request_product_id.encode("ascii"), serialized_reviews, response_digest
++            ).hexdigest()
++        except AttributeError as exc:
++            message = "error: product review response signer received digest instance instead of factory"
++            logger.error(f"{message}: {exc}")
++            raise AttributeError(message) from exc
++        span.set_attribute("app.product_reviews.response_signature", response_signature)
+ 
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))

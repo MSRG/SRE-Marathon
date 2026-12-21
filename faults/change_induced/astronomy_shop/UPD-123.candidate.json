@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-123",
+  "historical_authoring_label": "UPD-352",
+  "title": "frontend: recommendation batch adapter destructures a unary response as an array",
+  "socc_subtype": "Backward code compatibility",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.recommendation_batch.response_shape",
+  "signature": "error: recommendation batch adapter expected an iterable response envelope",
+  "signature_service": "frontend",
+  "why_it_breaks": "A batched-response adapter lands while RecommendationService still returns one protobuf object. Destructuring that non-iterable unary object throws TypeError in the gRPC callback, rejects the gateway promise, and makes every recommendation API request return 500.",
+  "trigger": "Any ordinary Locust GET /api/recommendations.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/gateways/rpc/Recommendations.gateway.ts",
+      "src/frontend/pages/api/recommendations.ts",
+      "src/recommendation/recommendation_server.py"
+    ],
+    "producer": "the generated unary client callback supplies one ListRecommendationsResponse object",
+    "consumer": "the new batch adapter attempts array destructuring before resolving the gateway promise",
+    "stock_value": "8.84 recommendation requests/min each reject with the named TypeError, sustaining 5xx above 4/min"
+  },
+  "affected_services": [
+    "frontend",
+    "recommendation"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation batch adapter expected an iterable response envelope",
+    "original_patch_sha256": "325282eab08f794fe9b3f466650de2007ddc4f9ea91881a0d157cd867f7c62dd",
+    "original_candidate_sha256": "f3eb598758689762929ac87b11b9eef5ba29e9a693d3f6e737bef3fb6b2e489b",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

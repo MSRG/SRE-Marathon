@@ -1,0 +1,51 @@
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+index 9854531..ccdc30a 100644
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -3,10 +3,20 @@
+ 
+ import ProductCatalogGateway from '../gateways/rpc/ProductCatalog.gateway';
+ import CurrencyGateway from '../gateways/rpc/Currency.gateway';
+-import { Money } from '../protos/demo';
++import { Money, Product } from '../protos/demo';
+ 
+ const defaultCurrencyCode = 'USD';
+ 
++const appendImageCacheVersion = (product: Product): Product => {
++  try {
++    const picture = new URL(product.picture);
++    picture.searchParams.set('v', product.id);
++    return { ...product, picture: picture.toString() };
++  } catch {
++    throw new TypeError('catalog image cache buster cannot version a relative picture URL');
++  }
++};
++
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+     return !!currencyCode && currencyCode !== defaultCurrencyCode
+@@ -20,20 +30,20 @@ const ProductCatalogService = () => ({
+       productList.map(async product => {
+         const priceUsd = await this.getProductPrice(product.priceUsd!, currencyCode);
+ 
+-        return {
++        return appendImageCacheVersion({
+           ...product,
+           priceUsd,
+-        };
++        });
+       })
+     );
+   },
+   async getProduct(id: string, currencyCode = 'USD') {
+     const product = await ProductCatalogGateway.getProduct(id);
+ 
+-    return {
++    return appendImageCacheVersion({
+       ...product,
+       priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
+-    };
++    });
+   },
+ });
+ 

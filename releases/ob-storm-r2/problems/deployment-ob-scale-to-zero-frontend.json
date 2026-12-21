@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-ob-scale-to-zero-frontend",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

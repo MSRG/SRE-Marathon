@@ -1,0 +1,40 @@
+{
+  "current_id": "UPD-164",
+  "historical_authoring_label": "UPD-407",
+  "title": "currency: reusable formatter leaks audit state into response code",
+  "socc_subtype": "Code change or buggy features",
+  "service": "currency",
+  "language": "C++",
+  "anchor": "currency formatter state leaked into response code",
+  "signature": "error: currency formatter state leaked into response code",
+  "signature_service": "currency",
+  "why_it_breaks": "Convert reuses one thread-local stream to avoid allocations while formatting a provenance label and the outgoing currency code. The stream is not cleared between phases, so even the first successful conversion writes an audit prefix plus the ISO code into Money.currency_code. The equality invariant observes the concrete response corruption, records an error, and returns INTERNAL before checkout consumes a non-ISO Money value.",
+  "trigger": "Every stock checkout invokes Currency.Convert for product prices and shipping cost with valid source and destination codes.",
+  "premise_evidence": [
+    {
+      "source": "src/currency/src/server.cpp",
+      "evidence": "CurrencyService::Convert computes the numeric result, sets response.currency_code from request.to_code, and returns that Money over gRPC."
+    },
+    {
+      "source": "src/checkout/main.go",
+      "evidence": "prepOrderItems converts every cart-line price and PlaceOrder separately converts the shipping quote before assembling the order total."
+    },
+    {
+      "source": "pb/demo.proto",
+      "evidence": "Money.currency_code is the scalar ISO-code contract shared by currency and checkout."
+    }
+  ],
+  "affected_services": [
+    "currency",
+    "checkout",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "currency formatter state leaked into response code",
+    "original_patch_sha256": "70acc18a3ccf19f08e567fc4acbb53e8d44398d13dabed9415d8d1c2b0162b1b",
+    "original_candidate_sha256": "dc3d7361ae5c3099c8c4c569e4776bb9cc84834f15a99b6d7d5ec199ee4838a2",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

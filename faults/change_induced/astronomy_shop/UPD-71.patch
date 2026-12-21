@@ -1,0 +1,38 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..1e5e433 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -2,6 +2,7 @@
+ # Python
+ import os
+ import random
++import uuid
+ from concurrent import futures
+ # Pip
+ import grpc
+@@ -39,7 +40,25 @@ ranker = PersonalizedRanker()
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         prod_list = get_product_list(request.product_ids, request.user_id)
++
++        # Split requests into stable ranking experiments using the short correlation token
++        # forwarded from the caller's user identifier.
++        correlation_id = request.user_id[:8]
++        try:
++            experiment_id = uuid.UUID(correlation_id)
++        except ValueError as exc:
++            message = (
++                "recommendation experiment cannot parse truncated correlation id as UUID: "
++                f"{correlation_id}"
++            )
++            logger.error(message)
++            raise ValueError(message) from exc
++
++        experiment_bucket = experiment_id.int % 2
++        if experiment_bucket == 1:
++            prod_list = list(reversed(prod_list))
+         span = trace.get_current_span()
++        span.set_attribute("app.recommendation.experiment_bucket", experiment_bucket)
+         span.set_attribute("app.products_recommended.count", len(prod_list))
+         span.set_attribute("app.recommendation.model", "two_tower")
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")

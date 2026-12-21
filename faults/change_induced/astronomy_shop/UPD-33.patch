@@ -1,0 +1,14 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+index ed389af..8d8e234 100644
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -18,6 +18,9 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+ 
+     let httpStatus = 200;
+     try {
++      // Customer complaints arrive without enough detail to reproduce them, so the whole request
++      // goes on the span and support can read it back from the trace.
++      span.setAttribute('http.request.detail', JSON.stringify(request));
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

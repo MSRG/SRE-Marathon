@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-144",
+  "historical_authoring_label": "UPD-277",
+  "title": "product-reviews: streaming cursor is released before result materialization",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "product review stream closed before rows were materialized",
+  "signature": "error: product review stream closed before rows were materialized",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The streaming-query refactor executes the real parameterized query, then closes its cursor before fetchall materializes the rows. psycopg2 detects the closed cursor and raises InterfaceError on the hot read path.",
+  "trigger": "Any stock GetProductReviews request for a catalog product.",
+  "premise_evidence": [
+    {
+      "source": "src/product-reviews/database.py",
+      "evidence": "fetch_product_reviews_from_db executes and materializes review rows within the cursor context."
+    },
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews synchronously consumes those rows before it can build the protobuf response."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend",
+    "postgresql"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review stream closed before rows were materialized",
+    "original_patch_sha256": "30c305fc99634283634f5f1a72766ded8d992154880b6724f0ebf3e50fa6ac71",
+    "original_candidate_sha256": "25d1788b7efbe92ce3c7b9aeb0b7dc781bd3576d5f7b0900259b27c25fa2f069",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

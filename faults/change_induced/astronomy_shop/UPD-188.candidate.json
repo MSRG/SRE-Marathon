@@ -1,0 +1,42 @@
+{
+  "current_id": "UPD-188",
+  "historical_authoring_label": "UPD-348",
+  "title": "recommendation: privacy projection v2 compacts features before the user-tower schema migration",
+  "socc_subtype": "Code change or buggy features",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "recommendation privacy projection erased signed user features",
+  "signature": "error: recommendation privacy projection erased signed user features",
+  "signature_service": "recommendation",
+  "why_it_breaks": "The privacy adapter removes negative preference components instead of preserving the fixed-position feature schema. The deployed v1 user tower expects 32 features, so its native matrix product rejects the compacted vector. The existing RPC exception handler falls back to catalog recommendations.",
+  "trigger": "Run a stock recommendation request for a cold-start user whose generated normal-distribution features contain negative values.",
+  "premise_evidence": "FeatureStore generates fixed-length 32-component signed feature vectors; TwoTowerModel.user_w1 has 32 rows. Dropping negative components shortens and shifts the input, producing a native shape mismatch in encode_user before recommendation inference. recommendation_server.py catches that exception and reports ML fallback.",
+  "affected_services": [
+    "recommendation",
+    "frontend"
+  ],
+  "event_logging_revision": {
+    "reason": "Report the request-level contract defect once, rather than once per unit, feature, or affected output row.",
+    "functional_defect_changed": false,
+    "original_patch_sha256": "596905bd7cac22440d37c17f9a4132cd6cd4bdeda135e60b0c3b149926cee91e",
+    "original_candidate_sha256": "394d31102be28dbc9863c76b548accfb098df761a18e3c5dadd1a4cdcb2d1202"
+  },
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation privacy projection erased signed user features",
+    "original_patch_sha256": "596905bd7cac22440d37c17f9a4132cd6cd4bdeda135e60b0c3b149926cee91e",
+    "original_candidate_sha256": "394d31102be28dbc9863c76b548accfb098df761a18e3c5dadd1a4cdcb2d1202",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  },
+  "payload_revision": {
+    "reason": "The original privacy clipping silently changed rankings and measured strict L3 9.6/min, below the unchanged 10/min gate. Privacy projection v2 now omits negative preferences without retaining their fixed feature positions. The v1 user tower receives a shorter vector and its native NumPy matrix product fails; the existing RPC handler reports the ML failure and falls back. The explicit diagnostic remains one per request; logging loops, traffic, and qualification gates are unchanged.",
+    "functional_defect_changed": true,
+    "original_patch_sha256": "cbd2914c76c3d1c43643487561e29e31d844eda310cba697c525739a70b5e634",
+    "original_candidate_sha256": "a52a1ed63b839dae8c22963a7068e25fa1c0f2885fee23de6ed2308975306d53",
+    "prior_attempt": "20260917T104729Z",
+    "prior_strict_L3_events_per_minute": 9.6,
+    "additional_logging_calls": 0,
+    "traffic_and_gate_changed": false
+  }
+}

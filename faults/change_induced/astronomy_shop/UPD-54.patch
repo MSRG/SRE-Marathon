@@ -1,0 +1,16 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+index ed389af..7f6866a 100644
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -18,6 +18,11 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+ 
+     let httpStatus = 200;
+     try {
++      // API telemetry is enabled only for clients that request the canonical JSON media type.
++      const acceptedMediaType = request.headers.accept ?? '';
++      if (acceptedMediaType !== 'application/json') {
++        throw new TypeError('frontend request does not accept application/json');
++      }
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

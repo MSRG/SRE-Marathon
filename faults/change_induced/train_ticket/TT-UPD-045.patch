@@ -1,0 +1,24 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/resources/application.yml b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+--- a/train-ticket/ts-gateway-service/src/main/resources/application.yml
++++ b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+@@ -1,5 +1,6 @@
+ # HTTP Server
+ server:
++  address: 127.0.0.1
+   port: 18888  # HTTP (Tomcat) port
+ 
+ spring:
+diff --git a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
+--- a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
++++ b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
+@@ -812,8 +812,8 @@
+               cpu: 500m
+               memory: 2000Mi
+           readinessProbe:
+-            tcpSocket:
+-              port: 18888
++            exec:
++              command: ["/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/18888"]
+             initialDelaySeconds: 60
+             periodSeconds: 10
+             timeoutSeconds: 5

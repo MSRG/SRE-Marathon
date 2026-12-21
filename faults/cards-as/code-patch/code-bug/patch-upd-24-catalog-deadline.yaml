@@ -1,0 +1,14 @@
+# UPD-24 — frontend: a deadline written as a duration.
+problem_id: patch-upd-24-catalog-deadline
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-24
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-24
+  anchors:
+    frontend: "PRODUCT_CATALOG_DEADLINE_MS"

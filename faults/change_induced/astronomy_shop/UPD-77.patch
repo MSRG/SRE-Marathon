@@ -1,0 +1,57 @@
+diff --git a/src/frontend/services/ProductCatalog.service.ts b/src/frontend/services/ProductCatalog.service.ts
+index 9854531..963c608 100644
+--- a/src/frontend/services/ProductCatalog.service.ts
++++ b/src/frontend/services/ProductCatalog.service.ts
+@@ -3,10 +3,26 @@
+ 
+ import ProductCatalogGateway from '../gateways/rpc/ProductCatalog.gateway';
+ import CurrencyGateway from '../gateways/rpc/Currency.gateway';
+-import { Money } from '../protos/demo';
++import { Money, Product } from '../protos/demo';
+ 
+ const defaultCurrencyCode = 'USD';
+ 
++const applyLocalizedDescriptionPreview = (product: Product): Product => {
++  const locale = product.categories[0] ?? 'en';
++  try {
++    const segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
++    const preview = Array.from(segmenter.segment(product.description))
++      .filter(segment => segment.isWordLike)
++      .slice(0, 24)
++      .map(segment => segment.segment)
++      .join(' ');
++
++    return { ...product, description: `${preview}…` };
++  } catch {
++    throw new RangeError(`catalog description preview cannot use category ${locale} as locale`);
++  }
++};
++
+ const ProductCatalogService = () => ({
+   async getProductPrice(price: Money, currencyCode: string) {
+     return !!currencyCode && currencyCode !== defaultCurrencyCode
+@@ -20,20 +36,20 @@ const ProductCatalogService = () => ({
+       productList.map(async product => {
+         const priceUsd = await this.getProductPrice(product.priceUsd!, currencyCode);
+ 
+-        return {
++        return applyLocalizedDescriptionPreview({
+           ...product,
+           priceUsd,
+-        };
++        });
+       })
+     );
+   },
+   async getProduct(id: string, currencyCode = 'USD') {
+     const product = await ProductCatalogGateway.getProduct(id);
+ 
+-    return {
++    return applyLocalizedDescriptionPreview({
+       ...product,
+       priceUsd: await this.getProductPrice(product.priceUsd!, currencyCode),
+-    };
++    });
+   },
+ });
+ 

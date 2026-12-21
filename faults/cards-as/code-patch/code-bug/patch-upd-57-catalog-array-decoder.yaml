@@ -1,0 +1,14 @@
+# UPD-57 — product-catalog: the array decoder lands before the column migration.
+problem_id: patch-upd-57-catalog-array-decoder
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-57
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-57
+  anchors:
+    product-catalog: "catalog categories column is not a text array"

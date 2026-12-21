@@ -1,0 +1,18 @@
+problem_id: configuration-frontend-wrong-service-selector
+category: configuration
+family: wrong-service-selector
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.wrong_service_selector
+schedulable: true
+targets:
+- frontend
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: wrong_service_selector
+  arg_source: targets

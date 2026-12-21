@@ -1,0 +1,27 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 845201e..8175865 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -131,6 +131,22 @@ def get_product_reviews(request_product_id):
+                     score=str(row[2])
+             )
+ 
++        # Add the number of reviews in the same star bucket to each card.
++        score_histogram = {score: 0 for score in range(1, 6)}
++        try:
++            for review in product_reviews.product_reviews:
++                score_histogram[review.score] += 1
++        except KeyError as exc:
++            message = "review histogram cannot index numeric buckets with serialized score"
++            logger.error(message)
++            raise KeyError(message) from exc
++
++        for review in product_reviews.product_reviews:
++            score = int(float(review.score))
++            review.description = (
++                f"[{score_histogram[score]} reviews near {score} stars] {review.description}"
++            )
++
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))
+ 
+         # Collect metrics for this service

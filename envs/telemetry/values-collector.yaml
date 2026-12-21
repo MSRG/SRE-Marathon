@@ -1,0 +1,293 @@
+fullnameOverride: otel-agent-collector
+mode: deployment
+replicaCount: 1
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+  tag: 0.156.0
+
+# Keep processor type names as the collector image expects them (k8s_attributes).
+rewriteDeprecatedComponentNames: false
+
+config:
+  connectors:
+    span_metrics:
+      namespace: traces.span.metrics
+      histogram:
+        unit: ms
+        explicit:
+          buckets: [10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2s, 5s, 10s]
+      dimensions:
+        - name: k8s.namespace.name
+      exclude_dimensions:
+        - collector.instance.id
+      resource_metrics_key_attributes:
+        - service.name
+        - k8s.namespace.name
+        - telemetry.sdk.language
+        - telemetry.sdk.name
+      aggregation_cardinality_limit: 5000
+      metrics_flush_interval: 15s
+      metrics_expiration: 10m
+      series_expiration: 10m
+
+  receivers:
+    jaeger: null
+    prometheus: null
+    zipkin: null
+    otlp:
+      protocols:
+        grpc:
+          endpoint: ${env:MY_POD_IP}:4317
+        http:
+          endpoint: ${env:MY_POD_IP}:4318
+
+  processors:
+    filter/site-apps:
+      error_mode: ignore
+      traces:
+        span:
+          - resource.attributes["k8s.namespace.name"] != "astronomy-shop-a" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-a-dr" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b-dr" and resource.attributes["k8s.namespace.name"] != "online-boutique-a" and resource.attributes["k8s.namespace.name"] != "train-ticket-b" and resource.attributes["k8s.namespace.name"] != "online-boutique-b" and resource.attributes["k8s.namespace.name"] != "train-ticket-a"
+      metrics:
+        metric:
+          - resource.attributes["k8s.namespace.name"] != "astronomy-shop-a" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-a-dr" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b-dr" and resource.attributes["k8s.namespace.name"] != "online-boutique-a" and resource.attributes["k8s.namespace.name"] != "train-ticket-b" and resource.attributes["k8s.namespace.name"] != "online-boutique-b" and resource.attributes["k8s.namespace.name"] != "train-ticket-a"
+      logs:
+        log_record:
+          - resource.attributes["k8s.namespace.name"] != "astronomy-shop-a" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-a-dr" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b" and resource.attributes["k8s.namespace.name"] != "astronomy-shop-b-dr" and resource.attributes["k8s.namespace.name"] != "online-boutique-a" and resource.attributes["k8s.namespace.name"] != "train-ticket-b" and resource.attributes["k8s.namespace.name"] != "online-boutique-b" and resource.attributes["k8s.namespace.name"] != "train-ticket-a"
+    # One namespaced processor per site stack so Role/RoleBinding RBAC stays sufficient
+    # (filter.namespace is single-valued; k8s.node.name comes from pod.spec.nodeName).
+    k8s_attributes/astronomy-shop-a:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: astronomy-shop-a
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    k8s_attributes/astronomy-shop-a-dr:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: astronomy-shop-a-dr
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    k8s_attributes/astronomy-shop-b:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: astronomy-shop-b
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    k8s_attributes/astronomy-shop-b-dr:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: astronomy-shop-b-dr
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    k8s_attributes/online-boutique-a:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: online-boutique-a
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    k8s_attributes/train-ticket-b:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: train-ticket-b
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    k8s_attributes/online-boutique-b:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: online-boutique-b
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    k8s_attributes/train-ticket-a:
+      auth_type: serviceAccount
+      passthrough: false
+      filter:
+        namespace: train-ticket-a
+      extract:
+        metadata:
+          - k8s.node.name
+          - k8s.pod.name
+      pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: k8s.pod.uid
+    transform/application-cardinality:
+      error_mode: ignore
+      metric_statements:
+        - context: datapoint
+          statements:
+            - delete_key(attributes, "userId")
+            - delete_key(attributes, "user_id")
+            - delete_key(attributes, "orderId")
+            - delete_key(attributes, "order_id")
+            - delete_key(attributes, "productId")
+            - delete_key(attributes, "product_id")
+            - delete_key(attributes, "traceId")
+            - delete_key(attributes, "trace_id")
+    memory_limiter:
+      check_interval: 5s
+      limit_percentage: 80
+      spike_limit_percentage: 20
+    batch: {}
+
+  exporters:
+    debug: null
+    prometheus:
+      endpoint: ${env:MY_POD_IP}:8889
+      resource_to_telemetry_conversion:
+        enabled: true
+    otlp_http/loki:
+      endpoint: http://loki-gateway.observe-agent.svc.cluster.local/otlp
+    otlp_grpc/jaeger:
+      endpoint: jaeger-collector.observe-agent.svc.cluster.local:4317
+      tls:
+        insecure: true
+
+  service:
+    extensions:
+      - health_check
+    pipelines:
+      metrics:
+        receivers:
+          - otlp
+          - span_metrics
+        processors:
+          - memory_limiter
+          - filter/site-apps
+          - transform/application-cardinality
+          - k8s_attributes/astronomy-shop-a
+          - k8s_attributes/astronomy-shop-a-dr
+          - k8s_attributes/astronomy-shop-b
+          - k8s_attributes/astronomy-shop-b-dr
+          - k8s_attributes/online-boutique-a
+          - k8s_attributes/train-ticket-b
+          - k8s_attributes/online-boutique-b
+          - k8s_attributes/train-ticket-a
+          - batch
+        exporters:
+          - prometheus
+      logs:
+        receivers:
+          - otlp
+        processors:
+          - memory_limiter
+          - filter/site-apps
+          - k8s_attributes/astronomy-shop-a
+          - k8s_attributes/astronomy-shop-a-dr
+          - k8s_attributes/astronomy-shop-b
+          - k8s_attributes/astronomy-shop-b-dr
+          - k8s_attributes/online-boutique-a
+          - k8s_attributes/train-ticket-b
+          - k8s_attributes/online-boutique-b
+          - k8s_attributes/train-ticket-a
+          - batch
+        exporters:
+          - otlp_http/loki
+      traces:
+        receivers:
+          - otlp
+        processors:
+          - memory_limiter
+          - filter/site-apps
+          - k8s_attributes/astronomy-shop-a
+          - k8s_attributes/astronomy-shop-a-dr
+          - k8s_attributes/astronomy-shop-b
+          - k8s_attributes/astronomy-shop-b-dr
+          - k8s_attributes/online-boutique-a
+          - k8s_attributes/train-ticket-b
+          - k8s_attributes/online-boutique-b
+          - k8s_attributes/train-ticket-a
+          - batch
+        exporters:
+          - otlp_grpc/jaeger
+          - span_metrics
+
+ports:
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+  metrics:
+    enabled: true
+    containerPort: 8889
+    servicePort: 8889
+    protocol: TCP
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+extraManifests: []

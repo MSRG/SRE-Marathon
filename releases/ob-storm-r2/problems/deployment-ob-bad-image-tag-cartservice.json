@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-ob-bad-image-tag-cartservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

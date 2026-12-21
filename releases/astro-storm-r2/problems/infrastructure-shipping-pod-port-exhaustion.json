@@ -1,0 +1,6 @@
+{
+  "problem_id": "infrastructure-shipping-pod-port-exhaustion",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

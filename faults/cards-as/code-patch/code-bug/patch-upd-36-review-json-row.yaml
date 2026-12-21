@@ -1,0 +1,14 @@
+# UPD-36 — product-reviews: a database row that standard JSON cannot carry.
+problem_id: patch-upd-36-review-json-row
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-36
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-36
+  anchors:
+    product-reviews: "app.product_reviews.record"

@@ -1,0 +1,14 @@
+# UPD-42 — product-reviews: a fourth column is read before the query returns it.
+problem_id: patch-upd-42-review-fourth-column
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-42
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-42
+  anchors:
+    product-reviews: "app.product_reviews.reviewed_at"

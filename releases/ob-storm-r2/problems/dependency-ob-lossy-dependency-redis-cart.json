@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-ob-lossy-dependency-redis-cart",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

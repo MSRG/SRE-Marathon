@@ -1,0 +1,6 @@
+{
+  "problem_id": "configuration-tt-wrong-dns-policy-ts-seat-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

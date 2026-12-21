@@ -1,0 +1,28 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -2,5 +2,6 @@
+ // SPDX-License-Identifier: Apache-2.0
+ using System.Diagnostics;
++using System.Linq;
+ using System.Threading.Tasks;
+ using System;
+ using Grpc.Core;
+@@ -54,6 +55,17 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         try
+         {
+             var cart = await _cartStore.GetCartAsync(request.UserId);
++            // Project one page for the new streaming-cart response. The stop index is
++            // accidentally treated as an exclusive count, dropping the final line.
++            var visibleItems = cart.Items.Take(Math.Max(0, cart.Items.Count - 1)).ToList();
++            if (visibleItems.Count != cart.Items.Count)
++            {
++                const string signature = "error: cart page projection dropped the final stored line";
++                Console.Error.WriteLine(signature);
++                throw new RpcException(new Status(StatusCode.Internal, signature));
++            }
++            cart.Items.Clear();
++            cart.Items.Add(visibleItems);
+             var totalCart = 0;
+             foreach (var item in cart.Items)
+             {

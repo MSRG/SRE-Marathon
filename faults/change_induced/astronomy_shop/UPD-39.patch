@@ -1,0 +1,46 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..248430d 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -25,12 +25,25 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+         _featureFlagHelper = featureFlagService;
+     }
+ 
++    private static string GetTenantId(string userId)
++    {
++        // Cart ids are moving to <tenant>:<user>. Keep the tenant on each span while both formats
++        // are served so the migration can be audited.
++        var separator = userId.IndexOf(':');
++        if (separator < 0)
++        {
++            throw new FormatException($"cart user id has no tenant prefix: {userId}");
++        }
++        return userId[..separator];
++    }
++
+     public override async Task<Empty> AddItem(AddItemRequest request, ServerCallContext context)
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
+         activity?.SetTag("app.product.id", request.Item.ProductId);
+         activity?.SetTag("app.product.quantity", request.Item.Quantity);
++        activity?.SetTag("app.cart.tenant.id", GetTenantId(request.UserId));
+ 
+         try
+         {
+@@ -50,6 +63,7 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
++        activity?.SetTag("app.cart.tenant.id", GetTenantId(request.UserId));
+         activity?.AddEvent(new("Fetch cart"));
+ 
+         try
+@@ -76,6 +90,7 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+     {
+         var activity = Activity.Current;
+         activity?.SetTag("app.user.id", request.UserId);
++        activity?.SetTag("app.cart.tenant.id", GetTenantId(request.UserId));
+         activity?.AddEvent(new("Empty cart"));
+ 
+         try

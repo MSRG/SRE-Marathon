@@ -1,0 +1,21 @@
+# Travel under a memory limit below its JVM's footprint: the forced rollout OOMKills, the trips list answers 503.
+# Measured live on kind: inject -> red after 10 s, green after 235 s.
+problem_id: configuration-tt-memory-limit-too-small-ts-travel-service
+category: configuration
+family: memory-limit-too-small
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.memory_limit_too_small
+schedulable: true
+targets:
+- ts-travel-service
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: memory_limit_too_small
+  arg_source: targets

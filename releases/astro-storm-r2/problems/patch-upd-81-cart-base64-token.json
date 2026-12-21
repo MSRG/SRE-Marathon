@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-81-cart-base64-token",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);"
+    ]
+  }
+}

@@ -1,0 +1,99 @@
+diff --git a/src/shipping/README.md b/src/shipping/README.md
+index 915a78a..1b532af 100644
+--- a/src/shipping/README.md
++++ b/src/shipping/README.md
+@@ -21,3 +21,17 @@ docker compose build shipping
+ ```sh
+ cargo test
+ ```
++
++## Destination surcharges
++
++Quotes carry a destination surcharge on top of the base rate returned by the quote service.
++Rates come from `SHIPPING_SURCHARGE_TABLE`, a comma-separated `CODE:PERCENT` list; the built-in
++table is used when the variable is unset and matches the published rate card.
++
++```
++SHIPPING_SURCHARGE_TABLE=US:0,CA:12,MX:15,GB:22,DE:22,FR:22,JP:28,AU:31
++```
++
++A destination with no entry is **not** quoted at the domestic rate — a quote we cannot honour is
++worse than refusing to quote — so `/get-quote` fails with `FAILED_PRECONDITION` and logs
++`UnknownShippingDestination`.
+diff --git a/src/shipping/src/shipping_service.rs b/src/shipping/src/shipping_service.rs
+index 4f77da9..1e2b8eb 100644
+--- a/src/shipping/src/shipping_service.rs
++++ b/src/shipping/src/shipping_service.rs
+@@ -18,8 +18,13 @@ const NANOS_MULTIPLE: u32 = 10000000u32;
+ #[post("/get-quote")]
+ pub async fn get_quote(req: web::Json<GetQuoteRequest>) -> impl Responder {
+     let itemct: u32 = req.items.iter().map(|item| item.quantity as u32).sum();
++    let country = req
++        .address
++        .as_ref()
++        .map(|address| address.country.clone())
++        .unwrap_or_else(|| "US".to_string());
+ 
+-    let quote = match create_quote_from_count(itemct).await {
++    let quote = match create_quote_from_count(itemct, &country).await {
+         Ok(q) => q,
+         Err(e) => {
+             return HttpResponse::InternalServerError().body(format!("Failed to get quote: {}", e));
+diff --git a/src/shipping/src/shipping_service/quote.rs b/src/shipping/src/shipping_service/quote.rs
+index 57394a3..4789ac7 100644
+--- a/src/shipping/src/shipping_service/quote.rs
++++ b/src/shipping/src/shipping_service/quote.rs
+@@ -12,7 +12,44 @@ use tracing::info;
+ 
+ use super::shipping_types::Quote;
+ 
+-pub async fn create_quote_from_count(count: u32) -> Result<Quote, tonic::Status> {
++/// Destination surcharges, as a percentage added to the base quote.
++///
++/// Shipping outside the domestic network costs more, and until now every destination was quoted at
++/// the domestic rate. The table is loaded from `SHIPPING_SURCHARGE_TABLE` so that rates can be
++/// revised without a release; the built-in table below is the fallback and matches the rate card.
++const DEFAULT_SURCHARGE_TABLE: &str = "US:0,CA:12,MX:15,GB:22,DE:22,FR:22,JP:28,AU:31";
++
++fn surcharge_table() -> HashMap<String, f64> {
++    env::var("SHIPPING_SURCHARGE_TABLE")
++        .unwrap_or_else(|_| DEFAULT_SURCHARGE_TABLE.to_string())
++        .split(',')
++        .filter_map(|entry| {
++            let (code, percent) = entry.trim().split_once(':')?;
++            Some((code.trim().to_string(), percent.trim().parse::<f64>().ok()?))
++        })
++        .collect()
++}
++
++/// The surcharge for a destination, or an error when the rate card does not cover it.
++///
++/// A destination we have no rate for must not be quoted at the domestic rate -- that is a quote we
++/// cannot honour, and it is worse than refusing to quote at all.
++fn surcharge_for(country: &str) -> Result<f64, tonic::Status> {
++    surcharge_table().get(country).copied().ok_or_else(|| {
++        tracing::error!(
++            name = "UnknownShippingDestination",
++            country = country,
++            message = "refusing to quote: no rate card entry for destination"
++        );
++        tonic::Status::failed_precondition(format!(
++            "refusing to quote: no rate card entry for destination {country}"
++        ))
++    })
++}
++
++pub async fn create_quote_from_count(count: u32, country: &str) -> Result<Quote, tonic::Status> {
++    let surcharge = surcharge_for(country)?;
++
+     let f = match request_quote(count).await {
+         Ok(float) => float,
+         Err(err) => {
+@@ -20,6 +57,7 @@ pub async fn create_quote_from_count(count: u32) -> Result<Quote, tonic::Status>
+             return Err(tonic::Status::unknown(msg));
+         }
+     };
++    let f = f * (1.0 + surcharge / 100.0);
+ 
+     let meter = global::meter("otel_demo.shipping.quote");
+     let counter = meter.u64_counter("app.shipping.items_count").build();

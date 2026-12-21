@@ -1,0 +1,18 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-197-product-reviews
+category: code-bug
+scope: code-patch
+sites:
+- z-a
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-197
+schedulable: true
+targets:
+- product-reviews
+mechanism:
+  kind: code-patch
+  patch_id: UPD-197
+  anchors:
+    product-reviews: review pseudonymization emitted a full digest as the display
+      name

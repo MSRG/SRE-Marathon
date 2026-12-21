@@ -1,0 +1,184 @@
+default:
+  replicas: 1
+
+prometheus:
+  enabled: false
+
+grafana:
+  enabled: false
+
+opentelemetry-collector:
+  enabled: false
+
+jaeger:
+  enabled: false
+
+opensearch:
+  enabled: false
+
+components:
+  # The .NET accounting worker settles around 117Mi with instrumentation enabled. The chart's
+  # 120Mi limit leaves no operating headroom and fires ContainerMemoryNearLimit at baseline.
+  accounting:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 60Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+  # The two JVM services do not fit the chart's 300Mi default once the OpenTelemetry Java agent is
+  # loaded, and they crash-loop on OOM. A crash-looping ad service alone puts the frontend's error
+  # rate above the HighRequestErrorRate threshold, which would leave the rule pack firing before any
+  # fault is injected.
+  ad:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+  fraud-detection:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 150Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+  cart:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+  checkout:
+    # The chart's 20Mi limit leaves ~4Mi over its 16MiB GOMEMLIMIT; with the OTLP metrics
+    # reader the working set reached 96% of it. 48Mi / 40MiB keeps the same 8Mi non-heap margin.
+    envOverrides:
+      - name: GOMEMLIMIT
+        value: 40MiB
+    resources:
+      requests:
+        cpu: 10m
+        memory: 10Mi
+      limits:
+        cpu: 500m
+        memory: 48Mi
+  currency:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 10Mi
+      limits:
+        cpu: 500m
+  email:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        cpu: 500m
+  frontend:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: "1"
+  frontend-proxy:
+    # Replace the upstream component list so disabled Grafana, Jaeger, and Locust Services are not
+    # advertised to Envoy. Common OTEL variables still come from default.env.
+    env:
+      - {name: ENVOY_PORT, value: "8080"}
+      - {name: ENVOY_ADDR, value: "0.0.0.0"}
+      - {name: ENVOY_ADMIN_PORT, value: "10000"}
+      - {name: FLAGD_HOST, value: flagd}
+      - {name: FLAGD_PORT, value: "8013"}
+      - {name: FLAGD_UI_HOST, value: flagd}
+      - {name: FLAGD_UI_PORT, value: "4000"}
+      - {name: FRONTEND_HOST, value: frontend}
+      - {name: FRONTEND_PORT, value: "8080"}
+      - {name: IMAGE_PROVIDER_HOST, value: image-provider}
+      - {name: IMAGE_PROVIDER_PORT, value: "8081"}
+      - {name: OTEL_COLLECTOR_HOST, value: $(OTEL_COLLECTOR_NAME)}
+      - {name: OTEL_COLLECTOR_PORT_GRPC, value: "4317"}
+      - {name: OTEL_COLLECTOR_PORT_HTTP, value: "4318"}
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        cpu: 500m
+  image-provider:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 250m
+  load-generator:
+    enabled: false
+  payment:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+  product-catalog:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 10Mi
+      limits:
+        cpu: 500m
+  product-reviews:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 50Mi
+      limits:
+        cpu: 500m
+        memory: 200Mi
+  quote:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 20Mi
+      limits:
+        cpu: 250m
+  recommendation:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+  shipping:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 10Mi
+      limits:
+        cpu: 500m
+  flagd:
+    sidecarContainers: []
+    resources:
+      requests:
+        cpu: 25m
+        memory: 32Mi
+      limits:
+        cpu: 500m
+  llm:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+  valkey-cart:
+    enabled: false

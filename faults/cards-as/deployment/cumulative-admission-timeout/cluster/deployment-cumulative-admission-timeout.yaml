@@ -1,0 +1,18 @@
+problem_id: deployment-cumulative-admission-timeout
+category: deployment
+family: cumulative-admission-timeout
+scope: cluster
+temporal_class: immediate
+impact_tier: g1
+fault_key: cluster.cumulative_admission_timeout
+schedulable: true
+targets:
+- recommendation
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: cumulative-admission-timeout
+  adapter: faults.cluster_actuators.ClusterFaultInjector
+  method: cumulative_admission_timeout
+  arg_source: targets

@@ -1,0 +1,16 @@
+problem_id: dependency-checkout-payment-unreachable
+category: dependency
+family: downstream-unreachable
+scope: dependency-edge
+temporal_class: immediate
+impact_tier: g1
+fault_key: otel.paymentUnreachable
+schedulable: true
+targets: [checkout]
+sites: [z-a, z-b]
+mechanism:
+  kind: flagd
+  adapter: sregym.generators.fault.inject_otel.OtelFaultInjector
+  feature_flag: paymentUnreachable
+  injected_variant: "on"
+  recovery_variant: "off"

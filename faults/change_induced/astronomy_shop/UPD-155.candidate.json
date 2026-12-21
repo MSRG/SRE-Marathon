@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-155",
+  "historical_authoring_label": "UPD-351",
+  "title": "product-reviews: response signer receives a digest instance instead of its factory",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "response_digest = hashlib.sha256()",
+  "signature": "error: product review response signer received digest instance instead of factory",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The response is populated and serialized to real protobuf bytes, and the product key is correctly encoded. Dependency wiring creates one hashlib HASH instance and passes it as digestmod, while hmac.new needs a constructor or module that can create its own digest objects; it raises AttributeError, which the handler logs and propagates.",
+  "trigger": "Every stock GetProductReviews request after its response page is serialized.",
+  "premise_evidence": [
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews receives request_product_id as text and builds a protobuf response from all matching rows."
+    },
+    {
+      "source": "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+      "evidence": "The frontend consumes this unary review response and observes the propagated signing failure."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend",
+    "postgresql"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review response signer received digest instance instead of factory",
+    "original_patch_sha256": "c5154b8f1428babddd66e9be33d237048e9334bda656a362fd47d49052763e79",
+    "original_candidate_sha256": "682b3524f995a3d8e33888af7b1a1f36a1b0591f9fc339b645f16f1af9ea62bd",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

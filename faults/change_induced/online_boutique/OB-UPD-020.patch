@@ -1,0 +1,26 @@
+diff --git a/online-boutique/helm-chart/templates/recommendationservice.yaml b/online-boutique/helm-chart/templates/recommendationservice.yaml
+--- a/online-boutique/helm-chart/templates/recommendationservice.yaml
++++ b/online-boutique/helm-chart/templates/recommendationservice.yaml
+@@ -75,18 +75,18 @@
+           readOnlyRootFilesystem: true
+         image: {{ .Values.images.repository }}/{{ .Values.recommendationService.name }}:{{ .Values.images.tag | default .Chart.AppVersion }}
+         ports:
+-        - containerPort: 8080
++        - containerPort: 8081
+         readinessProbe:
+           periodSeconds: 5
+           grpc:
+-            port: 8080
++            port: 8081
+         livenessProbe:
+           periodSeconds: 5
+           grpc:
+-            port: 8080
++            port: 8081
+         env:
+         - name: PORT
+-          value: "8080"
++          value: "8081"
+         - name: PRODUCT_CATALOG_SERVICE_ADDR
+           value: "{{ .Values.productCatalogService.name }}:3550"
+         {{- include "onlineboutique.otelEnv" (dict "root" . "name" .Values.recommendationService.name "sdk" false) | nindent 8 }}

@@ -1,0 +1,61 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..1dc1611 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -356,7 +356,17 @@ func getProductsFromRows(ctx context.Context, rows *sql.Rows) ([]*pb.Product, er
+ 			return nil, fmt.Errorf("failed to scan product row: %w", err)
+ 		}
+ 
+-		products = append(products, parseProductRow(id, name, description, picture, currencyCode, categoriesStr, units, nanos))
++		product := parseProductRow(id, name, description, picture, currencyCode, categoriesStr, units, nanos)
++		if err := validatePrice(id, product.GetPriceUsd()); err != nil {
++			logger.LogAttrs(
++				ctx,
++				slog.LevelError, "refusing to serve an unpriced product",
++				slog.String("app.product.id", id),
++				slog.String("error", err.Error()),
++			)
++			continue
++		}
++		products = append(products, product)
+ 	}
+ 
+ 	if err := rows.Err(); err != nil {
+@@ -373,6 +383,19 @@ func getProductsFromRows(ctx context.Context, rows *sql.Rows) ([]*pb.Product, er
+ 	return products, nil
+ }
+ 
++// validatePrice rejects a price the storefront cannot charge. Merchandisers edit the catalog
++// directly, and a price that does not survive an edit renders as 0.00 on the product page and can
++// be bought at that price -- worse than the product not being listed at all.
++func validatePrice(id string, price *pb.Money) error {
++	if price.GetCurrencyCode() == "" {
++		return fmt.Errorf("product %s carries no currency code", id)
++	}
++	if price.GetUnits() <= 0 {
++		return fmt.Errorf("product %s is not priced at a positive amount", id)
++	}
++	return nil
++}
++
+ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr string, units int64, nanos int32) *pb.Product {
+ 	// Parse comma-delimited categories string into slice
+ 	var categories []string
+@@ -451,6 +474,17 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 
++	if err := validatePrice(req.Id, found.GetPriceUsd()); err != nil {
++		span.SetStatus(otelcodes.Error, err.Error())
++		logger.LogAttrs(
++			ctx,
++			slog.LevelError, "refusing to serve an unpriced product",
++			slog.String("app.product.id", req.Id),
++			slog.String("error", err.Error()),
++		)
++		return nil, status.Errorf(codes.FailedPrecondition, "%v", err)
++	}
++
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(
+ 		attribute.String("app.product.id", req.Id),

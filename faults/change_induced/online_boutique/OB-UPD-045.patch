@@ -1,0 +1,21 @@
+diff --git a/online-boutique/helm-chart/templates/recommendationservice.yaml b/online-boutique/helm-chart/templates/recommendationservice.yaml
+--- a/online-boutique/helm-chart/templates/recommendationservice.yaml
++++ b/online-boutique/helm-chart/templates/recommendationservice.yaml
+@@ -40,6 +40,8 @@
+       app: {{ .Values.recommendationService.name }}
+   template:
+     metadata:
++      annotations:
++        service-published-port: "8081"
+       labels:
+         app: {{ .Values.recommendationService.name }}
+     spec:
+@@ -114,7 +116,7 @@
+     app: {{ .Values.recommendationService.name }}
+   ports:
+   - name: grpc
+-    port: 8080
++    port: 8081
+     targetPort: 8080
+ {{- if .Values.networkPolicies.create }}
+ ---

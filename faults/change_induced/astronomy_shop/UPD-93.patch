@@ -1,0 +1,53 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..02635a0 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -26,6 +26,8 @@ import io.opentelemetry.context.Scope;
+ import io.opentelemetry.instrumentation.annotations.SpanAttribute;
+ import io.opentelemetry.instrumentation.annotations.WithSpan;
+ import java.io.IOException;
++import java.net.MalformedURLException;
++import java.net.URL;
+ import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.List;
+@@ -227,9 +229,28 @@ public final class AdService {
+ 
+   private static final ImmutableListMultimap<String, Ad> adsMap = createAdsMap();
+ 
++  private Ad appendCampaignTracking(Ad ad, String campaign) {
++    try {
++      URL redirect = new URL(ad.getRedirectUrl());
++      String separator = redirect.getQuery() == null ? "?" : "&";
++      return ad.toBuilder()
++          .setRedirectUrl(redirect + separator + "utm_campaign=" + campaign)
++          .build();
++    } catch (MalformedURLException exception) {
++      String message =
++          "ad tracking cannot append campaign parameters to relative redirect: "
++              + ad.getRedirectUrl();
++      logger.error(message, exception);
++      throw new IllegalArgumentException(message, exception);
++    }
++  }
++
+   @WithSpan("getAdsByCategory")
+   private Collection<Ad> getAdsByCategory(@SpanAttribute("app.ads.category") String category) {
+-    Collection<Ad> ads = adsMap.get(category);
++    List<Ad> ads = new ArrayList<>();
++    for (Ad ad : adsMap.get(category)) {
++      ads.add(appendCampaignTracking(ad, category));
++    }
+     Span.current().setAttribute("app.ads.count", ads.size());
+     return ads;
+   }
+@@ -248,7 +269,8 @@ public final class AdService {
+ 
+       Collection<Ad> allAds = adsMap.values();
+       for (int i = 0; i < MAX_ADS_TO_SERVE; i++) {
+-        ads.add(Iterables.get(allAds, random.nextInt(allAds.size())));
++        Ad selectedAd = Iterables.get(allAds, random.nextInt(allAds.size()));
++        ads.add(appendCampaignTracking(selectedAd, "discovery"));
+       }
+       span.setAttribute("app.ads.count", ads.size());
+ 

@@ -1,0 +1,30 @@
+{
+  "id": "CFG-CHG-01",
+  "socc_subtype": "Configuration change",
+  "carrier": "Deployment container port + environment variable (the Service is not updated to match)",
+  "note": "The payment service's listen port is changed to 8081 and rolled out, but the Service's targetPort is still 8080 and callers were not coordinated.",
+  "target": {
+    "kind": "deployment",
+    "name": "payment"
+  },
+  "inject": [
+    "kubectl",
+    "-n",
+    "otel-demo",
+    "set",
+    "env",
+    "deployment/payment",
+    "PAYMENT_PORT=8081"
+  ],
+  "revert": [
+    "kubectl",
+    "-n",
+    "otel-demo",
+    "set",
+    "env",
+    "deployment/payment",
+    "PAYMENT_PORT=8080"
+  ],
+  "restart_after_inject": true,
+  "mutated_service": "payment"
+}

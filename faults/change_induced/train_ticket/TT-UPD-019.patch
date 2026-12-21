@@ -1,0 +1,12 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/resources/application.yml b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+--- a/train-ticket/ts-gateway-service/src/main/resources/application.yml
++++ b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+@@ -12,6 +12,8 @@
+       discovery:
+         server-addr: ${NACOS_ADDRS:127.0.0.1:8848}
+     gateway:
++      httpclient:
++        response-timeout: 1ms
+       routes:
+         - id: admin-basic-info
+           uri: lb://${ADMIN_BASIC_INFO_SERVICE_HOST:ts-admin-basic-info-service}

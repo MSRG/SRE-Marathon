@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-ob-lossy-dependency-currencyservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

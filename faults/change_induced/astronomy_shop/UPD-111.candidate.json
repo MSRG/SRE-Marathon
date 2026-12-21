@@ -1,0 +1,36 @@
+{
+  "current_id": "UPD-111",
+  "historical_authoring_label": "UPD-296",
+  "title": "frontend: recommendation rank labels replace every product name",
+  "socc_subtype": "Code change or buggy features",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "app.frontend.recommendation_rank.name_replaced",
+  "signature": "error: recommendation rank label replaced the customer-facing product name",
+  "signature_service": "frontend",
+  "why_it_breaks": "A rank-label feature assigns the one-based position directly to Product.name instead of prefixing the existing display name. All four hydrated recommendation cards retain valid IDs but lose their customer-facing titles, and each changed record emits one invariant event.",
+  "trigger": "Any ordinary Locust GET /api/recommendations returning the stock four-card window.",
+  "premise_evidence": {
+    "source_files": [
+      "src/frontend/pages/api/recommendations.ts",
+      "src/recommendation/recommendation_server.py",
+      "src/load-generator/locustfile.py"
+    ],
+    "producer": "RecommendationService returns five candidate IDs and the route hydrates the first four catalog products",
+    "consumer": "the API response exposes Product.name as the card title",
+    "stock_value": "four nonnumeric product names are each replaced by rank strings 1 through 4; at 8.84 requests/min this yields about 35.36 damaged-record invariants/min"
+  },
+  "affected_services": [
+    "frontend",
+    "recommendation",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation rank label replaced the customer-facing product name",
+    "original_patch_sha256": "8880f8e01458e5525ad178127079ef6683440c705aea3a400ab81e08b46ddb76",
+    "original_candidate_sha256": "e84ef80da4b944e53f08bfc84698b6b74ef4b69d34bc9dbfdd78c412217bc94b",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

@@ -1,0 +1,32 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -190,8 +190,28 @@ public final class AdService {
+         if (allAds.isEmpty()) {
+           // Serve random ads.
+           allAds = service.getRandomAds();
+           adResponseType = AdResponseType.RANDOM;
+         }
++        // Structured ad copy is rolled out in the producer while the protobuf and
++        // frontend still treat text as a presentation-ready scalar.
++        List<Ad> structuredCopyAds = new ArrayList<>(allAds.size());
++        for (Ad creative : allAds) {
++          String structuredText = "{\"headline\":\"" + creative.getText() + "\"}";
++          Ad projectedCreative = creative.toBuilder().setText(structuredText).build();
++          if (!projectedCreative.getText().equals(creative.getText())) {
++            logger.error("error: ad structured-copy envelope reached a scalar-text consumer");
++          }
++          structuredCopyAds.add(projectedCreative);
++        }
++        boolean incompatibleCopy =
++            structuredCopyAds.stream()
++                .anyMatch(creative -> creative.getText().startsWith("{\"headline\":"));
++        if (incompatibleCopy) {
++          throw new StatusRuntimeException(
++              Status.FAILED_PRECONDITION.withDescription(
++                  "error: ad structured-copy envelope reached a scalar-text consumer"));
++        }
++        allAds = structuredCopyAds;
+         span.setAttribute("app.ads.count", allAds.size());
+         span.setAttribute("app.ads.ad_request_type", adRequestType.name());
+         span.setAttribute("app.ads.ad_response_type", adResponseType.name());

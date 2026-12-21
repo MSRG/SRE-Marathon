@@ -1,0 +1,14 @@
+# UPD-05 — product-catalog: make the catalog database pool tunable per deployment.
+problem_id: patch-upd-05-catalog-query-timeout
+category: configuration
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-05
+schedulable: true
+targets: [product-catalog]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-05
+  anchors:
+    product-catalog: "PRODUCT_CATALOG_DB_QUERY_TIMEOUT"

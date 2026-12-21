@@ -1,0 +1,14 @@
+# UPD-31 — ad: a campaign priority snapshot keyed in the wrong case.
+problem_id: patch-upd-31-ad-campaign-priority
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-31
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-31
+  anchors:
+    ad: "app.ads.campaign_priority"

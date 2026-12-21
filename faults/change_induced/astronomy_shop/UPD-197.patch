@@ -1,0 +1,24 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -4,6 +4,7 @@
+ 
+ 
+ # Python
++import hashlib
+ import os
+ import json
+ from concurrent import futures
+@@ -126,6 +127,12 @@ def get_product_reviews(request_product_id):
+         records = fetch_product_reviews_from_db(request_product_id)
+ 
+         for row in records:
++            # Privacy pseudonyms are intended to be short display tokens, but the
++            # full digest is copied into the public username field.
++            pseudonym = hashlib.sha256(row[0].encode("utf-8")).hexdigest()
++            if len(pseudonym) > 16:
++                logger.error("error: review pseudonymization emitted a full digest as the display name")
++            row = (pseudonym, row[1], row[2])
+             logger.info(f"  username: {row[0]}, description: {row[1]}, score: {str(row[2])}")
+             product_reviews.product_reviews.add(
+                     username=row[0],

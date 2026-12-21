@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-tt-upd-015",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "body.put(\"departureTime\", departure.format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm:ss\")));"
+    ]
+  }
+}

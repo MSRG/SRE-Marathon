@@ -1,0 +1,13 @@
+{
+  "problem_id": "configuration-frontend-liveness-probe-misconfiguration",
+  "artifact": {
+    "kind": "config",
+    "config_assertions": [
+      {
+        "configmap": "deployment/frontend",
+        "key": "livenessProbe.tcpSocket.port",
+        "forbidden_value": "1"
+      }
+    ]
+  }
+}

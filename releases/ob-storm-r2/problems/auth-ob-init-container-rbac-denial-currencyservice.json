@@ -1,0 +1,6 @@
+{
+  "problem_id": "auth-ob-init-container-rbac-denial-currencyservice",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

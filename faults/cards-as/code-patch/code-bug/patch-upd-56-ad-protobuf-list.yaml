@@ -1,0 +1,14 @@
+# UPD-56 — ad: a protobuf request list is treated as mutable.
+problem_id: patch-upd-56-ad-protobuf-list
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-56
+schedulable: true
+targets: [ad]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-56
+  anchors:
+    ad: "app.ads.context.default"

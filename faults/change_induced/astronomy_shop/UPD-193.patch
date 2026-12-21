@@ -1,0 +1,25 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -190,8 +190,21 @@ public final class AdService {
+         if (allAds.isEmpty()) {
+           // Serve random ads.
+           allAds = service.getRandomAds();
+           adResponseType = AdResponseType.RANDOM;
+         }
++        // The unified no-replacement allocator is applied to targeted and random slates,
++        // but its iterator is restarted for every output slot.
++        List<Ad> allocatedAds = new ArrayList<>(MAX_ADS_TO_SERVE);
++        Ad firstCreative = allAds.iterator().next();
++        for (int slot = 0; slot < MAX_ADS_TO_SERVE; slot++) {
++          allocatedAds.add(firstCreative);
++        }
++        if (allocatedAds.stream().distinct().count() != allocatedAds.size()) {
++          String signature = "error: ad no-replacement allocator repeated the same creative";
++          logger.error(signature);
++          throw new StatusRuntimeException(Status.FAILED_PRECONDITION.withDescription(signature));
++        }
++        allAds = allocatedAds;
+         span.setAttribute("app.ads.count", allAds.size());
+         span.setAttribute("app.ads.ad_request_type", adRequestType.name());
+         span.setAttribute("app.ads.ad_response_type", adResponseType.name());

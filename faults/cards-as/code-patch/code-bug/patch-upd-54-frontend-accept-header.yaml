@@ -1,0 +1,14 @@
+# UPD-54 — frontend: an exact media-type gate rejects the stock wildcard client.
+problem_id: patch-upd-54-frontend-accept-header
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-54
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-54
+  anchors:
+    frontend: "frontend request does not accept application/json"

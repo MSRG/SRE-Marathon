@@ -1,0 +1,40 @@
+diff --git a/src/payment/charge.js b/src/payment/charge.js
+index 51ba740..33ad29c 100644
+--- a/src/payment/charge.js
++++ b/src/payment/charge.js
+@@ -46,9 +46,25 @@ module.exports.charge = async request => {
+   const lastFourDigits = number.substr(-4);
+   const transactionId = uuidv4();
+ 
+-  const card = cardValidator(number);
++  // Prepare a redacted PAN for the transaction log while retaining validator input.
++  // Buffer.subarray aliases the source, so filling the view also overwrites that input.
++  const originalCardDetails = cardValidator(number).getCardDetails();
++  const panBytes = Buffer.from(number.replace(/\D/g, ''), 'ascii');
++  const redactionView = panBytes.subarray(0, panBytes.length - 4);
++  redactionView.fill(0x2a);
++  const redactedCardNumber = panBytes.toString('ascii');
++
++  const card = cardValidator(panBytes.toString('ascii'));
+   const { card_type: cardType, valid } = card.getCardDetails();
+ 
++  if (originalCardDetails.valid && !valid) {
++    const message = 'error: payment redaction view mutated validator input';
++    logger.error({ lastFourDigits, redactedCardNumber }, message);
++    span.recordException(new Error(message));
++    span.end();
++    throw new Error(message);
++  }
++
+   const loyalty_level = random(LOYALTY_LEVEL);
+ 
+   span.setAttributes({
+@@ -79,7 +96,7 @@ module.exports.charge = async request => {
+   }
+ 
+   const { units, nanos, currencyCode } = request.amount;
+-  logger.info({ transactionId, cardType, lastFourDigits, amount: { units, nanos, currencyCode }, loyalty_level }, 'Transaction complete.');
++  logger.info({ transactionId, cardType, lastFourDigits, redactedCardNumber, amount: { units, nanos, currencyCode }, loyalty_level }, 'Transaction complete.');
+   transactionsCounter.add(1, { 'app.payment.currency': currencyCode });
+   span.end();
+ 

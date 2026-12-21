@@ -1,0 +1,28 @@
+diff --git a/src/frontend/gateways/rpc/Recommendations.gateway.ts b/src/frontend/gateways/rpc/Recommendations.gateway.ts
+--- a/src/frontend/gateways/rpc/Recommendations.gateway.ts
++++ b/src/frontend/gateways/rpc/Recommendations.gateway.ts
+@@ -10,10 +10,21 @@ const client = new RecommendationServiceClient(RECOMMENDATION_ADDR, ChannelCrede
+ 
+ const RecommendationsGateway = () => ({
+   listRecommendations(userId: string, productIds: string[]) {
+     return new Promise<ListRecommendationsResponse>((resolve, reject) =>
+-      client.listRecommendations({ userId, productIds }, (error, response) =>
+-        error ? reject(error) : resolve(response)
+-      )
++      client.listRecommendations({ userId, productIds }, (error, response) => {
++        if (error) return reject(error);
++        try {
++          const [batchResponse] = response as unknown as ListRecommendationsResponse[];
++          return resolve(batchResponse);
++        } catch (cause) {
++          const failure = new TypeError('error: recommendation batch adapter expected an iterable response envelope');
++          console.error(failure.message, {
++            'app.frontend.recommendation_batch.response_shape': 'unary-object',
++            cause,
++          });
++          return reject(failure);
++        }
++      })
+     );
+   },
+ });

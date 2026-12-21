@@ -1,0 +1,42 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..71d872f 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -373,6 +373,17 @@ func getProductsFromRows(ctx context.Context, rows *sql.Rows) ([]*pb.Product, er
+ 	return products, nil
+ }
+ 
++// Products carry a bare filename, which only the web storefront knows how to resolve -- every other
++// client, the mobile apps and the confirmation emails among them, receives a path it cannot fetch.
++// The catalog now returns an absolute URL, built from the base the deployment supplies.
++func absolutePictureURL(id, picture string) (string, error) {
++	base := os.Getenv("IMAGE_BASE_URL")
++	if base == "" {
++		return "", fmt.Errorf("no IMAGE_BASE_URL is configured, so product %s has no resolvable image", id)
++	}
++	return strings.TrimSuffix(base, "/") + "/" + picture, nil
++}
++
+ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr string, units int64, nanos int32) *pb.Product {
+ 	// Parse comma-delimited categories string into slice
+ 	var categories []string
+@@ -451,6 +462,19 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 
++	picture, err := absolutePictureURL(req.Id, found.GetPicture())
++	if err != nil {
++		span.SetStatus(otelcodes.Error, err.Error())
++		logger.LogAttrs(
++			ctx,
++			slog.LevelError, "refusing to serve a product without a resolvable image",
++			slog.String("app.product.id", req.Id),
++			slog.String("error", err.Error()),
++		)
++		return nil, status.Errorf(codes.FailedPrecondition, "%v", err)
++	}
++	found.Picture = picture
++
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(
+ 		attribute.String("app.product.id", req.Id),

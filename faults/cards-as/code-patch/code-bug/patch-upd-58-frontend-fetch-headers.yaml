@@ -1,0 +1,14 @@
+# UPD-58 — frontend: Fetch Headers access lands on a Node request object.
+problem_id: patch-upd-58-frontend-fetch-headers
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-58
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-58
+  anchors:
+    frontend: "http.request.user_agent"

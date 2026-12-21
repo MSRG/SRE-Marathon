@@ -1,0 +1,23 @@
+diff --git a/train-ticket/ts-gateway-service/src/main/resources/application.yml b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+--- a/train-ticket/ts-gateway-service/src/main/resources/application.yml
++++ b/train-ticket/ts-gateway-service/src/main/resources/application.yml
+@@ -11,6 +11,7 @@
+     nacos:
+       discovery:
+         server-addr: ${NACOS_ADDRS:127.0.0.1:8848}
++        namespace: ${NACOS_NAMESPACE_ID:ticket-canary}
+     gateway:
+       routes:
+         - id: admin-basic-info
+diff --git a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
+--- a/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
++++ b/train-ticket/deployment/kubernetes-manifests/quickstart-k8s/yamls/deploy.yaml.sample
+@@ -795,6 +795,8 @@
+           image: codewisdom/ts-gateway-service:1.0.0
+           imagePullPolicy: IfNotPresent
+           env:
++            - name: NACOS_DISCOVERY_NAMESPACE
++              value: "public"
+             - name: NODE_IP
+               valueFrom:
+                 fieldRef:

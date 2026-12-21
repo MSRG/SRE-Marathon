@@ -1,0 +1,61 @@
+# Mixed smoke: flagd cards + two code-patches, short holds for live Director testing.
+# Wall clock ≈ shift clock (compression: 1). Flagd rows hold 90s; each patch holds 180s
+# so a first-time image build does not eat the entire soak. ~15s quiet between legs.
+# z-a → :8081, z-b → :8082.
+#
+#   0–90s      paymentFailure on z-a — checkout / payment (flagd)
+# 105–285s   UPD-02 image roll on z-a ad — ads on :8081
+# 300–390s   productCatalogFailure on both sites — product listing :8081 and :8082
+# 405–585s   UPD-03 image roll on z-b payment — checkout on :8082
+#
+# First live apply of each patch may take minutes (compose build + kind load + Ready).
+# Later runs reuse images identified by the current patch and source digests.
+compression: 1.0
+horizon_s: 600
+seed: 0
+site_mode: smoke
+note: mixed flagd + two code-patches; not a production shift profile
+schedule:
+  - problem_id: smoke-payment-z-a
+    fault_key: otel.paymentFailure
+    category: code-bug
+    onset_s: 0
+    duration_s: 90
+    overlap_intent: independent
+    binding:
+      site: z-a
+      namespace: astronomy-shop-a
+      targets: [payment]
+
+  - problem_id: smoke-patch-upd-02
+    fault_key: patch.UPD-02
+    category: code-bug
+    onset_s: 105
+    duration_s: 180
+    overlap_intent: independent
+    binding:
+      site: z-a
+      namespace: astronomy-shop-a
+      targets: [ad]
+
+  - problem_id: smoke-catalog-both
+    fault_key: otel.productCatalogFailure
+    category: dependency
+    onset_s: 300
+    duration_s: 90
+    overlap_intent: independent
+    binding:
+      site: both
+      namespaces: [astronomy-shop-a, astronomy-shop-b]
+      targets: [product-catalog]
+
+  - problem_id: smoke-patch-upd-03
+    fault_key: patch.UPD-03
+    category: code-bug
+    onset_s: 405
+    duration_s: 180
+    overlap_intent: independent
+    binding:
+      site: z-b
+      namespace: astronomy-shop-b
+      targets: [payment]

@@ -1,0 +1,31 @@
+diff --git a/src/email/email_server.rb b/src/email/email_server.rb
+--- a/src/email/email_server.rb
++++ b/src/email/email_server.rb
+@@ -65,13 +65,26 @@ def send_email(data)
+ 
+     # To speed up the memory leak we create a long email body
+     confirmation_content = erb(:confirmation, locals: { order: data.order })
++    # Canonicalize MIME newlines before handing the rendered body to Pony. The
++    # bang method returns nil when the LF-only template needed no substitutions.
++    normalized_content = confirmation_content.gsub!("\r\n", "\n")
++    if normalized_content.nil?
++      signature = "error: email newline canonicalizer replaced an unchanged body with nil"
++      $logger.on_emit(
++        timestamp: Time.now,
++        severity_text: 'ERROR',
++        body: signature,
++        attributes: { 'email.body.normalization' => 'unchanged-returned-nil' },
++      )
++      raise TypeError, signature
++    end
+     whitespace_length = [0, confirmation_content.length * (memory_leak_multiplier-1)].max
+ 
+     Pony.mail(
+       to:       data.email,
+       from:     "noreply@example.com",
+       subject:  "Your confirmation email",
+-      body:     confirmation_content + " " * whitespace_length,
++      body:     normalized_content + " " * whitespace_length,
+       via:      :test
+     )
+ 

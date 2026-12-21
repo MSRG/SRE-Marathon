@@ -1,0 +1,25 @@
+diff --git a/src/product-reviews/product_reviews_server.py b/src/product-reviews/product_reviews_server.py
+index 873d843..4401ed5 100644
+--- a/src/product-reviews/product_reviews_server.py
++++ b/src/product-reviews/product_reviews_server.py
+@@ -130,5 +130,20 @@ def get_product_reviews(request_product_id):
+                     description=row[1],
+                     score=str(row[2])
+             )
++
++        # Correlate review score with the one request-level display-order baseline before
++        # choosing the lead card. The rollout forgot to expand that baseline per review.
++        import statistics
++        review_scores = [float(review.score) for review in product_reviews.product_reviews]
++        display_order_baseline = [1.0]
++        try:
++            score_order_correlation = statistics.correlation(
++                review_scores, display_order_baseline
++            )
++        except statistics.StatisticsError as exc:
++            message = "error: product review score correlation has mismatched series lengths"
++            logger.error(f"{message}: {exc}")
++            raise ValueError(message) from exc
++        span.set_attribute("app.product_reviews.score_order_correlation", score_order_correlation)
+ 
+         span.set_attribute("app.product_reviews.count", len(product_reviews.product_reviews))

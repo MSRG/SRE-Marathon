@@ -1,0 +1,39 @@
+diff --git a/src/cart/src/cartstore/ValkeyCartStore.cs b/src/cart/src/cartstore/ValkeyCartStore.cs
+--- a/src/cart/src/cartstore/ValkeyCartStore.cs
++++ b/src/cart/src/cartstore/ValkeyCartStore.cs
+@@ -16,6 +16,7 @@ public class ValkeyCartStore : ICartStore
+ {
+     private readonly ILogger _logger;
+     private const string CartFieldName = "cart";
++    private const string CartRevisionFieldName = "cart:revision";
+     private const int RedisRetryNumber = 30;
+ 
+     private volatile ConnectionMultiplexer _redis;
+@@ -159,6 +160,17 @@ public class ValkeyCartStore : ICartStore
+             }
+ 
+             await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, cart.ToByteArray()) });
++            try
++            {
++                // Revision tracking is stored beside the protobuf payload. The writer
++                // accidentally increments the payload field rather than the revision field.
++                await db.HashIncrementAsync(userId, CartFieldName, 1);
++            }
++            catch (RedisServerException ex)
++            {
++                _logger.LogError(ex, "error: cart revision counter attempted numeric increment on protobuf payload");
++                throw;
++            }
+             await db.KeyExpireAsync(userId, TimeSpan.FromMinutes(60));
+         }
+         catch (Exception ex)
+@@ -205,6 +216,9 @@ public class ValkeyCartStore : ICartStore
+             // Access the cart from the cache
+             var value = await db.HashGetAsync(userId, CartFieldName);
+ 
++            var revision = await db.HashGetAsync(userId, CartRevisionFieldName);
++            Activity.Current?.SetTag("app.cart.revision", revision.ToString());
++
+             if (!value.IsNull)
+             {
+                 return Oteldemo.Cart.Parser.ParseFrom(value);

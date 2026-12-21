@@ -1,0 +1,42 @@
+{
+  "current_id": "UPD-189",
+  "historical_authoring_label": "UPD-306",
+  "title": "recommendation: explanation rank records break the bare-ID ranker interface",
+  "socc_subtype": "Code dependency",
+  "service": "recommendation",
+  "language": "Python",
+  "anchor": "recommendation explanation adapter reversed nearest-neighbor order",
+  "signature": "error: recommendation explanation adapter reversed nearest-neighbor order",
+  "signature_service": "recommendation",
+  "why_it_breaks": "The explanation adapter returns product_id/explanation_rank mappings in place of bare string IDs. PersonalizedRanker._get_product_category still slices product_id[:2]; the mapping raises a native TypeError, and the existing model-serving catch logs the failure and falls back. The request-level reversal diagnostic remains a single unchanged logging call.",
+  "trigger": "Run an unchanged stock recommendation request through the ML retrieval and contextual ranking path.",
+  "premise_evidence": "ModelServer.get_recommendations feeds recommendation_server.get_product_list, which constructs ranker candidates and requests diversity ranking. PersonalizedRanker._get_product_category slices each opaque ID as a string.",
+  "affected_services": [
+    "recommendation",
+    "frontend"
+  ],
+  "event_logging_revision": {
+    "reason": "Report the request-level contract defect once, rather than once per unit, feature, or affected output row.",
+    "functional_defect_changed": false,
+    "original_patch_sha256": "9067f8f289597784196c9fba801cc9c8125914348cfe0b01e894f167014a3ae0",
+    "original_candidate_sha256": "cbce57a309afd75787001598cc0c8aa9b5404b9b7d11abbd7cd1b77a562fa346"
+  },
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "recommendation explanation adapter reversed nearest-neighbor order",
+    "original_patch_sha256": "9067f8f289597784196c9fba801cc9c8125914348cfe0b01e894f167014a3ae0",
+    "original_candidate_sha256": "cbce57a309afd75787001598cc0c8aa9b5404b9b7d11abbd7cd1b77a562fa346",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  },
+  "payload_revision": {
+    "reason": "The original silent explanation-order reversal measured strict L3 9.8/min below the unchanged 10/min gate. Revise the same explanation adapter to return structured rank records where the unchanged ranker expects opaque product-ID strings. This introduces a native consumer type failure without adding logging calls, changing traffic, or weakening gates.",
+    "functional_defect_changed": true,
+    "original_patch_sha256": "afc47c3155cf2369a5786ede1d6004070278f33bfd80c8b6582248aa62921278",
+    "original_candidate_sha256": "d1f23e94add49f0d2d899efa15c395110664e570099b3330498528ad0578da4c",
+    "prior_attempt": "20260917T112528Z",
+    "prior_strict_L3_events_per_minute": 9.8,
+    "additional_logging_calls": 0,
+    "traffic_and_gate_changed": false
+  }
+}

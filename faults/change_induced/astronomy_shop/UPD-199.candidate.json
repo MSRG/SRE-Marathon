@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-199",
+  "historical_authoring_label": "UPD-240",
+  "title": "product-reviews: card excerpt returns the tail beyond its character budget",
+  "socc_subtype": "Code change or buggy features",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "review excerpt adapter returned the tail beyond its character budget",
+  "signature": "error: review excerpt adapter returned the tail beyond its character budget",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The card excerpt uses description[width:] rather than description[:width], discarding the beginning of each review and returning only overflow copy.",
+  "trigger": "Run stock get_product_reviews for any seeded product.",
+  "premise_evidence": "Review descriptions are long free text mapped directly into response cards, making a bounded excerpt projection a concrete frontend payload feature.",
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "review excerpt adapter returned the tail beyond its character budget",
+    "original_patch_sha256": "d4292b802c479905267ecdc40118fa30025cfc788390365efd2b8c6d26af0949",
+    "original_candidate_sha256": "765d9cfa45a67f7b4eff26a0dbce1198535aa8dcaacb454c60295d0af25b5a0e",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

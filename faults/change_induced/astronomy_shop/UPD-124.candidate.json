@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-124",
+  "historical_authoring_label": "UPD-358",
+  "title": "quote: response metadata update discards the immutable PSR-7 clone",
+  "socc_subtype": "Code change or buggy features",
+  "service": "quote",
+  "language": "PHP",
+  "anchor": "quote_response_header_clone_discarded",
+  "signature": "error: quote_response_header_clone_discarded",
+  "signature_service": "quote",
+  "why_it_breaks": "A quote-count response metadata feature calls PSR-7 withHeader without retaining the returned immutable response clone. The original response still lacks X-Quote-Items, so the concrete response-sink invariant logs the signature and throws before the quote can be delivered.",
+  "trigger": "Every ordinary stock checkout POST to the quote service /getquote route.",
+  "premise_evidence": {
+    "source_files": [
+      "src/quote/app/routes.php",
+      "src/checkout/main.go"
+    ],
+    "producer": "the parsed checkout body supplies numberOfItems and calculateQuote produces the JSON response payload",
+    "consumer": "the Slim PSR-7 Response returned by /getquote carries headers and payload back to CheckoutService",
+    "stock_value": "PSR-7 response mutators return clones; discarding withHeader leaves the original header absent on every stock quote request and produces HTTP 500"
+  },
+  "affected_services": [
+    "quote",
+    "checkout",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "quote_response_header_clone_discarded",
+    "original_patch_sha256": "d35be086e759c328d25a776b2e36163deedc8a1172f95215be0c1801ad08f909",
+    "original_candidate_sha256": "d63d630b664288e6649d8f268288fbf8b13b308b66d202c2e9c973692c69acb1",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

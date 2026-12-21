@@ -1,0 +1,20 @@
+# engine.py injects the request body as bytes to bypass Keep templating.
+workflow:
+  id: marathon-repair
+  name: marathon-repair
+  description: One guarded repair, posted to the SRE-Marathon tool server.
+  triggers:
+    - type: manual
+  inputs:
+    - name: url
+      description: The tool server's endpoint for the repair, http://127.0.0.1:<port>/tool/<name>.
+      type: string
+  actions:
+    - name: call
+      provider:
+        type: http
+        with:
+          url: "{{ inputs.url }}"
+          method: POST
+          # Preserve guard refusal responses.
+          fail_on_error: false

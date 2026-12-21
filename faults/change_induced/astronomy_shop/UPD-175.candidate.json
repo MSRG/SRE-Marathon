@@ -1,0 +1,26 @@
+{
+  "current_id": "UPD-175",
+  "historical_authoring_label": "UPD-375",
+  "title": "frontend: canonical product digests erase nested price fields",
+  "socc_subtype": "Code change or buggy features",
+  "service": "frontend",
+  "language": "TypeScript",
+  "anchor": "frontend product digest omitted nested price fields",
+  "signature": "error: frontend product digest omitted nested price fields",
+  "signature_service": "frontend",
+  "why_it_breaks": "The new Content-Digest canonicalizer passes the sorted top-level product keys as JSON.stringify's recursive array replacer. That silently serializes priceUsd as an empty object, so the cache validator does not cover currencyCode, units, or nanos; the integrity guard rejects every priced stock product.",
+  "trigger": "Run any stock browse_product request through /api/products/{productId}.",
+  "premise_evidence": "The product API owns the HTTP response, ProductCatalogService returns a nested priceUsd Money object, and the load generator calls this endpoint directly for every browse and before every add-to-cart. Content-Digest is written to the real HTTP response before the guard observes the missing nested fields.",
+  "affected_services": [
+    "frontend",
+    "product-catalog"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "frontend product digest omitted nested price fields",
+    "original_patch_sha256": "4d8ba43a92e4f6bfc27ba0cb46579502b03b30ce7a049ba9beeccfb3daf5e397",
+    "original_candidate_sha256": "0107d0845abba1498f68dc5b8a36183ec510a939aca16168e98fecc9c3a7ed57",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

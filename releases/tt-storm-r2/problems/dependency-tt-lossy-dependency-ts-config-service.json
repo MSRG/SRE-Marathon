@@ -1,0 +1,6 @@
+{
+  "problem_id": "dependency-tt-lossy-dependency-ts-config-service",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

@@ -1,0 +1,21 @@
+problem_id: infrastructure-frontend-proxy-file-descriptor-exhaustion
+category: infrastructure
+family: file-descriptor-exhaustion
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: complex.file_descriptor_exhaustion
+schedulable: true
+targets:
+- frontend-proxy
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: deployment-plus-connection-flood
+  adapter: faults.complex_actuators.FileDescriptorExhaustionFaultInjector
+  deployment: frontend-proxy
+  traffic_job: marathon-fd-flood
+  forced_ulimit: 1024
+  connection_count: 1100
+  arg_source: targets

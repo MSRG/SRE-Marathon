@@ -1,0 +1,14 @@
+# UPD-96 (historical UPD-137) — frontend: image cache busting parses a relative path without a base URL.
+problem_id: patch-upd-96-frontend-relative-url
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-96
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-96
+  anchors:
+    frontend: "catalog image cache buster cannot version a relative picture URL"

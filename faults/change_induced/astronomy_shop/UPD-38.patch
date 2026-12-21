@@ -1,0 +1,16 @@
+diff --git a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+index ed389af..176d58c 100644
+--- a/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
++++ b/src/frontend/utils/telemetry/InstrumentationMiddleware.ts
+@@ -18,6 +18,11 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
+ 
+     let httpStatus = 200;
+     try {
++      // Regional dashboards use the second Accept-Language component while browser and API
++      // clients coexist during the locale rollout.
++      const acceptLanguage = request.headers['accept-language'] as string;
++      const localeRegion = acceptLanguage.split('-')[1].toUpperCase();
++      span.setAttribute('http.request.locale.region', localeRegion);
+       await runWithSpan(span, async () => handler(request, response));
+       httpStatus = response.statusCode;
+     } catch (error) {

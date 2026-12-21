@@ -1,0 +1,18 @@
+problem_id: configuration-valkey-gateway-missing-configmap
+category: configuration
+family: missing-configmap
+scope: shared-state
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.missing_configmap
+schedulable: true
+targets:
+- valkey-gateway
+sites:
+- z-a
+- z-b
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: missing_configmap
+  arg_source: targets

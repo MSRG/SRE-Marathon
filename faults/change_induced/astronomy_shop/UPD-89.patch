@@ -1,0 +1,34 @@
+diff --git a/src/cart/src/services/CartService.cs b/src/cart/src/services/CartService.cs
+index 5578f45..c9f8191 100644
+--- a/src/cart/src/services/CartService.cs
++++ b/src/cart/src/services/CartService.cs
+@@ -34,10 +34,28 @@ public class CartService : Oteldemo.CartService.CartServiceBase
+ 
+         try
+         {
+-            await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
++            // Derive a stable hexadecimal campaign cohort and grant its first bucket a
++            // bonus unit on every add.
++            var campaignBytes = Convert.FromHexString(request.Item.ProductId);
++            var bonusQuantity = campaignBytes[0] % 10 == 0 ? 1 : 0;
++            activity?.SetTag("app.cart.hex_campaign.bonus_quantity", bonusQuantity);
++
++            await _cartStore.AddItemAsync(
++                request.UserId,
++                request.Item.ProductId,
++                request.Item.Quantity + bonusQuantity);
+ 
+             return Empty;
+         }
++        catch (FormatException ex)
++        {
++            var failure = new FormatException(
++                $"cart campaign cannot decode product id {request.Item.ProductId} as hexadecimal token",
++                ex);
++            activity?.AddException(failure);
++            activity?.SetStatus(ActivityStatusCode.Error, failure.Message);
++            throw failure;
++        }
+         catch (RpcException ex)
+         {
+             activity?.AddException(ex);

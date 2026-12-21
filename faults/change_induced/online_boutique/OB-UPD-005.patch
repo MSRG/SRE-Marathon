@@ -1,0 +1,13 @@
+diff --git a/online-boutique/src/recommendationservice/recommendation_server.py b/online-boutique/src/recommendationservice/recommendation_server.py
+--- a/online-boutique/src/recommendationservice/recommendation_server.py
++++ b/online-boutique/src/recommendationservice/recommendation_server.py
+@@ -79,6 +79,9 @@
+         indices = random.sample(range(num_products), num_return)
+         # fetch product ids from indices
+         prod_list = [filtered_products[i] for i in indices]
++        SKU_KEY_CHARS = 8
++        product_lookup = {p.id: p for p in cat_response.products}
++        prod_list = [product_lookup[p[:SKU_KEY_CHARS]].id for p in prod_list]
+         logger.info("[Recv ListRecommendations] product_ids={}".format(prod_list))
+         # build and return response
+         response = demo_pb2.ListRecommendationsResponse()

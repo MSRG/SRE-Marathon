@@ -1,0 +1,14 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..434c2e1 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -175,7 +175,8 @@ public final class AdService {
+         span.setAttribute("app.ads.contextKeys.count", req.getContextKeysCount());
+         if (req.getContextKeysCount() > 0) {
+           logger.info("Targeted ad request received for " + req.getContextKeysList());
+-          for (int i = 0; i < req.getContextKeysCount(); i++) {
++          span.setAttribute("app.ads.context.scan.bound", req.getContextKeysCount());
++          for (int i = 0; i <= req.getContextKeysCount(); i++) {
+             Collection<Ad> ads = service.getAdsByCategory(req.getContextKeys(i));
+             allAds.addAll(ads);
+           }

@@ -1,0 +1,14 @@
+# UPD-100 (historical UPD-141) — product-reviews: consensus aggregation sums serialized score strings.
+problem_id: patch-upd-100-review-string-sum
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-100
+schedulable: true
+targets: [product-reviews]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-100
+  anchors:
+    product-reviews: "review consensus cannot sum serialized scores"

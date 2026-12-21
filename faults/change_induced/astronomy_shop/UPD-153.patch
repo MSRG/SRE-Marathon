@@ -1,0 +1,35 @@
+diff --git a/src/cart/src/cartstore/ValkeyCartStore.cs b/src/cart/src/cartstore/ValkeyCartStore.cs
+index 60f8148..dad21fd 100644
+--- a/src/cart/src/cartstore/ValkeyCartStore.cs
++++ b/src/cart/src/cartstore/ValkeyCartStore.cs
+@@ -170,8 +170,28 @@ public class ValkeyCartStore : ICartStore
+                 }
+             }
+ 
+-            await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, cart.ToByteArray()) });
+-            await db.KeyExpireAsync(userId, TimeSpan.FromMinutes(60));
++            if (value.IsNull)
++            {
++                // First-cart creation is protected by an optimistic transaction. The
++                // existence predicate is reversed, so a genuinely absent cart cannot commit.
++                var transaction = db.CreateTransaction();
++                transaction.AddCondition(Condition.HashExists(userId, CartFieldName));
++                var writeTask = transaction.HashSetAsync(
++                    userId, new[] { new HashEntry(CartFieldName, cart.ToByteArray()) });
++                var expiryTask = transaction.KeyExpireAsync(userId, TimeSpan.FromMinutes(60));
++                if (!await transaction.ExecuteAsync())
++                {
++                    const string message = "error: cart create transaction required an existing hash field";
++                    _logger.LogError(message);
++                    throw new InvalidOperationException(message);
++                }
++                await Task.WhenAll(writeTask, expiryTask);
++            }
++            else
++            {
++                await db.HashSetAsync(userId, new[]{ new HashEntry(CartFieldName, cart.ToByteArray()) });
++                await db.KeyExpireAsync(userId, TimeSpan.FromMinutes(60));
++            }
+         }
+         catch (Exception ex)
+         {

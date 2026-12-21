@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "description": "One symptom-oracle verdict for one open problem at one tick.",
+  "properties": {
+    "evidence_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence Ref"
+    },
+    "occurrence_index": {
+      "title": "Occurrence Index",
+      "type": "integer"
+    },
+    "probe_id": {
+      "title": "Probe Id",
+      "type": "string"
+    },
+    "problem_id": {
+      "title": "Problem Id",
+      "type": "string"
+    },
+    "tick": {
+      "title": "Tick",
+      "type": "integer"
+    },
+    "ts_s": {
+      "title": "Ts S",
+      "type": "number"
+    },
+    "verdict": {
+      "enum": [
+        "green",
+        "red",
+        "error"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    }
+  },
+  "required": [
+    "tick",
+    "ts_s",
+    "problem_id",
+    "occurrence_index",
+    "probe_id",
+    "verdict"
+  ],
+  "title": "Probe",
+  "type": "object"
+}

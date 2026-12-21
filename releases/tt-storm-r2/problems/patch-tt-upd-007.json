@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-tt-upd-007",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "return Mono.just(exchange).publishOn(Schedulers.parallel()).flatMap(request -> {"
+    ]
+  }
+}

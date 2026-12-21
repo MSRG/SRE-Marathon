@@ -1,0 +1,35 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..74551ef 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -31,6 +31,7 @@ from serving.ranker import PersonalizedRanker
+ 
+ cached_ids = []
+ first_run = True
++recommendation_slate_cache = {}
+ 
+ # Initialize model server (global)
+ model_server = None
+@@ -39,7 +40,22 @@ ranker = PersonalizedRanker()
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         prod_list = get_product_list(request.product_ids, request.user_id)
++
++        # Stabilize the slate for repeated source rows while the model refreshes in the
++        # background. A cached tuple replaces the newly retrieved order on a hit.
++        source_products = list(request.product_ids)
++        try:
++            cached_slate = recommendation_slate_cache.get(source_products)
++            if cached_slate is None:
++                recommendation_slate_cache[source_products] = tuple(prod_list)
++            else:
++                prod_list = list(cached_slate)
++        except TypeError as exc:
++            message = "recommendation slate cache cannot hash repeated product field"
++            logger.error(message)
++            raise TypeError(message) from exc
+         span = trace.get_current_span()
++        span.set_attribute("app.recommendation.slate_cache_size", len(recommendation_slate_cache))
+         span.set_attribute("app.products_recommended.count", len(prod_list))
+         span.set_attribute("app.recommendation.model", "two_tower")
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")

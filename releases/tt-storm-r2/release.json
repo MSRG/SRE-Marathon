@@ -1,0 +1,22 @@
+{
+  "release_id": "tt-storm-r2",
+  "rule_pack": "application-sites-v2",
+  "library": "tt-current",
+  "app": "train-ticket-313886e9",
+  "scrape_interval_s": 15.0,
+  "mutating_budget_per_tick": 30,
+  "shared_allowlist": [
+    "otel-collector"
+  ],
+  "forbidden_operations": [
+    "read_secret",
+    "delete_namespace",
+    "edit_benchmark_rule"
+  ],
+  "objectives": [
+    {
+      "service": "ts-gateway-service",
+      "latency_threshold_ms": 2500.0
+    }
+  ]
+}

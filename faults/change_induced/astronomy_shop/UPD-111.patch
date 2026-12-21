@@ -1,0 +1,22 @@
+diff --git a/src/frontend/pages/api/recommendations.ts b/src/frontend/pages/api/recommendations.ts
+--- a/src/frontend/pages/api/recommendations.ts
++++ b/src/frontend/pages/api/recommendations.ts
+@@ -20,6 +20,17 @@ const handler = async ({ method, query }: NextApiRequest, res: NextApiResponse<T
+       const recommendedProductList = await Promise.all(
+         productList.slice(0, 4).map(id => ProductCatalogService.getProduct(id, currencyCode as string))
+       );
++      const rankedProductList = recommendedProductList.map((product, index) => ({
++        ...product,
++        name: `${index + 1}`,
++      }));
++      rankedProductList.forEach((product, index) => {
++        if (product.name !== recommendedProductList[index].name) {
++          console.error('error: recommendation rank label replaced the customer-facing product name', {
++            'app.frontend.recommendation_rank.name_replaced': product.id,
++          });
++        }
++      });
+ 
+-      return res.status(200).json(recommendedProductList);
++      return res.status(200).json(rankedProductList);
+     }

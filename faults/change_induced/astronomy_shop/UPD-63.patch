@@ -1,0 +1,24 @@
+diff --git a/src/ad/src/main/java/oteldemo/AdService.java b/src/ad/src/main/java/oteldemo/AdService.java
+index d7f2688..a84fb4b 100644
+--- a/src/ad/src/main/java/oteldemo/AdService.java
++++ b/src/ad/src/main/java/oteldemo/AdService.java
+@@ -28,6 +28,7 @@ import io.opentelemetry.instrumentation.annotations.WithSpan;
+ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.Collection;
++import java.util.Collections;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.Random;
+@@ -229,7 +230,10 @@ public final class AdService {
+ 
+   @WithSpan("getAdsByCategory")
+   private Collection<Ad> getAdsByCategory(@SpanAttribute("app.ads.category") String category) {
+-    Collection<Ad> ads = adsMap.get(category);
++    List<Ad> ads = new ArrayList<>(adsMap.get(category));
++    int rotationOffset = Integer.parseInt(category, 16) % Math.max(ads.size(), 1);
++    Collections.rotate(ads, -rotationOffset);
++    Span.current().setAttribute("app.ads.rotation.offset", rotationOffset);
+     Span.current().setAttribute("app.ads.count", ads.size());
+     return ads;
+   }

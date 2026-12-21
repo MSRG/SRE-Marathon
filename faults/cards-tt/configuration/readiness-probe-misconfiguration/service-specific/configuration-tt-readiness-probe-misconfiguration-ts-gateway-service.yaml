@@ -1,0 +1,21 @@
+# The gateway never becomes Ready after the forced rollout: no endpoint behind the dashboard's proxy, 502.
+# Measured live on kind: inject -> red after 15 s, green after 147 s.
+problem_id: configuration-tt-readiness-probe-misconfiguration-ts-gateway-service
+category: configuration
+family: readiness-probe-misconfiguration
+scope: service-specific
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.readiness_probe_misconfiguration
+schedulable: true
+targets:
+- ts-gateway-service
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: readiness_probe_misconfiguration
+  arg_source: targets

@@ -1,0 +1,14 @@
+# UPD-16 — cart: stamp the stored cart with its format version.
+problem_id: patch-upd-16-cart-format-version
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-16
+schedulable: true
+targets: [cart]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-16
+  anchors:
+    cart: "written in an unknown format"

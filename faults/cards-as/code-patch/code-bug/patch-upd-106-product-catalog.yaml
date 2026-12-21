@@ -1,0 +1,17 @@
+# Admission is limited to the site proved by the committed live evidence.
+problem_id: patch-upd-106-product-catalog
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-106
+schedulable: true
+targets:
+- product-catalog
+mechanism:
+  kind: code-patch
+  patch_id: UPD-106
+  anchors:
+    product-catalog: catalog preview builder was copied after its first write
+sites:
+- z-a

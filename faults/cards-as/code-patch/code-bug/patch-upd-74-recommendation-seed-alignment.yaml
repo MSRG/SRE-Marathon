@@ -1,0 +1,14 @@
+# UPD-74 (historical UPD-115) — recommendation: seed alignment compares character fragments with five results.
+problem_id: patch-upd-74-recommendation-seed-alignment
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-74
+schedulable: true
+targets: [recommendation]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-74
+  anchors:
+    recommendation: "recommendation seed alignment cannot pair request and result counts"

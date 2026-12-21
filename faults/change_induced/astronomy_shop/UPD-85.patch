@@ -1,0 +1,57 @@
+diff --git a/src/product-catalog/main.go b/src/product-catalog/main.go
+index 05ad597..1c3a0bc 100644
+--- a/src/product-catalog/main.go
++++ b/src/product-catalog/main.go
+@@ -10,10 +10,13 @@ import (
+ 	"context"
+ 	"database/sql"
+ 	"fmt"
++	"image"
++	_ "image/jpeg"
+ 	"log/slog"
+ 	"net"
+ 	"os"
+ 	"os/signal"
++	"path/filepath"
+ 	"strings"
+ 	"sync"
+ 	"syscall"
+@@ -398,6 +401,23 @@ func parseProductRow(id, name, description, picture, currencyCode, categoriesStr
+ 	}
+ }
+ 
++func attachImageDimensions(product *pb.Product) error {
++	assetPath := filepath.Join("/static/products", product.Picture)
++	asset, err := os.Open(assetPath)
++	if err != nil {
++		return fmt.Errorf("catalog image metadata cannot open storefront asset %s: %w", assetPath, err)
++	}
++	defer asset.Close()
++
++	metadata, _, err := image.DecodeConfig(asset)
++	if err != nil {
++		return fmt.Errorf("catalog image metadata cannot decode storefront asset %s: %w", assetPath, err)
++	}
++	product.Picture = fmt.Sprintf(
++		"%s?width=%d&height=%d", product.Picture, metadata.Width, metadata.Height)
++	return nil
++}
++
+ func mustMapEnv(target *string, key string) {
+ 	value, present := os.LookupEnv(key)
+ 	if !present {
+@@ -451,6 +471,14 @@ func (p *productCatalog) GetProduct(ctx context.Context, req *pb.GetProductReque
+ 		return nil, status.Errorf(codes.NotFound, msg)
+ 	}
+ 
++	if err := attachImageDimensions(found); err != nil {
++		msg := err.Error()
++		span.SetStatus(otelcodes.Error, msg)
++		span.AddEvent(msg)
++		logger.LogAttrs(ctx, slog.LevelError, msg, slog.String("app.product.id", req.Id))
++		return nil, status.Errorf(codes.Internal, "failed to attach catalog image metadata: %v", err)
++	}
++
+ 	span.AddEvent("Product Found")
+ 	span.SetAttributes(
+ 		attribute.String("app.product.id", req.Id),

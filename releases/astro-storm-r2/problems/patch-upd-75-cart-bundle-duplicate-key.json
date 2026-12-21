@@ -1,0 +1,9 @@
+{
+  "problem_id": "patch-upd-75-cart-bundle-duplicate-key",
+  "artifact": {
+    "kind": "code",
+    "golden_hunks": [
+      "$\"cart bundle campaign cannot allocate more than one unit for product {request.Item.ProductId}\","
+    ]
+  }
+}

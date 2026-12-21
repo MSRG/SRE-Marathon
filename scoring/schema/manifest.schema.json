@@ -1,0 +1,170 @@
+{
+  "$defs": {
+    "Versions": {
+      "additionalProperties": false,
+      "description": "The version identity a bundle records: its release, schema, library, rule pack, and app.",
+      "properties": {
+        "app": {
+          "title": "App",
+          "type": "string"
+        },
+        "benchmark_release": {
+          "title": "Benchmark Release",
+          "type": "string"
+        },
+        "bundle_schema": {
+          "title": "Bundle Schema",
+          "type": "string"
+        },
+        "library": {
+          "title": "Library",
+          "type": "string"
+        },
+        "rule_pack": {
+          "title": "Rule Pack",
+          "type": "string"
+        }
+      },
+      "required": [
+        "benchmark_release",
+        "bundle_schema",
+        "library",
+        "rule_pack",
+        "app"
+      ],
+      "title": "Versions",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The bundle's header. Read first, and it gates everything after it.",
+  "properties": {
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "string"
+    },
+    "clock_epoch": {
+      "title": "Clock Epoch",
+      "type": "string"
+    },
+    "execution_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "live",
+            "dry_run"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Execution Mode"
+    },
+    "horizon_s": {
+      "title": "Horizon S",
+      "type": "number"
+    },
+    "loaded_rule_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Loaded Rule Ids",
+      "type": "array"
+    },
+    "planned_occurrences": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Planned Occurrences"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "run_role": {
+      "anyOf": [
+        {
+          "enum": [
+            "evaluated",
+            "null_control"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Role"
+    },
+    "schedule_hash": {
+      "title": "Schedule Hash",
+      "type": "string"
+    },
+    "seal": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Seal",
+      "type": "object"
+    },
+    "sealed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sealed"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "tick_interval_s": {
+      "title": "Tick Interval S",
+      "type": "number"
+    },
+    "versions": {
+      "$ref": "#/$defs/Versions"
+    },
+    "workload_fingerprint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workload Fingerprint"
+    }
+  },
+  "required": [
+    "run_id",
+    "seed",
+    "agent_id",
+    "clock_epoch",
+    "schedule_hash",
+    "versions",
+    "tick_interval_s",
+    "horizon_s",
+    "seal"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

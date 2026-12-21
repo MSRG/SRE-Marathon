@@ -1,0 +1,6 @@
+{
+  "problem_id": "deployment-accounting-bad-image-tag",
+  "artifact": {
+    "kind": "chaos_cleared"
+  }
+}

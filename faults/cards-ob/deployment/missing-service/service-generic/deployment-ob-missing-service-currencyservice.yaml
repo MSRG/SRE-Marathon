@@ -1,0 +1,21 @@
+# The currency Service is deleted: the home page cannot convert prices.
+# No symptom, measured live: the frontend's persistent gRPC connection to the currency pod outlives the Service object. Joins no library.
+problem_id: deployment-ob-missing-service-currencyservice
+category: deployment
+family: missing-service
+scope: service-generic
+temporal_class: immediate
+impact_tier: g1
+fault_key: service.missing_service
+schedulable: false
+targets:
+- currencyservice
+sites:
+- z-a
+- z-b
+- both
+mechanism:
+  kind: service-kubernetes
+  adapter: faults.service_actuators.ServiceFaultInjector
+  method: missing_service
+  arg_source: targets

@@ -1,0 +1,27 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 84e3780..bf2460a 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -39,7 +39,22 @@ ranker = PersonalizedRanker()
+ class RecommendationService(demo_pb2_grpc.RecommendationServiceServicer):
+     def ListRecommendations(self, request, context):
+         prod_list = get_product_list(request.product_ids, request.user_id)
++
++        # Keep a recommendation only when it differs from the source product at the same
++        # position. The feature expects the request and result rows to have equal width.
++        try:
++            seed_result_pairs = list(zip(request.product_ids, prod_list, strict=True))
++        except ValueError as exc:
++            message = (
++                "recommendation seed alignment cannot pair request and result counts: "
++                f"{len(request.product_ids)} seeds, {len(prod_list)} results"
++            )
++            logger.error(message)
++            raise ValueError(message) from exc
++
++        prod_list = [result for seed, result in seed_result_pairs if result != seed]
+         span = trace.get_current_span()
++        span.set_attribute("app.recommendation.seed_aligned_count", len(prod_list))
+         span.set_attribute("app.products_recommended.count", len(prod_list))
+         span.set_attribute("app.recommendation.model", "two_tower")
+         logger.info(f"Receive ListRecommendations for product ids:{prod_list}")

@@ -1,0 +1,35 @@
+{
+  "current_id": "UPD-163",
+  "historical_authoring_label": "UPD-204",
+  "title": "product-reviews: metric-cardinality LRU calls OrderedDict eviction on a plain dict",
+  "socc_subtype": "Backward code compatibility",
+  "service": "product-reviews",
+  "language": "Python",
+  "anchor": "app.product_reviews.metric_cache",
+  "signature": "error: product review metric LRU used OrderedDict eviction on plain dict",
+  "signature_service": "product-reviews",
+  "why_it_breaks": "The metric cache stores the completed response count in a plain dict, then calls popitem(last=False), an OrderedDict-only API. The state mutation succeeds before Python rejects the unexpected keyword argument.",
+  "trigger": "Any stock GetProductReviews request after its response cards have been built.",
+  "premise_evidence": [
+    {
+      "source": "src/product-reviews/product_reviews_server.py",
+      "evidence": "get_product_reviews records a product-keyed counter after materializing the protobuf response."
+    },
+    {
+      "source": "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+      "evidence": "The frontend waits for that synchronous RPC response and observes the resulting error."
+    }
+  ],
+  "affected_services": [
+    "product-reviews",
+    "frontend"
+  ],
+  "observability_revision": {
+    "reason": "Make the error explicit in its own body. Native OTLP exports may omit renderer severity prefixes; the original strict-L3 text classifier and thresholds are unchanged.",
+    "original_signature": "product review metric LRU used OrderedDict eviction on plain dict",
+    "original_patch_sha256": "7d5e06aac47b2ac9855430814191a8e1a5e19022755c5695918a54753671da3c",
+    "original_candidate_sha256": "0f64ce226af21b47b8d50d3d754eee6a81680de17ce4e2a5f853131c128e8dbd",
+    "functional_defect_changed": false,
+    "additional_log_calls": 0
+  }
+}

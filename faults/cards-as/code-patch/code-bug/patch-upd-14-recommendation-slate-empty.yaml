@@ -1,0 +1,14 @@
+# UPD-14 — frontend: keep the carousel off the page it is on.
+problem_id: patch-upd-14-recommendation-slate-empty
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-14
+schedulable: true
+targets: [frontend]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-14
+  anchors:
+    frontend: "RecommendationSlateEmpty"

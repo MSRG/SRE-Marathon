@@ -1,0 +1,14 @@
+# UPD-39 — cart: tenant-aware ids arrive at the reader before the caller.
+problem_id: patch-upd-39-tenant-cart-id
+category: code-bug
+scope: code-patch
+temporal_class: immediate
+impact_tier: g2
+fault_key: patch.UPD-39
+schedulable: true
+targets: [cart]
+mechanism:
+  kind: code-patch
+  patch_id: UPD-39
+  anchors:
+    cart: "cart user id has no tenant prefix"
