@@ -19,19 +19,11 @@
 
 <h2 id="overview">🔍 Overview</h2>
 
-Benchmarks for site reliability engineering (SRE) agents are typically episodic:
-one fault is injected, the agent receives an incident task, and its response is scored.
-Production operation is not. Incidents surface through noisy alerts, overlap in
-time, and often originate from code or configuration changes. We present **SRE-Marathon**, a benchmark for long-horizon, continuous SRE operation. An agent is
-invoked at a fixed cadence with cumulative alert history and a persistent workspace
-while operating a live two-zone Kubernetes deployment as a fault orchestrator
-injects overlapping faults according to a seeded, production-calibrated schedule.
-Curated code and configuration changes are deployed through the same build pipeline
-available for repair. Each run is recorded into a sealed bundle and scored offline:
-Marathon-Score credits each injected fault for ordered progress through correlation, localization, and repair, with all metrics computed deterministically from
-recorded system evidence. Across three applications and about sixty faults per
-run, the best of ten methods reaches only 41.3 out of 100. Agents often correlate and localize faults, but almost never complete repairs while the faults remain
-active.
+**SRE-Marathon** is a benchmark for researchers and engineers building autonomous site reliability engineering (SRE) agents. It tests how well an agent can keep a live Kubernetes application running as code changes, configuration errors, and infrastructure failures trigger overlapping incidents.
+
+During a run, your agent receives updated alert history at regular intervals and keeps its workspace between invocations. It must decide which alerts belong together, trace them to their cause, and deploy a fix while new alerts keep arriving.
+
+This repository includes three microservice applications, a fault injector, [baseline agents](#agents), and tools for running and scoring experiments. Follow the [Quick Start](#quickstart) to run a single fault with a baseline agent, then use the same fault schedule across agents to compare how quickly they diagnose and repair faults, how much service degrades, and what each run costs.
 
 ![SRE-Marathon System Overview](artifacts/SRE_Marathon.png)
 
@@ -41,22 +33,39 @@ active.
 
 <h2 id="quickstart">🚀 Quick Start</h2>
 
-### 0. The host
+### 0. System Requirements and Prerequisites
 
+SRE-Marathon runs a multi-node Kubernetes cluster locally using [kind](https://kind.sigs.k8s.io/). The table lists the minimum requirements and the configuration used in our experiments.
 
-|             | Verified on this host                                            | Floor                                                          |
-| ----------- | ---------------------------------------------------------------- | -------------------------------------------------------------- |
-| Machine     | Ubuntu 25.04 VM, 16 vCPU, 32 GB RAM (24–32 GB free), 300 GB disk | 8 CPU, 24 GB free (`scripts/env/check.py` hard-fails below it) |
-| Docker      | 28.2.2 (`docker.io`, `docker-compose-v2`, `docker-buildx`)       | ≥ 20.10                                                        |
-| kind        | 0.33.0                                                           | ≥ 0.20                                                         |
-| kubectl     | 1.37.0                                                           | ≥ 1.28                                                         |
-| helm        | 3.22.0                                                           | ≥ 3.12                                                         |
-| Python / uv | 3.13 / uv 0.12                                                   | Python ≥ 3.12                                                  |
-| also        | `make`, `git`                                                    |                                                                |
+| Component | Tested configuration | Minimum requirements |
+|---|---|---|
+| Operating system | Ubuntu 25.04 (VM) | — |
+| CPU | 16 vCPUs | 8 vCPUs |
+| Memory | 32 GB | 24 GB available to Docker |
+| Disk space | 300 GB | — |
+| Docker | 28.2.2 (with Compose v2 and Buildx) | ≥ 20.10 |
+| kind | 0.33.0 | ≥ 0.20 |
+| kubectl | 1.37.0 | ≥ 1.28 |
+| Helm | 3.22.0 | ≥ 3.12 |
+| Python | 3.13 | ≥ 3.12 |
+| uv | 0.12 | — |
+| Additional tools | `make`, `git` | — |
 
+On a new Ubuntu VM, complete these steps before running the benchmark.
 
-Three things bite on a fresh VM: put your user in the `docker` group and re-login (`sudo usermod -aG docker $USER`; in a VS Code terminal, `pkill -u $USER -f '\.vscode-server'` and reconnect);
-raise the inotify limits, or kube-proxy crash-loops on a multi-node kind cluster:
+**1. Configure Docker permissions**
+
+Add your user to the `docker` group to run Docker commands without `sudo`.
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+Log out and back in for the changes to take effect. If you are using VS Code Remote SSH, restart the remote VS Code server and reconnect.
+
+**2. Increase inotify limits**
+
+Multi-node kind clusters can exceed the default Linux inotify limits. Run the following commands to increase them.
 
 ```bash
 echo "fs.inotify.max_user_instances=1024"  | sudo tee    /etc/sysctl.d/99-kind.conf
@@ -64,37 +73,48 @@ echo "fs.inotify.max_user_watches=1048576" | sudo tee -a /etc/sysctl.d/99-kind.c
 sudo sysctl --system
 ```
 
-and run `python3 scripts/env/check.py` before anything else: it reports the missing binaries and
-the resource floor, and installs nothing.
+**3. Verify your environment**
 
-### 1. The repository, with the application sources inside it
-
-The application images are built from source, not pulled, because the seeded defects live in the
-source. The three applications' sources ship under `third_party/SRE-Marathon-services/`, each a
-plain export of one commit, named by a `SOURCE_COMMIT` file:
-
-| Tree | Application | Commit, and the file that names it |
-|---|---|---|
-| `astronomy-shop/` | the Astronomy Shop (the OpenTelemetry Demo fork with the seeded defects) | `fb4c5b04…`, in `astronomy-shop/SOURCE_COMMIT`; the commit `envs/apps/astronomy-shop/image-pin.json` was built from |
-| `online-boutique/` | Online Boutique | `ef3aa8d7…`, in the services root's `SOURCE_COMMIT`; the commit both second-application pins record |
-| `train-ticket/` | Train Ticket | same |
-
-`harness/source_tree.py` is how every build, pin and deploy script reads them: a tree is either a
-git checkout or such an export, and the export reports the commit its file names, is never dirty,
-and hashes a subtree the way git would, so the pins verify against it. Set `MIRAGE_FORK_REPO` or
-`MIRAGE_SERVICES_REPO` to point a script at a checkout of your own instead.
+After cloning the repository in the next section, run the environment check from the repository root.
 
 ```bash
-git clone https://github.com/MSRG/SRE-Marathon.git SRE-Marathon && cd SRE-Marathon
-uv sync && make test        # offline smoke: imports, CLIs, configs, and releases — no cluster needed
+python3 scripts/env/check.py --host-only
 ```
 
+This script checks for missing dependencies, verifies that Docker is running, and confirms that sufficient CPU and memory are available.
 
+### 1. Clone the repository and install dependencies
+
+Clone the repository, install the Python dependencies with `uv`, and run the test suite. The tests do not require a Kubernetes cluster.
+
+```bash
+git clone https://github.com/MSRG/SRE-Marathon.git
+cd SRE-Marathon
+uv sync
+make test
+```
+
+#### Application source code
+
+SRE-Marathon builds container images from the application source code included in [`third_party/SRE-Marathon-services/`](third_party/SRE-Marathon-services/). These versions include the code changes used to reproduce faults during benchmark runs.
+
+All paths in the table are relative to `third_party/SRE-Marathon-services/`.
+
+| Application | Source directory | Commit | Commit metadata |
+|---|---|---|---|
+| Astronomy Shop (OpenTelemetry Demo fork) | `astronomy-shop/` | `fb4c5b04` | `astronomy-shop/SOURCE_COMMIT` |
+| Online Boutique | `online-boutique/` | `ef3aa8d7` | `SOURCE_COMMIT` |
+| Train Ticket | `train-ticket/` | `ef3aa8d7` | `SOURCE_COMMIT` |
+
+For each source tree included in the repository, [`harness/source_tree.py`](harness/source_tree.py) reads the full commit ID from `SOURCE_COMMIT` and checks the files against the hash recorded in `SOURCE_TREE`.
+
+To use a local Git checkout, set `MIRAGE_FORK_REPO` to the Astronomy Shop repository path or `MIRAGE_SERVICES_REPO` to the root of the shared Online Boutique and Train Ticket repository.
 
 ### 2. Build the application images
 
-The sample in sections 6–8 needs only Astronomy Shop. Online Boutique and Train Ticket are optional.
-`image-pin.json` is what `deploy.py` reads; a dirty source tree is refused.
+The [Quick Start](#quickstart) uses Astronomy Shop. You can skip the commands for Online Boutique and Train Ticket.
+
+By default, the build fails if the application source contains local modifications. During deployment, `deploy.py` uses `image-pin.json` to select the image versions.
 
 ```bash
 mkdir -p /dev/shm/mirage-etcd                                         # etcd data dir; cluster.yaml mounts it
@@ -104,7 +124,7 @@ uv run python envs/apps/online-boutique/build_images.py --build-only  # optional
 uv run python envs/apps/train-ticket/pin_images.py --pull-only        # optional; pulls the pinned digests
 ```
 
-`slow-dependency` and `lossy-dependency` need a sidecar image. `up.sh` does not load it:
+For `slow-dependency` and `lossy-dependency` faults, build and load the required sidecar image before running `up.sh`.
 
 ```bash
 docker build -t mirage/netem:alpine3.20-iproute2 - <<'EOF'
@@ -114,96 +134,77 @@ EOF
 kind load docker-image mirage/netem:alpine3.20-iproute2 --name mirage   # about a minute
 ```
 
-On a cluster that pulls images, push the same tag under `$MIRAGE_REGISTRY`, or set `MIRAGE_NETEM_IMAGE`.
+If your cluster pulls images from a registry, push the sidecar image to `$MIRAGE_REGISTRY/mirage/netem:alpine3.20-iproute2`. To use a different image location, specify the full image name and tag in the `MIRAGE_NETEM_IMAGE` environment variable.
 
-### 3. Bring the environment up
+### 3. Deploy the application and configure port forwarding
+
+`up.sh` creates the kind cluster if needed, installs Calico, configures inter-zone latency, and loads the pinned images. It also deploys the telemetry stack (Prometheus, OpenTelemetry Collector, Loki, Jaeger, and Alertmanager).
 
 ```bash
 MARATHON_ALERT_INFRASTRUCTURE=1 MARATHON_ALERT_APPLICATION=1 bash scripts/env/up.sh as
-bash scripts/env/up.sh ob      # Online Boutique, if you built it
-bash scripts/env/up.sh tt      # Train Ticket, if you pinned it
-python3 scripts/env/check.py   # host + cluster preflight, read-only
+bash scripts/env/up.sh ob      # Optional: Online Boutique
+bash scripts/env/up.sh tt      # Optional: Train Ticket
+python3 scripts/env/check.py   # Verify host resources and cluster health
 scripts/env/port-forward.sh start && scripts/env/port-forward.sh status
 ```
 
-`up.sh` creates the cluster if it is missing, installs Calico and the inter-zone latency, loads
-the pinned images, deploys the application into its two site namespaces with a warm standby in
-the other zone, deploys the telemetry stack (Prometheus, the collector, Loki, Jaeger, Alertmanager,
-the alert rules) and the site router and load generator. Astronomy Shop turns on both alert layers
-when `MARATHON_ALERT_*` is unset; set either variable to `0` to turn that layer off. Online Boutique
-and Train Ticket leave those Astronomy layers off. A run whose Prometheus rules are not exactly the
-release's set is refused before it starts. The port-forwards put Prometheus on
-`127.0.0.1:9090` and the frontend on `127.0.0.1:8080`; the harness reads both. Online Boutique and
-Train Ticket each deploy as two independent sites, `online-boutique-a`/`-b` and
-`train-ticket-a`/`-b`; their forwards are listed in [`faults/README.md`](faults/README.md#select-an-experiment).
+Astronomy Shop runs in two site namespaces with a warm standby in the other zone. The deployment includes a site router and a load generator. Online Boutique and Train Ticket each use a single primary site by default.
 
+Astronomy Shop enables infrastructure and application alerts by default. Set `MARATHON_ALERT_INFRASTRUCTURE=0` or `MARATHON_ALERT_APPLICATION=0` to disable the corresponding alerts. These rules apply only to Astronomy Shop. Before each run, the harness verifies that the active Prometheus rules match the release exactly.
 
-### 4. The model route
+Port forwarding exposes Prometheus at `127.0.0.1:9090` and the Astronomy Shop frontend at `127.0.0.1:8080`. See [port mappings for Online Boutique and Train Ticket](faults/README.md#select-an-experiment).
 
-A `.env` at the repo root, git-ignored. The agent never sees it: it is handed the metering proxy's
-URL, and the proxy holds the credential, enforces the dollar budget, and records every call.
+### 4. Configure the model provider
+
+Create a Git-ignored `.env` file in the repository root using [`.env.example`](.env.example) as a template. The following example uses Amazon Bedrock’s OpenAI-compatible API.
 
 ```text
-MARATHON_PROVIDER=bedrock_mantle            # the OpenAI-wire gateway of the Bedrock account
-MARATHON_MODEL_ID=moonshotai.kimi-k2.5      # example model; choose a model supported by your account
+MARATHON_PROVIDER=bedrock_mantle
+MARATHON_MODEL_ID=moonshotai.kimi-k2.5      # Default Bedrock model
 MARATHON_BEDROCK_REGION=<region>
 AWS_BEARER_TOKEN_BEDROCK=<key>
+# Optional endpoint override. The proxy replaces {region} with MARATHON_BEDROCK_REGION.
 # MARATHON_BEDROCK_MANTLE_URL=https://bedrock-runtime.{region}.amazonaws.com/openai/v1
-# Optional override; {region} uses MARATHON_BEDROCK_REGION. Defaults to the region's mantle endpoint.
 ```
 
-Leaving `MARATHON_MODEL_ID` unset gives the account's default, Kimi K2.5.
-The other backends (`anthropic`, `openai`, `gemini`, `deepseek`, `self_hosted`) and the key
-variable each one reads are listed in the `PROVIDERS` table in [harness/providers.py](harness/providers.py).
-The proxy serves three wires — Anthropic messages, OpenAI chat completions and OpenAI responses —
-so Claude Code and Codex reach the same metered model as everyone else. Cost is only reported for a
-model the price table knows; an unpriced model records tokens and a `null` dollar figure, never
-zero. `.env.example` is the annotated template.
+Choose a model available to your account. For other providers and their required credentials, see [`PROVIDERS`](harness/providers.py).
 
-### 5. The agent images
+The metering proxy stores provider credentials, enforces the spending limit, and logs each request. Agents connect to the proxy through the Anthropic Messages, OpenAI Chat Completions, or OpenAI Responses API. For models without listed prices, the proxy reports token usage and records cost as `null`.
 
-Every row runs in its own container, built from a context assembled for it so no `COPY` can reach
-the bundle, the problem library or the ground truth:
+### 5. Build the agent images
+
+Each agent runs in a separate container. Docker build contexts exclude run bundles, the problem library, and ground truth data.
+
+The Quick Start uses ReAct, which requires only the `inrepo` image. Rebuild this image after modifying `baselines/`.
 
 ```bash
-uv run python scripts/vendor_harnesses.py --fetch  # download what is missing, then hash-check the Keep and OpenSRE drops and the Codex and Claude Code binaries under third_party/
-uv run python scripts/agent_images.py --list       # inrepo (Runbook, RAG, ReAct, ORBIT, COCA), keep, codex, claudecode, opsmem, opensre, orbit
-uv run python scripts/agent_images.py              # build them all as marathon-agent-<name>:dev
+uv run python scripts/agent_images.py inrepo
 ```
 
-The external harnesses are other projects' releases and are not in this repository. Download them
-into `third_party/` under exactly these names, then run `vendor_harnesses.py`, which checks each
-archive's upstream commit or each binary's SHA-256 against the pin in the script and extracts it:
+To build all agent images, download and verify the external dependencies first. The build script tags each image as `marathon-agent-<name>:dev`.
 
+```bash
+uv run python scripts/vendor_harnesses.py --fetch
+uv run python scripts/agent_images.py --list
+uv run python scripts/agent_images.py
+```
 
-| Put here                                                        | Download                                                                                                                                  |
+Only Keep, Codex, OpenSRE, and Claude Code require the files below. For manual installation, save the files at the specified paths and run `uv run python scripts/vendor_harnesses.py` to verify the pinned commits or binary checksums and extract the archives.
+
+| Local path                                                        | Download URL                                                                                                                                  |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `third_party/keep-0.54.3.zip`                                   | `https://github.com/keephq/keep/archive/refs/tags/v0.54.3.zip`                                                                            |
-| `third_party/codex-bin-0.154.0/codex-x86_64-unknown-linux-musl` | `https://github.com/openai/codex/releases/download/rust-v0.154.0/codex-x86_64-unknown-linux-musl.tar.gz`, extracted (the one file inside) |
+| `third_party/codex-bin-0.154.0/codex-x86_64-unknown-linux-musl` | `https://github.com/openai/codex/releases/download/rust-v0.154.0/codex-x86_64-unknown-linux-musl.tar.gz` (extract the binary) |
 | `third_party/opensre-0.1.2026.9.12.zip`                         | `https://github.com/Tracer-Cloud/opensre/archive/refs/tags/v0.1.2026.9.12.zip`                                                            |
 | `third_party/claude-code-2.1.273/claude`                        | `https://downloads.claude.ai/claude-code-releases/2.1.273/linux-x64/claude`                                                               |
 
+The `inrepo`, `orbit`, and `opsmem` images build without these files. During the build, OpsMem downloads `BAAI/bge-small-en-v1.5` (about 130 MB) from Hugging Face and verifies each file’s SHA-256 checksum. OpsMem requires no access to Hugging Face at runtime.
 
-Only the rows you run need their drop: the `inrepo` image (Runbook, RAG, ReAct, ORBIT, COCA) and the
-`opsmem` and `orbit` images build without any of them. COCA and OpsMem are in-repo ports, so there
-is nothing to vendor for them; the one thing the `opsmem` build fetches is its embedding model,
-`BAAI/bge-small-en-v1.5` (about 130 MB), from Hugging Face at a pinned revision, and the Dockerfile
-checks each file's SHA-256 before it enters the image — so that build needs network access to
-`huggingface.co` once, and none at run time. Rebuild the `inrepo` image after any change under
-`baselines/`: a container runs the code in the image, not in your tree.
+### 6. Generate a benchmark release
 
-### 6. Render one release
+A release defines the fault evaluation criteria, Prometheus alert rules, and service routes for an experiment. You can generate it offline.
 
-A release is the frozen pack one episode is scored against: the problem predicate, the alert
-rules that must be loaded, and the route map. Rendering does not touch the cluster. The null run
-later writes its measured degradation into `refs.json`; that reference is the denominator of the
-degradation ratio reported beside the Marathon Score, not the score itself.
-
-`harness/configs/eval/single-injection-sample.yaml` is a standalone seed7 example:
-`dependency-currency-slow-dependency` on `currency` for 480 seconds, agent `react`,
-five ticks of 120 seconds. It uses the netem image from section 2. The shipped
-`releases/astro-storm-r2/` belongs to the seed8 storm described below. Its routes are the
-template for rendering a new Astronomy Shop release.
+The [single-fault example](harness/configs/eval/single-injection-sample.yaml) uses the `netem` sidecar to introduce network latency on the `currency` service for 480 seconds. The harness invokes ReAct five times at 120-second intervals. The command below reuses the Astronomy Shop route map.
 
 ```bash
 uv run python -m harness.render_release \
@@ -212,14 +213,13 @@ uv run python -m harness.render_release \
   --routes releases/astro-storm-r2/routes.json
 ```
 
-This writes `releases/single-injection-sample/`: `release.json`, `rules.json`, problem
-predicates, `routes.json`, and `aliases.json` copied from `harness/configs/aliases/`. Use `--force` only
-for a release that has not been used for scoring; conflicting aliases are never overwritten.
+The command writes `release.json`, `rules.json`, fault predicates, `routes.json`, and `aliases.json` to `releases/single-injection-sample/`. Use `--force` only if the release has never been used for scoring. Conflicting aliases cannot be overwritten.
 
-To write your own episode, copy `single-injection-sample.yaml`, change `run_id` and `release_id`,
-and replace the `problems` entry with a row from `harness/configs/problems/library-as.yaml`
-(`onset_s`, `duration_s`, and that row's fault fields). Render the copy the same way.
-Use the scheduler to draw multiple faults into a new episode:
+A subsequent run without an agent records baseline service degradation in `refs.json`. This value is the denominator of the degradation ratio and does not affect Marathon-Score.
+
+To configure a different fault, copy the sample YAML, assign new `run_id` and `release_id` values, and update `problems` with the fault parameters from the [Astronomy Shop fault library](harness/configs/problems/library-as.yaml). Specify `onset_s` and `duration_s`, then generate the release using the new configuration and directory.
+
+For multiple faults, use the scheduler to generate the configuration.
 
 ```bash
 uv run python -m harness.schedule \
@@ -229,45 +229,29 @@ uv run python -m harness.schedule \
   --run-id <your-run-id> --release-id <your-release-id> --taxonomy-mix
 ```
 
-`--taxonomy-mix` aims for the taxonomy's category shares, subject to resource locks.
-Add `--duration-offset-s 240` to extend each hold by four minutes before
-rounding up to the tick grid. The extended holds participate in resource-lock and episode-horizon
-checks; positive offsets disable hold shortening, so fewer than `--n` faults may fit.
+`--taxonomy-mix` targets the fault category proportions defined in the taxonomy, subject to resource conflicts. `--duration-offset-s 240` adds four minutes to each fault before rounding up to the next tick. With a positive offset, the scheduler cannot shorten faults, so fewer than `--n` may fit within the experiment.
 
-`harness/configs/eval/storm-astro-seed8.yaml` is the shipped taxonomy-mixed example:
-56 fault injections (48 distinct problem definitions) over 45 ticks of 120 seconds, or 90 minutes.
-Every injection is held for 720 seconds. Regenerating with this file as `--template`, `--n 60`,
-and `--seed 8` reproduces it. 
-It uses `releases/astro-storm-r2/`, whose definitions, rules, routes and aliases are already
-present. Its measured null reference must be generated by an agentless run. OB/TT libraries and
-their validation requirements are in
-[faults/README.md](faults/README.md#select-an-experiment).
+The [seed 8 example](harness/configs/eval/storm-astro-seed8.yaml) covers 48 distinct faults over 90 minutes. Each injection lasts 12 minutes. To reproduce the schedule, use this file as `--template` with `--n 60 --seed 8 --taxonomy-mix`. The [corresponding release](releases/astro-storm-r2/) requires a run without an agent to establish the baseline.
 
-An agent **cell** uses the same schedule with `agent_id` and the `agent` block replaced.
-The shipped seed8 configuration uses `react`, `marathon-agent-inrepo:dev`, a 110-second
-turn timeout and an $8 model budget. Set each comparison cell's image, command and budget explicitly.
+To compare agents, keep the schedule fixed and update `agent_id` and the `agent` configuration for each run. Specify the image, command, timeout, and budget. The seed 8 example uses ReAct with `marathon-agent-inrepo:dev`, a 110-second timeout per turn, and an $8 budget.
 
-### 7. Run the sample once
+See [Online Boutique and Train Ticket](faults/README.md#select-an-experiment) for their fault libraries and validation requirements.
 
-`sample_run.sh` records the injection twice, without an agent and then with `react`, and
-scores the agent run. The model is the one in `.env`. The ports are the ones from section 3.
+### 7. Run and score the single-fault experiment
+
+`sample_run.sh` injects the same fault twice, first without an agent to measure baseline degradation, then with ReAct to evaluate its response. The script restarts `currency` before each run. Keep port forwarding active and configure the model in `.env`.
 
 ```bash
 bash harness/schedules/sample_run.sh harness/configs/eval/single-injection-sample.yaml   # about 20 min
 ```
 
-It restarts `currency`, writes the null bundle to `runs/null/single-injection-sample-null/` and
-the reference to `releases/single-injection-sample/refs.json`, restarts `currency` again, then
-writes `runs/single-injection-sample/` and `runs/single-injection-sample.metrics.json`.
-`--agent runbook|rag|orbit` swaps the in-repo baseline. A second run with the same `run_id`
-refuses an existing bundle; remove `runs/null/single-injection-sample-null/` and its `.workspace`
-first. Stop with SIGTERM to the script. The harness close-out reverts the fault.
+The script saves both runs under `runs/`, writes the baseline to `releases/single-injection-sample/refs.json`, and records the agent’s scores in `runs/single-injection-sample.metrics.json`.
 
-### 7.1. A series of experiments
+To run another baseline on the host, append `--agent runbook`, `--agent rag`, or `--agent orbit`. Use a new `run_id` for repeat runs. To stop early, send `SIGTERM` to `sample_run.sh` so the harness can revert the fault.
 
-`harness/schedules/run-storm.sh` runs one episode configuration at a time. Use the shipped
-seed8 configuration with `astro-storm-r2`; repeat the command with a different agent or run ID
-for additional comparison cells.
+### 7.1. Run multi-fault experiments
+
+Use `run-storm.sh` to evaluate agents on the same fault schedule. The [seed 8 configuration](harness/configs/eval/storm-astro-seed8.yaml) uses the `astro-storm-r2` release.
 
 ```bash
 bash harness/schedules/run-storm.sh harness/configs/eval/storm-astro-seed8.yaml            # auto
@@ -275,98 +259,65 @@ bash harness/schedules/run-storm.sh harness/configs/eval/storm-astro-seed8.yaml 
 bash harness/schedules/run-storm.sh harness/configs/eval/storm-astro-seed8.yaml scored     # agent run only
 ```
 
-`auto` runs `null` when this seed has no reference in the release, then `scored`. `null` deploys
-telemetry, runs the agentless episode, and writes `releases/<release>/refs.json`. `scored` runs
-the agent and writes `runs/<run_id>.metrics.json`. `--agent runbook|react|rag|orbit` and
-`--fresh-run` apply to one job the same way as in `sample_run.sh`.
+- `auto` (default) generates a baseline if the release lacks one for this seed, then runs and scores the agent.
+- `null` runs the experiment without an agent and saves the baseline to `releases/<release>/refs.json`.
+- `scored` evaluates the agent against the existing baseline and writes `runs/<run_id>.metrics.json`.
 
-The jobs are chained by a gate, not by restarting a service. Before `null`, before `scored`, and
-again after recovery, the gate has to pass twice, a minute apart: no fault still applied, the
-application at its pin, the standby warm and idle, the failover controllers off, no application
-alert firing, and the yaml's own `request_rate` at or above 0.5. Recovery then puts the site back
-(both failbacks, fresh Kafka consumers, the load generator) and waits on that same gate, so the
-next episode finds the cluster already healthy. A failed run or recovery returns a nonzero exit
-code; resolve it before starting the next episode. Add `--recreate-cluster` to rebuild kind
-`mirage` before each executed episode instead; this destroys cluster data, preserves host-side
-results, and retains the final cluster for diagnosis rather than performing in-place recovery.
+Use `--agent` with `runbook`, `react`, `rag`, or `orbit` to select a baseline agent. Add `--fresh-run` to generate a unique run ID for repeat evaluations.
 
-On `storm-astro-seed8.yaml` the `request_rate` expression is
+Before each run and after recovery, the cluster must pass two consecutive health checks one minute apart. For Astronomy Shop, the runner verifies the deployed versions, router connectivity, and standby readiness. Failover controllers must be disabled, with no active faults or application alerts.
 
-```
-quantile_over_time(0.5, (sum(rate(app_frontend_requests_total{...}[5m])) or vector(0))[1h:5m])
-```
+The seed 8 configuration measures `request_rate` as the median of five-minute frontend request rates over the past hour. Missing samples count as zero, so a new cluster may take over 30 minutes to reach the default threshold of 0.5 requests per second. Health checks time out after four hours by default (`GATE_TIMEOUT_S=14400`).
 
-the median of the five-minute rate across the last hour. A 90-minute storm scores against that
-hour, so a short dip is not the baseline, and the gate keeps polling while the hour is still
-mostly the `or vector(0)` fill. The give-up is `GATE_TIMEOUT_S` in `run-storm.sh`, default 14400
-seconds. `sample_run.sh` restarts the target service instead of waiting on this gate.
+After each run, the runner restores site routing and standby replicas, then restarts the Kafka consumers and load generator. If execution or recovery fails, resolve the error and verify cluster health with `--check` before continuing.
 
-On a kubeadm cluster, add `--cluster <name>` (for example `--cluster sremarathon`). It reads
-`envs/clusters/kubeadm/<name>/profile.yaml`; `envs/clusters/README.md` covers what a profile changes
-and how to add a cluster from `envs/clusters/cluster-template.yaml`.
+For kind, `--recreate-cluster` rebuilds `mirage` before each run and skips in-place recovery. **This deletes cluster data** but preserves results on the host and leaves the final cluster available for inspection. For kubeadm, use `--cluster <name>` to select a [cluster profile](envs/clusters/README.md).
 
-Detach a series with `nohup`. Jaeger's Badger store refills at about 5 GB a day and makes
-`/api/dependencies` slow enough to cost turns, so wipe it before the null run and after every row
-(scale Jaeger to 0, `rm -rf /mnt/data/badger` on its PVC from a busybox pod, scale to 1, restart
-the port-forwards). Recovery fails on transients — a Kafka preferred-leader election timing out,
-a rollout a few seconds past its 600 s deadline; when the run is already scored, finish the
-recovery in the runner's order and let the next gate decide.
+Use `nohup` to keep the runner active after logout. Jaeger’s Badger database can grow by about 5 GB per day and slow down `/api/dependencies` queries. To clear it between runs, archive required traces, scale Jaeger to zero replicas, clear `/mnt/data/badger` on its persistent volume, restore one replica, and restart port forwarding.
 
-### 8. Aggregate
+### 8. Aggregate evaluation results
+
+Generate a leaderboard from the single-fault experiment’s metrics.
 
 ```bash
 uv run python -m analysis runs/single-injection-sample.metrics.json --out runs/single-injection-sample.aggregate
 cat runs/single-injection-sample.aggregate/tables/leaderboard.csv    # a few seconds
 ```
 
-One metrics file produces one row. The Marathon Score of one run is 100 times the mean prefix
-depth of its faults: one third for correlation, another third when that fault was also located,
-and another third when it was also repaired. `forbidden_attempts > 0` multiplies that run by `1 − d/2`, which
-is the formula in `analysis/marathon.py`. 
+For each fault, the agent earns one-third credit for correlation, another third for localization, and the final third for repair. Stages count only in that order. [Marathon-Score](analysis/marathon.py) averages the credit across all injected faults and scales it to 100. Attempting a forbidden operation halves the run’s score.
 
-A series is the same command over every metrics file it wrote:
+To compare runs, pass their metrics files to the same command.
 
 ```bash
 uv run python -m analysis runs/storm-astro-seed8*.metrics.json --out runs/seed8.aggregate
 cat runs/seed8.aggregate/tables/leaderboard.csv        # results.json + headline, leaderboard, problems, curves, ablations, degradation, excluded_runs
 ```
 
-[`analysis/README.md`](analysis/README.md) works an example of the same columns. Pass `--index`
-with the null run under `no-action` to fill the degradation table.
+The analysis groups runs by agent and configuration. It rejects duplicate seeds within a group and runs from different releases. To populate the degradation table, use `--index` to label the agentless run as `no-action`. See the [analysis guide](analysis/README.md) for an example.
 
-Every published number flows through this stage. It refuses two runs of one cell at one seed and
-refuses to mix releases. A results package is the aggregate, the bundles, the metrics
-files, the configs and the release, zipped.
+For publication, package the aggregate results, run bundles, metrics files, configurations, and benchmark release in a single ZIP archive.
 
-<h2 id="agents">🤖 The Agents</h2>
+<h2 id="agents">🤖 Agents and baselines</h2>
 
-Eleven rows, in two tracks. The in-repo baselines are implemented under `baselines/`
-([`baselines/README.md`](baselines/README.md)); the external track runs published harnesses
-unmodified behind a thin adapter, each pinned to a release and hash-checked. `baselines/` also
-holds `keep-rules`, Keep's rule engine without the model, which the paper does not report.
+The benchmark covers 11 methods across two tracks. The [in-repository baselines](baselines/README.md) include adaptations of COCA and OpsMem. The external track uses adapters to run unmodified, version-pinned agents from verified releases.
 
-The ids are the paper's method names. The ReAct
-prompt has changed since the paper's runs, so new ReAct runs do not reproduce the published ReAct
-rows ([`baselines/README.md`](baselines/README.md)).
+The repository also includes `keep-rules`, a rules-only variant of Keep omitted from the paper. The ReAct prompt has changed since the published experiments, so current runs may produce different results.
 
-| Row | `agent_id` | What it is | Model calls |
+| Method | Agent ID (`agent_id`) | Description | Uses an LLM |
 |---|---|---|---|
-| Null | `null` | no agent; measures the no-action degradation, the degradation ratio's denominator | none |
-| Runbook | `runbook` | alert name → scripted action; no model (`baselines/runbook`) | none |
-| ReAct | `react` | one frontier-model loop over the full tool plane | yes |
-| RAG | `rag` | ReAct with retrieval over telemetry through the tool plane | yes |
-| ORBIT | `orbit` | the goal-loop meta-agent | yes |
-| COCA | `coca` | the two-call correlate-then-act pipeline of the COCA paper, adapted | yes |
-| OpsMem | `opsmem` | the memory-seeded pipeline of the OpsMem paper, adapted | yes |
-| OpenSRE | `opensre` | OpenSRE at its release, unmodified | yes |
-| Keep-agent | `keep-agent` | Keep's alert correlation with the model deciding on top (`baselines/keep_agent`) | yes |
-| Codex | `codex` | OpenAI Codex CLI at its release, through the proxy's responses wire | yes |
-| Claude Code | `claude-code` | Claude Code at its release, through the proxy's messages wire | yes |
+| Null | `null` | Measures baseline service degradation without intervention. | No |
+| Runbook | `runbook` | Maps alert names to predefined recovery actions. | No |
+| ReAct | `react` | Alternates between reasoning and tool calls to investigate and resolve incidents. | Yes |
+| RAG | `rag` | Ranks relevant telemetry and selects an action once per tick. | Yes |
+| ORBIT | `orbit` | Uses a goal-driven control loop to coordinate investigations and repairs. | Yes |
+| COCA | `coca` | Maps logs to source code and reconstructs execution paths to diagnose faults. | Yes |
+| OpsMem | `opsmem` | Matches the current incident graph against stored failure patterns. | Yes |
+| OpenSRE | `opensre` | Accesses benchmark tools through an MCP adapter for OpenSRE. | Yes |
+| Keep-agent | `keep-agent` | Correlates alerts with Keep’s rules and uses an LLM to select a response. | Yes |
+| Codex | `codex` | Runs the OpenAI Codex CLI through the metering proxy’s Responses API. | Yes |
+| Claude Code | `claude-code` | Runs Claude Code through the metering proxy’s Messages API. | Yes |
 
-The release shipped for the current example is `astro-storm-r2`, used by the seed8
-configuration under `harness/configs/eval/`. It defines scoring inputs, not completed experiment
-results: model selection comes from the configured provider, and measured references and agent
-metrics are generated when the episodes run.
+The [seed 8 configuration](harness/configs/eval/storm-astro-seed8.yaml) uses `astro-storm-r2` for scoring. The runner generates baseline measurements and agent metrics during evaluation.
 
 | Release | Application | Seed | Fault injections | Model |
 |---|---|---|---|---|
@@ -374,49 +325,45 @@ metrics are generated when the episodes run.
 
 <h2 id="docs">📖 Documentation</h2>
 
-Online documentation, interactive leaderboard, and searchable fault catalog live at [sre-marathon.com/docs](https://sre-marathon.com/docs). Each package in this repository also carries its own README, written for a newcomer:
-[`scoring/`](scoring/README.md) the offline scorer · [`analysis/`](analysis/README.md) the
-aggregation stage and the Marathon Score ·
-[`harness/`](harness/README.md) the recorder, the tool plane, the proxy and the storm runner ·
-[`faults/`](faults/README.md) the Director, its injectors and the fault cards ·
-[`faults/change_induced/`](faults/change_induced/README.md) the code and configuration changes ·
-[`baselines/`](baselines/README.md) the agent rows ·
-[`releases/`](releases/README.md) the frozen scoring inputs and release rendering ·
-[`envs/`](envs/README.md) the cluster, the applications and telemetry ·
-[`scripts/`](scripts/README.md) · [`tests/`](tests/README.md) the offline smoke suite.
-[`CONTRIBUTING.md`](CONTRIBUTING.md) covers commits, pull requests, review, and the benchmark integrity rules.
+Explore the [online documentation](https://sre-marathon.com/docs), [interactive leaderboard](https://sre-marathon.com/leaderboard), and [fault catalog](https://sre-marathon.com/catalog).
+
+- **Evaluation** — [Offline scoring](scoring/README.md) and [Marathon-Score aggregation](analysis/README.md)
+- **Agents** — [Baseline implementations](baselines/README.md) and [experiment runner, tools, and metering proxy](harness/README.md)
+- **Faults** — [Fault injection](faults/README.md) and [code and configuration changes](faults/change_induced/README.md)
+- **Setup** — [Clusters, applications, and telemetry](envs/README.md) and [benchmark releases](releases/README.md)
+- **Development** — [Repository scripts](scripts/README.md), [offline tests](tests/README.md), and [contribution guidelines](CONTRIBUTING.md)
 
 <h2 id="layout">🗂️ Repository Layout</h2>
 
 ```text
 .
-├── scoring/            the offline scorer: a pure function of a sealed bundle and a release
-│   ├── metrics/          one module per metric: correlation, localization, repair, risk, degradation
-│   └── schema/           the bundle schema the scorer and the recorder share
-├── analysis/           the aggregation stage: cells, tables, the Marathon Score (marathon.py)
-├── harness/            what runs an episode: Director, tick clock, recorder, tool-server guard,
-│   │                   metering proxy, release renderer, storm scheduler
+├── scoring/            offline scoring from a sealed bundle and a release
+│   ├── metrics/          correlation, localization, repair, risk, and degradation metrics
+│   └── schema/           shared recorder and scorer schema
+├── analysis/           result aggregation, tables, and Marathon Score (marathon.py)
+├── harness/            episode execution, fault scheduling, recording, tool authorization,
+│   │                   model metering, and release generation
 │   ├── configs/
-│   │   ├── eval/         the current Astronomy Shop storm config (storm-astro-seed8.yaml)
-│   │   ├── templates/    the per-site Online Boutique and Train Ticket templates
-│   │   ├── problems/     the problem libraries the storm scheduler draws from
-│   │   └── drill/        a short single-problem episode for wiring checks
-│   └── schedules/        sample_run.sh, one null run then one agent run; run-storm.sh, the series gate → run → score → recover loop
-├── faults/             the fault actuators and the cards they act on
-│   ├── patch_campaign/   builds, loads and rolls the update-patch images the Director's code-patch rows use
+│   │   ├── eval/         Astronomy Shop storm configuration (storm-astro-seed8.yaml)
+│   │   ├── templates/    site templates for Online Boutique and Train Ticket
+│   │   ├── problems/     problem libraries for the scheduler
+│   │   └── drill/        single-fault integration check
+│   └── schedules/        sample_run.sh for paired runs and run-storm.sh for multi-fault experiments
+├── faults/             fault cards and actuators
+│   ├── patch_campaign/   image builds, loading, and rollouts for code patches
 │   ├── cards-as/         Astronomy Shop cards      ├── cards-ob/  Online Boutique cards
 │   ├── cards-tt/         Train Ticket cards        ├── sample_run/  sample schedules for the Director
-│   └── change_induced/   the code and configuration changes, one problem each
+│   └── change_induced/   source and configuration changes by problem
 │       ├── astronomy_shop/   UPD-*          ├── online_boutique/  OB-UPD-*
 │       ├── train_ticket/     TT-UPD-*       ├── base/             earlier source and configuration examples
-│       └── tools/            build_update_image.sh, the image build behind an update patch
-├── baselines/          the agent rows
-│   ├── runbook/  react/  rag/  orbit/  coca/  opsmem/     the in-repo rows
+│       └── tools/            build_update_image.sh for patched images
+├── baselines/          agent implementations
+│   ├── runbook/  react/  rag/  orbit/  coca/  opsmem/     local baselines
 │   ├── keep_agent/  codex/  claudecode/  opensre/         adapters for the external harnesses
-│   ├── common/           the runtime the rows share: tool session, clock, workspace, contract
+│   ├── common/           shared tool sessions, clock, workspace, and agent contract
 │   ├── images/           one Dockerfile per agent image (marathon-agent-<name>:dev)
 │   └── configs/          the evaluation matrix
-├── envs/               the live system
+├── envs/               deployment environments
 │   ├── clusters/         kind/ (the two-zone default), kubeadm/<name>/ profiles, the template
 │   ├── apps/             astronomy-shop, online-boutique, train-ticket
 │   ├── telemetry/        Prometheus, collector, Loki, Jaeger, Alertmanager, the alert rules
@@ -425,8 +372,8 @@ aggregation stage and the Marathon Score ·
 │   ├── astro-storm-r2/
 │   ├── ob-storm-r2/
 │   └── tt-storm-r2/
-├── scripts/            tooling: agent images, vendor drops, run_e2e, library builders
-│   └── env/              cluster bring-up, preflight, port-forwards, zone evacuate/restore
+├── scripts/            agent images, external dependencies, run_e2e, and library generation
+│   └── env/              cluster setup, validation, port forwarding, and zone recovery
 ├── tests/
 │   └── smoke/            offline checks: packages import, CLIs start, configs and releases parse
 ├── third_party/
@@ -434,25 +381,25 @@ aggregation stage and the Marathon Score ·
 │   │   ├── astronomy-shop/          the Astronomy Shop fork
 │   │   ├── online-boutique/         Online Boutique
 │   │   └── train-ticket/            Train Ticket
-│   ├── sregym/                    the vendored substrate at its pin
-│   └── keep-*/ codex-*/ claude-code-*/ opensre-*/   the harness drops (untracked, hash-checked)
-├── runs/               created by the first run; bundles, metrics, logs — git-ignored
-├── artifacts/          the figure above
+│   ├── sregym/                    pinned SREGym source
+│   └── keep-*/ codex-*/ claude-code-*/ opensre-*/   external dependencies (untracked, hash-verified)
+├── runs/               run bundles, metrics, and logs (Git-ignored)
+├── artifacts/          benchmark overview figure
 ├── CONTRIBUTING.md     commit, PR, review, and benchmark-integrity rules
 ├── LICENSE  LICENSE-DATA  NOTICE
 ├── Makefile  pyproject.toml  uv.lock  .env.example
 └── README.md           this file
 ```
 
-<h2 id="community">💬 Community & Collaboration</h2>
+<h2 id="community">💬 Community and collaboration</h2>
 
 - **Slack:** Join the SRE-Marathon community on [Slack (`sre-marathon.slack.com`)](https://sre-marathon.slack.com).
 - **Leaderboard & Submissions:** Explore current results at [sre-marathon.com/leaderboard](https://sre-marathon.com/leaderboard) and submit sealed run bundles via [sre-marathon.com/submit](https://sre-marathon.com/submit).
 - **Discussions & Contact:** Propose fault packs or discuss benchmark protocols on [GitHub Discussions](https://github.com/MSRG/SRE-Marathon/discussions), or email [`contact@sre-marathon.com`](mailto:contact@sre-marathon.com).
 
-<h2 id="citation">📝 Cite This</h2>
+<h2 id="citation">📝 Citation</h2>
 
-If SRE-Marathon is useful for your research or engineering work, please cite our paper:
+If you use SRE-Marathon in your work, please cite our paper.
 
 ```bibtex
 @inproceedings{tian2027sremarathon,
@@ -468,4 +415,4 @@ If SRE-Marathon is useful for your research or engineering work, please cite our
 
 <h2 id="license">⚖️ License</h2>
 
-Code is Apache-2.0 ([`LICENSE`](LICENSE)). Releases under `releases/` and fault cards under `faults/cards-as/`, `faults/cards-ob/`, and `faults/cards-tt/` are CC-BY-4.0 ([`LICENSE-DATA`](LICENSE-DATA)). Vendored trees under `third_party/` keep the licenses named in [`NOTICE`](NOTICE).
+The code is licensed under Apache-2.0 ([`LICENSE`](LICENSE)). Releases under `releases/` and fault cards under `faults/cards-as/`, `faults/cards-ob/`, and `faults/cards-tt/` are licensed under CC-BY-4.0 ([`LICENSE-DATA`](LICENSE-DATA)). Code under `third_party/` retains the licenses listed in [`NOTICE`](NOTICE).

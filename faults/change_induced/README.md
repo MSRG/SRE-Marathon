@@ -1,10 +1,6 @@
 # Change-induced problems
 
-This directory contains authored source and configuration changes for Astronomy
-Shop, Online Boutique, and Train Ticket. Each problem describes an intended
-update, the defect it introduces, a reproducing request, and the observed behavior.
-Apply the supplied artifact to its recorded source revision; no problem generation
-step is required.
+Each problem documents an intended source or configuration update, the defect it introduces, a request that reproduces it, and the observed behavior. Apply the supplied change to the recorded revision of Astronomy Shop, Online Boutique, or Train Ticket.
 
 ## Find a problem
 
@@ -16,30 +12,16 @@ step is required.
 | [`tools/`](tools/) | Shared reproduction helper scripts; per-problem instructions remain authoritative |
 | [`base/`](base/) | Earlier source-patch and configuration examples, with their own application instructions |
 
-For example, [OB-UPD-001](online_boutique/OB-UPD-001.md) describes a recommendation
-indexing error. Its [patch](online_boutique/OB-UPD-001.patch) contains the injected
-change; its [record](online_boutique/OB-UPD-001.yaml) identifies the source commit,
-patch digest, requests, and recorded control/treatment/recovery results.
+For example, [OB-UPD-001](online_boutique/OB-UPD-001.md) describes a recommendation indexing error. The [patch](online_boutique/OB-UPD-001.patch) introduces the defect. The [record](online_boutique/OB-UPD-001.yaml) lists the source commit, patch digest, requests, and results for the control, treatment, and recovery phases.
 
-## Read and reproduce
+## Reproduce a problem
 
-1. Read the problem's Markdown description and its YAML record, when present.
-   Use the recorded source repository and commit, rather than the latest upstream
-   checkout. Historical authoring labels are provenance; use the current filename
-   to select an artifact.
-2. Inspect the patch. From a clean checkout of the recorded source revision, run
-   `git apply --check /absolute/path/to/problem.patch` and then
-   `git apply /absolute/path/to/problem.patch`.
-3. Follow that problem's build and deployment instructions. Source changes require
-   a rebuilt service image; configuration changes require the specified manifest
-   or configuration update. Apply each problem independently to its baseline.
-4. Send the documented request, compare the observed behavior with the expected
-   contract, then restore the original image and configuration. The problem record
-   states the environment in which its measurements were obtained.
+1. Read the Markdown description and any accompanying YAML record. Use the current filename to select the artifact and the recorded repository and commit to reproduce it. Historical labels document provenance.
+2. Inspect the patch. In a clean checkout of the recorded revision, run `git apply --check /absolute/path/to/problem.patch` followed by `git apply /absolute/path/to/problem.patch`.
+3. Apply each change independently to its baseline. Follow the problem’s deployment instructions to rebuild affected service images or update the specified manifests and configuration.
+4. Send the documented request, compare the response with the expected behavior, and restore the original image and configuration. The record describes the measurement environment.
 
-Some base configuration examples use JSON instead of a unified diff; follow their
-individual instructions. Build commands, patches, and expected behavior remain
-with each problem so a collaborator can reproduce it directly.
+Some examples in `base/` use JSON configuration files instead of unified diffs. Follow the instructions included with each problem.
 
 ## Runtime integration and evidence
 
@@ -49,13 +31,6 @@ They are distinct from the Director's runtime cards in [`../cards-as/`](../cards
 The [faults overview](../README.md) explains the catalog, injectors, and experiment
 libraries that consume them.
 
-Authoring measurements, actuator verification, library admission, and scored
-benchmark results are separate evidence. An authoring record's status is historical;
-use the runtime card and selected experiment library for their respective status.
-A recorded build or healthy/faulty pair does not establish repair correctness or a
-completed benchmark evaluation. Problem descriptions and expected answers belong
-to the benchmark control plane and are not agent-visible incident inputs.
+Authoring measurements, actuator verification, library admission, and scored results represent separate stages. Check the runtime card and experiment library for current eligibility. A successful build or a comparison of healthy and faulty behavior alone establishes neither repair correctness nor benchmark completion. Keep problem descriptions and expected answers inaccessible to agents.
 
-`faults/change_induced/` is the asset location. Historical provenance may name the
-former `problems/` paths or authoring tools that are no longer shipped. Those names
-describe the recorded run; use the directories above for current reproduction.
+Use `faults/change_induced/` for current artifacts. Historical records may reference former `problems/` paths or discontinued authoring tools.

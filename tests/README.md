@@ -1,18 +1,11 @@
-# `tests/` — the offline smoke suite
+# Offline tests
 
-This is the check that a checkout can load and start. It does not need a cluster, Docker, or
-provider credentials.
+Run the test suite from the repository root. It requires no cluster, Docker installation, or provider credentials.
 
 ```bash
 make test                # uv run pytest
 ```
 
-What it covers:
+The suite imports published packages and agent entry points, checks `--help` for `scoring`, `analysis`, `harness`, and `faults.director`, and parses all experiment configurations in `harness/configs/eval/` and releases in `releases/`.
 
-- The published packages and agent entry points import.
-- `scoring`, `analysis`, `harness`, and `faults.director` answer `--help`.
-- Every episode config under `harness/configs/eval/` parses.
-- Every release under `releases/` parses.
-
-Provider credentials are stripped for the session (`conftest.py`), so a shell left over from a
-live episode cannot turn this suite into a paid call.
+`conftest.py` removes provider credentials from the test session to prevent unintended charges.

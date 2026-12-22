@@ -1,12 +1,6 @@
-# Patch-campaign spike
+# Astronomy Shop patch campaigns
 
-Runs the `faults/change_induced/astronomy_shop/` corpus through the cluster **one patch at a time**, holding a
-configurable interval after every pod is Ready before moving to the next. It began as an
-exploration of the inject/revert loop and is now load-bearing: `faults/catalog.py` and
-`faults/patch_actuator.py` import it to build and roll the Director's `patch.UPD-*` rows, and
-`harness/rollout.py` lifted its publish, roll, and wait steps for the harness's fix-forward tool. It
-lives under `faults/` beside the actuator that calls it; the campaign CLI below is the operator's
-way of walking the patch corpus one card at a time.
+The campaign runner applies patches from `faults/change_induced/astronomy_shop/` sequentially. Each observation interval starts once all affected pods are ready. `faults/catalog.py` and `faults/patch_actuator.py` use this implementation for `patch.UPD-*` injections. The fix-forward tool in `harness/rollout.py` follows the same image publication, rollout, and readiness procedure.
 
 ```bash
 python -m faults.patch_campaign run                    # all patches, 60s hold after Ready
@@ -17,98 +11,52 @@ python -m faults.patch_campaign run --dry-run          # which patches apply; bu
 python -m faults.patch_campaign revert                 # everything back to baseline
 ```
 
-## One step
+## Patch lifecycle
 
-1. Reset a detached worktree of `--source-ref` (default: the image pin's `source_commit`) — never
-   the operator's checkout.
-2. `git apply` the patch; a patch that does not apply is **skipped, not fatal**, and reported.
-3. Build each service the patch touches, then **assert an anchor string is inside the image**.
-4. `kind load` onto every worker, then `kubectl set image` on each Deployment (plus any env the
-   patch introduces). Current Pod placement is not a scheduling constraint, so loading only its
-   present zone can leave the rolling replacement in `ImagePullBackOff`.
-5. Wait until Ready pods for those services are on the new image (replica-count Ready is not enough).
-6. Hold `--interval` seconds, **measured from Ready** — a slow rollout does not eat the hold.
-7. Revert to baseline, unless `--accumulate`.
+1. Reset a detached worktree at `--source-ref`, which defaults to the image pin’s `source_commit`. The operator’s checkout remains unchanged.
+2. Apply the patch with `git apply`. Report and skip patches that fail to apply.
+3. Build each affected service and verify that its image contains the expected anchor string.
+4. Run `kind load` on every worker, then update each Deployment with `kubectl set image` and any new environment variables. Replacement pods can move between zones, so loading only the current zone risks `ImagePullBackOff`.
+5. Verify that ready pods for each affected service use the new image. Replica counts alone cannot confirm this.
+6. Maintain the fault for `--interval` seconds after readiness.
+7. Restore the baseline unless `--accumulate` is set.
 
-Patch image tags include the first 12 hexadecimal characters of both the resolved source commit
-and the patch SHA-256. An unqualified historical `upd-XX-service` image is therefore never reused
-as current-pin evidence merely because it contains the same anchor.
+Image tags include the first 12 hexadecimal characters of both the resolved source commit and the patch SHA-256 digest. An older `upd-XX-service` image with a matching anchor cannot establish that the current revision was built.
 
-Every live `run` writes its own journal, `runs/director/patch-campaign-<utc>.jsonl`, in the
-Director's row schema (`kind: "injection"`, `fault_key: "patch.<ID>"`); `--dry-run` and
-`--build-only` write none. When the Director drives a schedule, its own inject/revert rows land in
-`runs/director/<schedule>.jsonl` as well.
+Each live `run` writes `runs/director/patch-campaign-<utc>.jsonl` using the Director’s schema (`kind: "injection"`, `fault_key: "patch.<ID>"`). `--dry-run` and `--build-only` omit the journal. For scheduled injections, the Director also records injection and recovery in `runs/director/<schedule>.jsonl`.
 
-## Why `--interval` is measured from Ready, not from the rollout call
+## Observation interval
 
-A rollout can take 30 s or 4 minutes depending on image pull and probe timing. Measuring the hold
-from the rollout call means the actual steady-state exposure varies by that much between patches,
-which quietly makes windows incomparable. Measuring from Ready gives every patch the same
-steady-state soak.
+Image pulls and readiness probes can extend rollout times from 30 seconds to four minutes. Starting the interval at readiness gives every patch the same exposure time.
 
-Sixty seconds is the default because it is enough for the stock load generator to drive the
-changed path. It is **not** enough to reproduce the problems corpus's own measurements, which used
-a 5-minute window — use `--interval 300` for that.
+The default 60 seconds allows the standard load generator to exercise the modified path. Use `--interval 300` to reproduce the original five-minute measurements.
 
-## Two deliberate departures from `faults/change_induced/tools/build_update_image.sh`
+## Differences from `faults/change_induced/tools/build_update_image.sh`
 
-**Builds use the layer cache.** That script forces `--no-cache` because a cached build once
-silently dropped a patch, leaving "the fault is unobservable" and "the patch never landed"
-indistinguishable in the data. The fix that actually catches this is the anchor assertion, which is
-kept here in full — export and scan the image filesystem in both UTF-8 and UTF-16LE (the .NET
-NativeAOT cart binary uses the latter), because these runtime images are distroless and
-`docker run sh` fails identically whether or not the patch landed. `--no-cache`
-across every service of every patch turns a campaign into hours; pass `--no-cache` for the strict
-path.
+The campaign enables Docker layer caching to reduce build time. The helper script uses `--no-cache` because a cached build previously omitted a patch. The campaign verifies the patch by scanning the exported image filesystem for the anchor in UTF-8 and UTF-16LE, the encoding used by the .NET NativeAOT cart binary. Distroless images lack the shell required for `docker run sh`. Use `--no-cache` to force a clean build.
 
-**Injection rolls the Deployment**, rather than adding a bare Pod beside it. The Deployment form
-makes the fault a real revision, so `kubectl rollout undo` and image-digest durability checks behave
-as they do for any deploy. The bare-Pod form the corpus was measured with leaves the healthy replica
-serving and is the better shape for slice-scoped exposure — it is **not** implemented here, so a
-problem card that needs partial exposure must say so rather than assume this runner provides it.
+Each injection creates a Deployment revision, supporting `kubectl rollout undo` and image digest checks. The original measurements used a separate pod alongside the healthy replica for partial exposure. This runner cannot reproduce partial exposure, so document that requirement on the problem card.
 
 ## Applicability
 
-The combined content stack contains 200 current identities, `UPD-01` through `UPD-200`. Services
-and runtime categories are read from their problem documents, while anchors remain explicit
-build-verification data. Three serial live Director runs admitted `UPD-01..59`, `UPD-60..100`, and
-`UPD-101..200` in turn (`faults/README.md` records each). `--source-ref` defaults to the image pin's
-`source_commit`; always run `--dry-run` at that ref before building, because applicability belongs
-to that exact pin and not to a historical label or the older branch-name default `campaign.py`
-still carries. A Director injection resolves the source commit from the image pin automatically.
+The 200 patches span `UPD-01` through `UPD-200`. The runner reads services and categories from the problem documents and uses explicit anchors to verify builds. Three sequential live Director runs admitted `UPD-01..59`, `UPD-60..100`, and `UPD-101..200` (see `faults/README.md`).
+
+Run `--dry-run` against the exact `--source-ref` before building. Historical labels and the older branch default in `campaign.py` cannot establish patch compatibility. The Director resolves the source commit automatically from the image pin.
 
 ## Build `frontend` with `--no-cache`
 
-A cached `frontend` build produced an image with the patch missing — `UPD-01`'s
-`PriceIntegrityError` anchor was absent — and the assertion refused it. Use
-`--build-only --no-cache` when establishing a strict current-pin build. Cold first builds are slow
-because base images and npm content are being fetched, which is easy to mistake for the build
-itself being slow.
+The anchor check rejected a cached `frontend` image missing the `PriceIntegrityError` marker for `UPD-01`. Use `--build-only --no-cache` to verify a clean build at the pinned revision. Initial builds also download base images and npm dependencies.
 
-## Disk is the real constraint, and it bites Kafka first
+## Disk usage and Kafka recovery
 
-Patch images plus their build cache can fill the Docker VM, and the first thing to
-fail was not the campaign: Strimzi's brokers in both state domains took `KafkaStorageException:
-log dir is already offline` and crash-looped. Patch images are cheap to rebuild and worth deleting
-after a campaign; `docker builder prune -af` plus `crictl rmi --prune` on the nodes recovers the
-room, after which deleting the Kafka pods brings them back. Watch `df` on the nodes, not just the
-host.
+Monitor `df` on the nodes and host. Patch images and build caches can exhaust the Docker VM’s disk space. In a previous campaign, Strimzi brokers in both state domains repeatedly failed with `KafkaStorageException: log dir is already offline`.
+
+After a campaign, remove unneeded patch images. `docker builder prune -af` clears unused build cache and `crictl rmi --prune` removes unused node images. Once space is available, delete the affected Kafka pods so Kubernetes can recreate them.
 
 ## Catalog
 
-Services come from each problem document's own `**Service:**` metadata header, so this spike cannot
-drift from `faults/change_induced/` the way a copied table would; it parses both spellings the corpus uses
-(`frontend + checkout` and `quote (+ frontend)`). Runtime category is derived from the document's
-SoCC subtype. Only two things are stated here that the documents do not carry: the build anchors,
-which are build-verification data, and current `UPD-09`'s
-`RECOMMENDATION_ROTATION_SLOTS=8`, which the corpus documents as part of its defect rather than as a
-workaround.
+The runner reads the `**Service:**` header in each problem document, including both `frontend + checkout` and `quote (+ frontend)` formats. It derives the runtime category from the SoCC subtype. Build anchors and `RECOMMENDATION_ROTATION_SLOTS=8` for `UPD-09` are specified separately. The problem document describes that setting as part of the defect.
 
 ## Limitations
 
-No scheduler and no benign-change decoys: patches land when the runner reaches them, so onset times
-and change density remain the storm schedule's problem (`python -m harness.schedule`), and the feed
-is currently all signal. The
-baseline is whatever `envs/apps/astronomy-shop/image-pin.json` names, so re-pinning mid-campaign makes `revert`
-target the wrong images. Re-running `envs/apps/astronomy-shop/deploy.py` resets every service and silently
-withdraws an in-flight campaign.
+The runner applies patches sequentially without benign changes. Use `python -m harness.schedule` to control onset times and change density. Keep `envs/apps/astronomy-shop/image-pin.json` fixed throughout the campaign because `revert` uses it to select baseline images. Running `envs/apps/astronomy-shop/deploy.py` resets all services and cancels active changes.
