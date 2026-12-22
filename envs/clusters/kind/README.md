@@ -1,11 +1,10 @@
-# envs/clusters/kind
+# Local kind cluster
 
-Cluster name `mirage`. `cluster.yaml` is the kind config. `topology.py` is the zone layout that
-`scripts/env/interzone_latency.sh` applies.
+`cluster.yaml` defines the `mirage` cluster. `scripts/env/interzone_latency.sh` applies the zone topology defined in `topology.py`.
 
-- 4 workers, zones `z-a` and `z-b` (2+2). The control plane has no zone label.
-- Calico is the CNI (`disableDefaultCNI: true` in the kind config). `scripts/env/up.sh` installs it.
-- `coredns-neutral-patch.yaml` pins both CoreDNS replicas to the control plane, so DNS stays up when a worker zone is drained.
-- etcd data is on `/dev/shm/mirage-etcd`. A host reboot empties that path; rebuild the cluster with `scripts/env/up.sh`.
-- The control plane sets kubeadm's API-call timeout to 4 minutes.
-- `scripts/env/up.sh` writes `VERSIONS.md` with the kind release and node image of the host it last ran on.
+- Each zone (`z-a` and `z-b`) has two workers. The control plane has no zone label.
+- `scripts/env/up.sh` installs Calico as the CNI plugin. The kind configuration sets `disableDefaultCNI: true`.
+- `coredns-neutral-patch.yaml` assigns both CoreDNS replicas to the control plane to maintain DNS availability during zone drains.
+- A host reboot clears the etcd data in `/dev/shm/mirage-etcd`. Rebuild the cluster with `scripts/env/up.sh` after rebooting.
+- The control plane sets the kubeadm API timeout to four minutes.
+- `scripts/env/up.sh` records the host’s kind version and node image in `VERSIONS.md` on each run.

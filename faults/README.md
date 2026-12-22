@@ -1,7 +1,6 @@
 # Faults and problem artifacts
 
-This directory contains the problem artifacts, runtime cards, and injectors used to
-apply and recover faults in Astronomy Shop, Online Boutique, and Train Ticket.
+This directory contains the problem definitions, runtime cards, and injectors for applying and reverting faults in Astronomy Shop (AS), Online Boutique (OB), and Train Ticket (TT).
 
 ## Layout
 
@@ -12,37 +11,23 @@ apply and recover faults in Astronomy Shop, Online Boutique, and Train Ticket.
 | [`cards-ob/`](cards-ob/) | Online Boutique runtime cards |
 | [`cards-tt/`](cards-tt/) | Train Ticket runtime cards |
 | [`catalog.py`](catalog.py) | Fault keys and their injector implementations |
-| [`director.py`](director.py) | Scheduled apply/recover and the execution journal |
+| [`director.py`](director.py) | Scheduled injection, recovery, and execution logs |
 | [`sample_run/`](sample_run/) | Short runnable examples |
 
-Direct-fault cards live at `<card-tree>/<category>/<family>/<scope>/<id>.yaml`.
-Patch cards live at `<card-tree>/code-patch/<category>/<id>.yaml`. Each card names a
-concrete target; the Director does not expand problem templates at runtime.
+Direct-fault cards use `<card-tree>/<category>/<family>/<scope>/<id>.yaml`. Patch cards use `<card-tree>/code-patch/<category>/<id>.yaml`. Each card specifies a concrete target because the Director requires fully resolved problems at runtime.
 
-## From an artifact to an injection
+## Fault injection
 
 A runtime card supplies `problem_id`, `fault_key`, `category`, `targets`, allowed
 `sites`, and a `mechanism`. The catalog resolves its fault key to an injector.
 
-- Astronomy update keys (`patch.UPD-*`) use
-  [`patch_actuator.py`](patch_actuator.py) and the build/rollout implementation in
-  [`patch_campaign/`](patch_campaign/README.md). Source comes from
-  `MIRAGE_FORK_REPO`, defaulting to `third_party/SRE-Marathon-services/astronomy-shop/`.
-- OB/TT update keys (`patch.OB-UPD-*` and `patch.TT-UPD-*`) use
-  [`app_patches.py`](app_patches.py) and
-  [`app_patch_actuator.py`](app_patch_actuator.py). Source comes from
-  `MIRAGE_SERVICES_REPO`, defaulting to `third_party/SRE-Marathon-services/`. The injector reads the supplied patch, builds source changes, and
-  carries manifest changes onto the live objects.
-- Direct-fault keys use the actuator registered in the catalog. Recovery restores
-  the state saved for that injection.
+- Astronomy Shop updates (`patch.UPD-*`) use [`patch_actuator.py`](patch_actuator.py) and the [patch campaign](patch_campaign/README.md) build and rollout logic. `MIRAGE_FORK_REPO` defaults to `third_party/SRE-Marathon-services/astronomy-shop/`.
+- OB and TT updates (`patch.OB-UPD-*` and `patch.TT-UPD-*`) use [`app_patches.py`](app_patches.py) and [`app_patch_actuator.py`](app_patch_actuator.py). The injector builds the patched source and applies manifest changes to live resources. `MIRAGE_SERVICES_REPO` defaults to `third_party/SRE-Marathon-services/`.
+- Direct faults use the actuator registered in the catalog. Recovery restores the state saved for that injection.
 
-The patch and its source revision are inputs to reproduction. Generating new
-problems or regenerating cards is not required to run the committed assets.
+To reproduce a fault, use the supplied patch and its recorded source revision. The existing problems and cards are ready to use.
 
-AS, OB, and TT use the same catalog -> Director -> apply/recover interface.
-Portable Kubernetes faults share `service_actuators.py`. Update patches use the
-application-specific builders described above; a shared interface does not mean
-that their source trees, Dockerfiles, or manifest rendering are interchangeable.
+All three applications use the same catalog and Director interface for injection and recovery. Portable Kubernetes faults share `service_actuators.py`. Update patches require application-specific source trees, Dockerfiles, and manifest generation.
 
 ## Site bindings
 
@@ -56,18 +41,11 @@ OB and TT declare their site-to-namespace mapping in the `sites` field of their
 | OB | `online-boutique-a` | `online-boutique-b` |
 | TT | `train-ticket-a` | `train-ticket-b` |
 
-The OB/TT deploy commands accept `--site z-a`, `--site z-b`, or `--site both`.
-Omitting it selects the primary site (OB on z-a, TT on z-b). When using
-kind, TT image loading also accepts `--site both` so both zones receive the images.
-The collector and log-agent namespace lists include the configured sites.
+OB and TT deployments accept `--site z-a`, `--site z-b`, or `--site both`. The default is the primary site (z-a for OB and z-b for TT). On kind, TT also supports `--site both` when loading images. The collector and log agent monitor all configured namespaces.
 
-All three applications use `*-a` / `*-b` namespaces. Older OB/TT configurations
-must replace `online-boutique` with `online-boutique-a` and `train-ticket` with
-`train-ticket-b`; those unsuffixed names remain application IDs, not namespace aliases.
-An existing installation requires deployment into the new namespaces and migration
-of any data that must be retained. This configuration change does not move live resources.
+All three applications use `*-a` and `*-b` namespaces. When migrating older configurations, replace the namespace `online-boutique` with `online-boutique-a` and `train-ticket` with `train-ticket-b`. The unsuffixed names remain application IDs only. Redeploy resources in the new namespaces and migrate any required data separately.
 
-For example, after installing both OB sites, generate and inspect a schedule:
+After deploying both OB sites, generate and inspect a schedule.
 
 ```sh
 uv run python -m faults.schedule_generate --app ob --site both --n 1 --seed 7 \
@@ -75,20 +53,11 @@ uv run python -m faults.schedule_generate --app ob --site both --n 1 --seed 7 \
 uv run python -m faults.director --schedule /tmp/ob-both.yaml --dry-run --compression 1000
 ```
 
-Use `--app tt` or `--app as` for the other applications. The generator writes the
-application and its namespaces; the Director expands `both` into two independent
-apply/recover legs. An OB/TT patch without an application field also resolves its
-application from its patch ID. Conflicting applications or namespaces are refused.
-CoreDNS mutations share a cluster-wide recovery lock and allow one injection leg
-at a time. The generator excludes them from `both`, and the Director rejects a
-hand-written two-leg DNS schedule before applying either leg.
+Use `--app tt` or `--app as` for the other applications. The generator records the application and namespaces. The Director handles injection and recovery independently at each site for `both`. It can infer a missing OB or TT application from the patch ID and rejects conflicting applications or namespaces.
 
-The sites must already exist for a live run. Site eligibility is configuration,
-not evidence of a live sweep on that site: existing OB/TT measurements were made
-on their primary sites. The additional bindings have offline regression tests;
-they have not had a new dual-site live validation. These bindings deploy independent
-instances, not AS's replicated state and failover topology. Frozen releases retain
-their recorded single-site scope.
+CoreDNS changes require a cluster-wide recovery lock. The generator excludes these changes from `both` schedules. The Director rejects manual dual-site DNS schedules before either injection.
+
+Deploy the selected sites before running an experiment. Existing OB and TT measurements cover only the primary sites. Additional site bindings have offline regression coverage but lack live dual-site validation. OB and TT sites operate independently, without Astronomy Shop’s state replication or failover. Frozen releases retain their original single-site scope.
 
 ## Select an experiment
 
@@ -99,17 +68,13 @@ The experiment libraries are
 probe, expected culprit, and other experiment metadata to a problem. The selected
 release and episode configuration determine what a scored run actually uses.
 
-A card's `schedulable` flag records actuator eligibility. A library row's flag
-records admission to that experiment pool; the flags need not agree. Candidates
-and refusals remain recorded with their evidence. Authoring validation, admission,
-and scored evaluation are different stages; consult the applicable records.
-The publication snapshot does not include the historical measurement journals.
+On a card, `schedulable` indicates actuator eligibility. In a library, it indicates admission to that experiment pool. These values can differ. Check the corresponding records for authoring validation, admission decisions, and scored results. Candidate and rejection evidence is retained, though historical measurement journals are excluded from the publication snapshot.
 
 For scored experiments, see the [harness instructions](../harness/README.md). The standalone
 `faults.schedule_generate` command samples runtime cards; it does not establish
 library admission or benchmark certification.
 
-For a new OB/TT episode, select its per-site template; for example:
+For a new OB or TT episode, select the template for the target site.
 
 ```sh
 uv run python -m harness.schedule --library harness/configs/problems/library-ob.yaml \
@@ -117,31 +82,21 @@ uv run python -m harness.schedule --library harness/configs/problems/library-ob.
   --out /tmp/ob-z-b-seed7.yaml
 ```
 
-Templates `ob-z-a`, `ob-z-b`, `tt-z-a`, and `tt-z-b` use distinct namespaces and
-release IDs. Port forwards use 8090/8092 for OB z-a/z-b and 8093/8091 for TT z-a/z-b.
-Prometheus and workload alerts cover both sites, and the storm runner restores the
-selected site. These are environment templates for validation; they supply no live
-measurement or reference score. Validate the selected site before a scored run and
-render a new release rather than replacing a frozen one. Each episode uses one site.
+Each template (`ob-z-a`, `ob-z-b`, `tt-z-a`, `tt-z-b`) specifies a distinct namespace and release ID. For z-a and z-b respectively, the forwarded ports are 8090 and 8092 for OB and 8093 and 8091 for TT. Prometheus and workload alerts cover both sites. Each episode targets one site, which the runner restores afterward.
+
+Templates define the validation environment only. Validate the site and generate a new release before scoring. Preserve existing frozen releases.
 
 ## Inspect a Director schedule
 
-From the repository root, validate the saved timeline without cluster calls:
+Validate the saved timeline offline from the repository root.
 
 ```sh
 uv run python -m faults.director \
   --schedule faults/sample_run/smoke-short.yaml --dry-run --compression 1000
 ```
 
-A live Director run requires an already deployed, healthy application and its
-pinned dependencies. It records actual apply and recovery events; it does not
-install the environment. Serial validation schedules are preserved in [`runs/card-cert/schedules/`](../runs/card-cert/schedules/).
-Saved short demo schedules illustrate execution and should not be treated as proof
-that an alert had sufficient time to fire. Use the
-problem's measured workload and observation window when reproducing its evidence.
+Before running the Director, deploy the application and its pinned dependencies and verify their health. The Director records injection and recovery events. See the [serial validation schedules](../runs/card-cert/schedules/). Short demos illustrate execution but may end before alerts fire. To reproduce measurements, use the documented workload and observation window.
 
-Problem descriptions, patches, and expected answers are control-plane assets.
-Agent-facing tools must retain the repository's access boundary when exposing
-application source or telemetry.
+Keep problem descriptions, patches, and expected answers restricted to the control plane. Agent tools must enforce this boundary when exposing source code or telemetry.
 
 Outstanding compatibility work is listed in [REMAINING.md](../REMAINING.md#3-fault-assets-and-site-compatibility).

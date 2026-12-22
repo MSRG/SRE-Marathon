@@ -1,8 +1,6 @@
-# `envs/clusters/`
+# Cluster configuration
 
-The clusters the benchmark runs on. The episode configs under `harness/configs/eval/` and their
-schedules are the same on every cluster. What differs is how the cluster is built, and where the
-harness reads telemetry and the frontend from.
+All clusters use the same episode configurations and schedules from `harness/configs/eval/`. Provisioning and endpoint addresses vary by cluster.
 
 ```
 envs/clusters/
@@ -20,10 +18,7 @@ envs/clusters/
 
 ## kind
 
-No profile. The episode configs are written for kind: they read Prometheus, Loki, Jaeger and the
-frontend on `127.0.0.1`, through `scripts/env/port-forward.sh` and the `extraPortMappings` in
-`kind/cluster.yaml`. `scripts/env/up.sh` creates the cluster from `kind/cluster.yaml`. See
-[`kind/README.md`](kind/README.md).
+The default kind deployment requires no profile. `scripts/env/up.sh` creates the cluster from `kind/cluster.yaml`. The harness accesses Prometheus, Loki, Jaeger, and the frontend at `127.0.0.1` through `scripts/env/port-forward.sh` and `extraPortMappings` in `kind/cluster.yaml`. See [`kind/README.md`](kind/README.md).
 
 ```bash
 bash harness/schedules/run-storm.sh harness/configs/eval/storm-astro-seed8.yaml
@@ -31,20 +26,15 @@ bash harness/schedules/run-storm.sh harness/configs/eval/storm-astro-seed8.yaml
 
 ## kubeadm
 
-Prerequisite: a functional kubeadm cluster, already provisioned. The benchmark does not create or
-rebuild it (`--recreate-cluster` is refused); the harness host needs a kubectl context for it.
+Provision the cluster in advance and configure its kubectl context on the harness host. The `--recreate-cluster` option is unavailable for kubeadm.
 
-A profile, `kubeadm/<name>/profile.yaml`, is applied to a temporary copy of the episode config by
-`run-storm.sh --cluster <name>` (`harness/cluster_profile.py`). It changes the following:
+`run-storm.sh --cluster <name>` uses `harness/cluster_profile.py` to apply `kubeadm/<name>/profile.yaml` to a temporary copy of the episode configuration. The profile changes three settings.
 
-- the three telemetry URLs, and the frontend, chosen by the config's `namespace`, to the cluster's
-  node ports;
-- the run and release ids, which gain a `-<name>` suffix, so the cluster's null references live in
-  `releases/<release>-<name>/` and never share a `refs.json` with another cluster;
-- the kubectl context the run insists on, and the registry the nodes pull from (`MIRAGE_REGISTRY`).
+- It sets NodePort URLs for the three telemetry services and the frontend for the selected `namespace`.
+- It appends `-<name>` to run and release IDs to isolate each cluster’s `refs.json` in `releases/<release>-<name>/`.
+- It specifies the required kubectl context and image registry (`MIRAGE_REGISTRY`).
 
-The profile's `manifests:` are applied before every gate. The schedule (`problems:`, ticks, scored
-expressions, agent) is not changed.
+The runner applies the profile’s `manifests:` before each readiness check. The schedule, including `problems:`, ticks, scoring expressions, and agent, remains unchanged.
 
 ```bash
 bash harness/schedules/run-storm.sh harness/configs/eval/storm-astro-seed8.yaml --check --cluster sremarathon
@@ -59,6 +49,4 @@ cp envs/clusters/cluster-template.yaml envs/clusters/kubeadm/<name>/profile.yaml
 cp envs/clusters/kubeadm/sremarathon/telemetry-nodeports.yaml envs/clusters/kubeadm/<name>/
 ```
 
-Fill in every `<placeholder>` in `profile.yaml`. The template header lists what to collect for
-each one and the one-time setup: free NodePorts, image pins that name the registry, and the Online
-Boutique and Train Ticket NodePorts. A profile that still holds a placeholder is refused.
+Replace every `<placeholder>` in `profile.yaml`. The template header describes the required values and initial setup, including available NodePorts, registry-specific image pins, and NodePorts for Online Boutique and Train Ticket. The runner rejects profiles with unresolved placeholders.
