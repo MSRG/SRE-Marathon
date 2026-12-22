@@ -462,7 +462,7 @@ If SRE-Marathon is useful for your research or engineering work, please cite our
   year          = {2027},
   eprint        = {2609.33023},
   archivePrefix = {arXiv},
-  url           = {https://sre-marathon.com}
+  url           = {[https://sre-marathon.com](https://github.com/MSRG/SRE-Marathon)}
 }
 ```
 
